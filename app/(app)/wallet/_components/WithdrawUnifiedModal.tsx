@@ -160,7 +160,7 @@ export default function WithdrawUnifiedModal({
               <h2 id="withdraw-title" className="text-base font-semibold text-[#0B1E3F]">
                 Withdraw
               </h2>
-              <p className="text-xs text-[#7C8CA6]">Unified Balance → bucket</p>
+              <p className="text-xs text-[#7C8CA6]">Unified Balance</p>
             </div>
           </div>
           <button
