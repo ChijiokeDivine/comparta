@@ -12,7 +12,7 @@
 // reaches COMPLETE.
 
 import { Contract, Interface, ZeroAddress, getAddress, id as keccakId, isAddress } from "ethers";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { getCircleClient } from "@/lib/circle/client";
 import { getUsdcBalance } from "@/lib/circle/wallets";
@@ -220,6 +220,21 @@ interface ExecuteCallInput {
   refId: string;
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Circle only accepts RFC-4122 UUIDs as idempotency keys; composite keys like
+ * `agent-provision:<orgId>:<uuid>` are rejected as "API parameter invalid".
+ * Derive a stable UUID from the composite key so retries keep the same key.
+ */
+function toCircleIdempotencyKey(key: string): string {
+  if (UUID_RE.test(key)) return key;
+  const hex = createHash("sha256").update(key).digest("hex");
+  const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 async function executeContractCall(input: ExecuteCallInput): Promise<string> {
   const client = getCircleClient();
 
@@ -230,7 +245,7 @@ async function executeContractCall(input: ExecuteCallInput): Promise<string> {
       contractAddress: input.contractAddress,
       callData: input.callData as `0x${string}`,
       fee: { type: "level", config: { feeLevel: "MEDIUM" } },
-      idempotencyKey: input.idempotencyKey,
+      idempotencyKey: toCircleIdempotencyKey(input.idempotencyKey),
       refId: input.refId,
     });
     const id = created.data?.id;
