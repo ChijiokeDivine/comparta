@@ -13,6 +13,7 @@ import { StatusPill } from "@/app/components/StatusPill";
 import CopyAddressButton from "./_components/CopyAddressButton";
 import CreateWalletButton from "./_components/CreateWalletButton";
 import DepositButton from "./_components/DepositButton";
+import WithdrawUnifiedButton from "./_components/WithdrawUnifiedButton";
 import InfoTooltip from "@/app/components/InfoTooltip";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -91,6 +92,10 @@ export default async function WalletPage() {
               >
                 Fund Unified Balance
               </Link>
+              <WithdrawUnifiedButton
+                buckets={bucketBalances}
+                confirmed={ubConfirmed ?? "0"}
+              />
               <Link href="/wallet/transfer" className="btn-3d btn-3d--sm" style={sendBtnStyle}>
                 Send
               </Link>

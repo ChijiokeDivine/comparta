@@ -387,6 +387,7 @@ model Organization {
   pajOrders              PajOrder[]
   multisigSigners        MultisigSigner[]
   multisigTreasury       MultisigTreasury?
+  agentWallet            AgentWallet?
 
   // Phase 10 — on-chain protocol mirror (required opposite sides)
   onchainAgreements        OnchainAgreement[]        @relation("OrgOnchainAgreements")
@@ -2294,4 +2295,21 @@ model UserLegalConsent {
   @@index([documentId])
   @@index([userId, documentId])
   @@map("user_legal_consents")
+}
+// One CompartaAgentWallet contract per organization, deployed by the org's
+// own Circle wallet through CompartaAgentWalletFactory. The org wallet is the
+// contract owner, so policy and withdrawal rights stay with that org.
+model AgentWallet {
+  id        String   @id @default(cuid())
+  orgId     String   @unique
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  address   String   @unique // CompartaAgentWallet contract address
+  chain     Chain    @default(ARC_MAINNET)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orgId])
+  @@map("agent_wallets")
 }

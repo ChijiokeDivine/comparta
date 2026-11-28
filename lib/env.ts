@@ -122,6 +122,10 @@ const envSchema = z.object({
   STREAM_MODULE_ADDRESS: z.string().optional(),
   ONCHAIN_USDC_ADDRESS: z.string().optional(),
 
+  // Deployed CompartaAgentWalletFactory for the active Arc network. Each org
+  // deploys its own vault through it. Leave unset to hide the page.
+  AGENT_WALLET_FACTORY_ADDRESS: z.string().optional(),
+
   // EVM RPC endpoint for the ACTIVE Arc network (resolved from
   // ARC_MAINNET_RPC / ARC_TESTNET_RPC by lib/config/network.ts).
   ARC_RPC_URL: z.string().url().optional(),

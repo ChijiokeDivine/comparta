@@ -1,0 +1,539 @@
+// lib/agentWallet.ts
+//
+// Server-side helpers for the deployed CompartaAgentWallet contract.
+//
+// Reads go straight to Arc over JSON-RPC. Writes are submitted through the
+// org's Circle Developer-Controlled Wallet (SCA) with raw calldata, so the
+// caller on-chain is always the org wallet — the same address that owns
+// the contract when it is deployed with OWNER_ADDRESS set to that wallet.
+//
+// Funding keeps the same invariant as every other money-moving flow here:
+// the ledger bucket is debited ONLY after the on-chain `fund` transaction
+// reaches COMPLETE.
+
+import { Contract, Interface, ZeroAddress, getAddress, id as keccakId, isAddress } from "ethers";
+import { randomUUID } from "node:crypto";
+
+import { getCircleClient } from "@/lib/circle/client";
+import { getUsdcBalance } from "@/lib/circle/wallets";
+import { toDecimalString, toSmallestUnit } from "@/lib/circle/amount";
+import { explorerTxUrl } from "@/lib/config/networkProfiles";
+import { prisma } from "@/lib/db/prisma";
+import { getEnv, getAppNetwork } from "@/lib/env";
+import { InsufficientBalanceError, getBalance, recordEntry } from "@/lib/ledger/engine";
+import { getProvider } from "@/lib/onchain/client";
+
+const AGENT_WALLET_ABI = [
+  "function token() view returns (address)",
+  "function owner() view returns (address)",
+  "function guardian() view returns (address)",
+  "function paused() view returns (bool)",
+  "function totalFunded() view returns (uint256)",
+  "function totalSpent() view returns (uint256)",
+  "function totalWithdrawn() view returns (uint256)",
+  "function trackedBalance() view returns (uint256)",
+  "function agents(address) view returns (bool active, bool restrictRecipients, uint64 expiresAt, uint128 perTxLimit)",
+  "function getWindows(address) view returns (tuple(uint32 period, uint128 limit)[])",
+  "function windowStatus(address) view returns (tuple(uint32 period, uint128 limit, uint128 spent, uint64 resetsAt)[])",
+  "function remainingAllowance(address) view returns (uint256)",
+  "function instructions(address) view returns (string)",
+  "function instructionsVersion(address) view returns (uint32)",
+  "function isAllowedRecipient(address, address) view returns (bool)",
+  "function fund(bytes32 bucketId, uint256 amount)",
+  "function setPolicy(address agent, uint64 expiresAt, uint128 perTxLimit, bool restrictRecipients, tuple(uint32 period, uint128 limit)[] windows)",
+  "function setAllowedRecipients(address agent, address[] recipients, bool allowed)",
+  "function setInstructions(address agent, string text)",
+  "function setAgentActive(address agent, bool active)",
+];
+
+const AGENT_WALLET_FACTORY_ABI = [
+  "function createAgentWallet() returns (address)",
+  "function walletOf(address) view returns (address)",
+  "function token() view returns (address)",
+  "function walletCount() view returns (uint256)",
+];
+
+const ERC20_ABI = [
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function balanceOf(address) view returns (uint256)",
+];
+
+const agentWalletInterface = new Interface(AGENT_WALLET_ABI);
+const erc20Interface = new Interface(ERC20_ABI);
+const factoryInterface = new Interface(AGENT_WALLET_FACTORY_ABI);
+
+export type AgentWalletErrorCode =
+  | "NOT_CONFIGURED"
+  | "INVALID_INPUT"
+  | "NO_WALLET"
+  | "INSUFFICIENT_LEDGER"
+  | "INSUFFICIENT_ONCHAIN"
+  | "NOT_OWNER"
+  | "PROVIDER_ERROR"
+  | "LEDGER_FAILED";
+
+export class AgentWalletError extends Error {
+  constructor(
+    message: string,
+    public readonly code: AgentWalletErrorCode,
+    public readonly cause?: unknown
+  ) {
+    super(message);
+    this.name = "AgentWalletError";
+  }
+}
+
+export function getAgentWalletFactoryAddress(): string {
+  const raw = getEnv().AGENT_WALLET_FACTORY_ADDRESS;
+  if (!raw) {
+    throw new AgentWalletError(
+      "AGENT_WALLET_FACTORY_ADDRESS is not configured for this environment.",
+      "NOT_CONFIGURED"
+    );
+  }
+  if (!isAddress(raw)) {
+    throw new AgentWalletError(
+      "AGENT_WALLET_FACTORY_ADDRESS is not a valid address.",
+      "NOT_CONFIGURED"
+    );
+  }
+  return getAddress(raw);
+}
+
+export async function getAgentWalletForOrg(orgId: string): Promise<string | null> {
+  const row = await prisma.agentWallet.findUnique({
+    where: { orgId },
+    select: { address: true },
+  });
+  return row?.address ?? null;
+}
+
+export interface ProvisionAgentWalletResult {
+  address: string;
+  created: boolean;
+  txHash?: string;
+  explorerUrl?: string;
+}
+
+/**
+ * Returns the org's agent vault, deploying one through the factory with the
+ * org's own Circle wallet if it doesn't exist yet. The org wallet is the
+ * caller, so it becomes the vault owner and pays the deployment gas.
+ */
+export async function provisionAgentWallet(input: {
+  orgId: string;
+  wallet: { circleWalletId: string; arcAddress: string };
+}): Promise<ProvisionAgentWalletResult> {
+  const existing = await getAgentWalletForOrg(input.orgId);
+  if (existing) return { address: existing, created: false };
+
+  const factoryAddress = getAgentWalletFactoryAddress();
+  const factory = new Contract(factoryAddress, AGENT_WALLET_FACTORY_ABI, getProvider());
+
+  let address = (await factory.walletOf(input.wallet.arcAddress)) as string;
+  let txHash: string | undefined;
+
+  if (address === ZeroAddress) {
+    txHash = await executeContractCall({
+      walletId: input.wallet.circleWalletId,
+      contractAddress: factoryAddress,
+      callData: factoryInterface.encodeFunctionData("createAgentWallet"),
+      idempotencyKey: `agent-provision:${input.orgId}:${randomUUID()}`,
+      refId: "agent-provision",
+    });
+    address = (await factory.walletOf(input.wallet.arcAddress)) as string;
+    if (address === ZeroAddress) {
+      throw new AgentWalletError(
+        "The factory transaction completed but no wallet was recorded for this organization.",
+        "PROVIDER_ERROR"
+      );
+    }
+  }
+
+  const row = await prisma.agentWallet.upsert({
+    where: { orgId: input.orgId },
+    create: { orgId: input.orgId, address, chain: getEnv().ARC_CHAIN },
+    update: { address },
+  });
+
+  return {
+    address: row.address,
+    created: Boolean(txHash),
+    txHash,
+    explorerUrl: txHash ? explorerTxUrl(getAppNetwork(), txHash) : undefined,
+  };
+}
+
+export interface AgentWalletState {
+  address: string;
+  token: string;
+  owner: string;
+  guardian: string;
+  paused: boolean;
+  /** USDC balance of the contract, decimal string. */
+  balance: string;
+  totalFunded: string;
+  totalSpent: string;
+  totalWithdrawn: string;
+  trackedBalance: string;
+}
+
+export async function readAgentWalletState(address: string): Promise<AgentWalletState> {
+  const contract = new Contract(address, AGENT_WALLET_ABI, getProvider());
+
+  const [token, owner, guardian, paused, totalFunded, totalSpent, totalWithdrawn, tracked] =
+    await Promise.all([
+      contract.token() as Promise<string>,
+      contract.owner() as Promise<string>,
+      contract.guardian() as Promise<string>,
+      contract.paused() as Promise<boolean>,
+      contract.totalFunded() as Promise<bigint>,
+      contract.totalSpent() as Promise<bigint>,
+      contract.totalWithdrawn() as Promise<bigint>,
+      contract.trackedBalance() as Promise<bigint>,
+    ]);
+
+  const usdc = new Contract(token, ERC20_ABI, getProvider());
+  const balance = (await usdc.balanceOf(address)) as bigint;
+
+  return {
+    address,
+    token: getAddress(token),
+    owner: getAddress(owner),
+    guardian: guardian === ZeroAddress ? ZeroAddress : getAddress(guardian),
+    paused,
+    balance: toDecimalString(balance),
+    totalFunded: toDecimalString(totalFunded),
+    totalSpent: toDecimalString(totalSpent),
+    totalWithdrawn: toDecimalString(totalWithdrawn),
+    trackedBalance: toDecimalString(tracked),
+  };
+}
+
+// ── Circle contract execution ───────────────────────────────────────────
+
+interface ExecuteCallInput {
+  walletId: string;
+  contractAddress: string;
+  callData: string;
+  idempotencyKey: string;
+  refId: string;
+}
+
+async function executeContractCall(input: ExecuteCallInput): Promise<string> {
+  const client = getCircleClient();
+
+  let txId: string;
+  try {
+    const created = await client.createContractExecutionTransaction({
+      walletId: input.walletId,
+      contractAddress: input.contractAddress,
+      callData: input.callData as `0x${string}`,
+      fee: { type: "level", config: { feeLevel: "MEDIUM" } },
+      idempotencyKey: input.idempotencyKey,
+      refId: input.refId,
+    });
+    const id = created.data?.id;
+    if (!id) {
+      throw new AgentWalletError("Circle returned no transaction id.", "PROVIDER_ERROR");
+    }
+    txId = id;
+  } catch (err) {
+    if (err instanceof AgentWalletError) throw err;
+    throw new AgentWalletError("Circle rejected the contract execution.", "PROVIDER_ERROR", err);
+  }
+
+  try {
+    const res = await client.getTransaction({
+      id: txId,
+      waitForState: "COMPLETE",
+      signal: AbortSignal.timeout(180_000),
+    });
+    const tx = res.data?.transaction;
+    if (!tx?.txHash || tx.state !== "COMPLETE") {
+      throw new AgentWalletError(
+        `Contract execution did not complete (state ${tx?.state ?? "UNKNOWN"}).`,
+        "PROVIDER_ERROR"
+      );
+    }
+    return tx.txHash;
+  } catch (err) {
+    if (err instanceof AgentWalletError) throw err;
+    throw new AgentWalletError(
+      "Contract execution failed or timed out.",
+      "PROVIDER_ERROR",
+      err
+    );
+  }
+}
+
+// ── Funding ─────────────────────────────────────────────────────────────
+
+export interface FundAgentWalletInput {
+  orgId: string;
+  wallet: { circleWalletId: string; arcAddress: string };
+  agentWalletAddress: string;
+  ledgerAccountId: string;
+  /** Decimal USDC string. */
+  amount: string;
+  idempotencyKey: string;
+}
+
+export interface FundAgentWalletResult {
+  amount: string;
+  approveTxHash: string;
+  fundTxHash: string;
+  explorerUrl: string;
+}
+
+export async function fundAgentWallet(
+  input: FundAgentWalletInput
+): Promise<FundAgentWalletResult> {
+  let amount: bigint;
+  try {
+    amount = toSmallestUnit(input.amount);
+  } catch {
+    throw new AgentWalletError(`"${input.amount}" is not a valid USDC amount.`, "INVALID_INPUT");
+  }
+  if (amount <= 0n) {
+    throw new AgentWalletError("Amount must be greater than zero.", "INVALID_INPUT");
+  }
+
+  const bucket = await prisma.ledgerAccount.findFirst({
+    where: { id: input.ledgerAccountId, orgId: input.orgId, archived: false },
+  });
+  if (!bucket) {
+    throw new AgentWalletError("Bucket not found.", "INVALID_INPUT");
+  }
+
+  const ledgerBalance = await getBalance(bucket.id);
+  if (ledgerBalance < amount) {
+    throw new AgentWalletError(
+      `Insufficient bucket balance: need ${toDecimalString(amount)} USDC, have ${toDecimalString(ledgerBalance)}.`,
+      "INSUFFICIENT_LEDGER"
+    );
+  }
+
+  const state = await readAgentWalletState(input.agentWalletAddress);
+
+  try {
+    const onchain = toSmallestUnit(await getUsdcBalance(input.wallet.circleWalletId));
+    if (onchain < amount) {
+      throw new AgentWalletError(
+        `Insufficient on-chain USDC in the org wallet: need ${toDecimalString(amount)}, have ${toDecimalString(onchain)}.`,
+        "INSUFFICIENT_ONCHAIN"
+      );
+    }
+  } catch (err) {
+    if (err instanceof AgentWalletError) throw err;
+    // A failed balance read should not block the transfer; the approve call
+    // will surface the real error if funds are missing.
+  }
+
+  const approveData = erc20Interface.encodeFunctionData("approve", [state.address, amount]);
+  const approveTxHash = await executeContractCall({
+    walletId: input.wallet.circleWalletId,
+    contractAddress: state.token,
+    callData: approveData,
+    idempotencyKey: `${input.idempotencyKey}:approve`,
+    refId: "agent-approve",
+  });
+
+  const bucketId = keccakId(bucket.id);
+  const fundData = agentWalletInterface.encodeFunctionData("fund", [bucketId, amount]);
+  const fundTxHash = await executeContractCall({
+    walletId: input.wallet.circleWalletId,
+    contractAddress: state.address,
+    callData: fundData,
+    idempotencyKey: `${input.idempotencyKey}:fund`,
+    refId: "agent-fund",
+  });
+
+  try {
+    await recordEntry({
+      ledgerAccountId: bucket.id,
+      amount,
+      direction: "DEBIT",
+      referenceType: "ADJUSTMENT",
+      referenceId: `agent-fund:${fundTxHash}:${bucket.id}`,
+    });
+  } catch (err) {
+    if (err instanceof InsufficientBalanceError) {
+      console.error(
+        `[agentWallet] CRITICAL: fund ${fundTxHash} succeeded but ledger debit failed for ${bucket.id}`,
+        err
+      );
+      throw new AgentWalletError(
+        "Funding succeeded on-chain but updating the bucket balance failed. Do not retry the same funding.",
+        "LEDGER_FAILED",
+        err
+      );
+    }
+    throw err;
+  }
+
+  return {
+    amount: toDecimalString(amount),
+    approveTxHash,
+    fundTxHash,
+    explorerUrl: explorerTxUrl(getAppNetwork(), fundTxHash),
+  };
+}
+
+// ── Policy ──────────────────────────────────────────────────────────────
+
+export interface AgentPolicyInput {
+  agent: string;
+  /** Decimal USDC string. */
+  perTxLimit: string;
+  /** 1-4 windows; period in seconds (>= 60). */
+  windows: { period: number; limit: string }[];
+  /** Unix seconds; 0 or null = never expires. */
+  expiresAt?: number | null;
+  restrictRecipients: boolean;
+  instructions?: string;
+  allowedRecipients?: string[];
+  /** Omit to leave unchanged; setPolicy always activates the agent. */
+  active?: boolean;
+}
+
+export interface SetAgentPolicyInput {
+  wallet: { circleWalletId: string; arcAddress: string };
+  agentWalletAddress: string;
+  policy: AgentPolicyInput;
+  idempotencyKey: string;
+}
+
+export interface SetAgentPolicyResult {
+  txHashes: string[];
+  explorerUrls: string[];
+}
+
+export async function setAgentPolicy(
+  input: SetAgentPolicyInput
+): Promise<SetAgentPolicyResult> {
+  const { policy } = input;
+
+  if (!isAddress(policy.agent)) {
+    throw new AgentWalletError("Agent address is not a valid address.", "INVALID_INPUT");
+  }
+  const agent = getAddress(policy.agent);
+
+  const state = await readAgentWalletState(input.agentWalletAddress);
+  if (state.owner.toLowerCase() !== input.wallet.arcAddress.toLowerCase()) {
+    throw new AgentWalletError(
+      `This organization's wallet (${input.wallet.arcAddress}) is not the owner of the agent wallet (${state.owner}).`,
+      "NOT_OWNER"
+    );
+  }
+  if (agent === state.address || agent === ZeroAddress) {
+    throw new AgentWalletError("Invalid agent address.", "INVALID_INPUT");
+  }
+
+  let perTxLimit: bigint;
+  try {
+    perTxLimit = toSmallestUnit(policy.perTxLimit);
+  } catch {
+    throw new AgentWalletError("Per-transaction limit is not a valid USDC amount.", "INVALID_INPUT");
+  }
+  if (perTxLimit <= 0n) {
+    throw new AgentWalletError("Per-transaction limit must be greater than zero.", "INVALID_INPUT");
+  }
+
+  if (!Array.isArray(policy.windows) || policy.windows.length < 1 || policy.windows.length > 4) {
+    throw new AgentWalletError("Provide between 1 and 4 spending windows.", "INVALID_INPUT");
+  }
+  const windows = policy.windows.map((w) => {
+    if (!Number.isInteger(w.period) || w.period < 60) {
+      throw new AgentWalletError("Each window period must be at least 60 seconds.", "INVALID_INPUT");
+    }
+    let limit: bigint;
+    try {
+      limit = toSmallestUnit(w.limit);
+    } catch {
+      throw new AgentWalletError("A window limit is not a valid USDC amount.", "INVALID_INPUT");
+    }
+    if (limit <= 0n) {
+      throw new AgentWalletError("Window limits must be greater than zero.", "INVALID_INPUT");
+    }
+    return { period: w.period, limit };
+  });
+
+  const expiresAt = policy.expiresAt ?? 0;
+  if (!Number.isInteger(expiresAt) || expiresAt < 0) {
+    throw new AgentWalletError("Expiry must be a Unix timestamp in seconds.", "INVALID_INPUT");
+  }
+  if (expiresAt !== 0 && expiresAt <= Math.floor(Date.now() / 1000)) {
+    throw new AgentWalletError("Expiry must be in the future.", "INVALID_INPUT");
+  }
+
+  if (policy.instructions && Buffer.byteLength(policy.instructions, "utf8") > 1024) {
+    throw new AgentWalletError("Instructions must be 1024 bytes or fewer.", "INVALID_INPUT");
+  }
+
+  const recipients = (policy.allowedRecipients ?? []).map((r) => {
+    if (!isAddress(r)) {
+      throw new AgentWalletError(`Invalid recipient address: ${r}`, "INVALID_INPUT");
+    }
+    return getAddress(r);
+  });
+
+  const calls: { contractAddress: string; callData: string }[] = [
+    {
+      contractAddress: state.address,
+      callData: agentWalletInterface.encodeFunctionData("setPolicy", [
+        agent,
+        expiresAt,
+        perTxLimit,
+        policy.restrictRecipients,
+        windows,
+      ]),
+    },
+  ];
+
+  if (policy.instructions !== undefined) {
+    calls.push({
+      contractAddress: state.address,
+      callData: agentWalletInterface.encodeFunctionData("setInstructions", [
+        agent,
+        policy.instructions,
+      ]),
+    });
+  }
+
+  if (recipients.length > 0) {
+    calls.push({
+      contractAddress: state.address,
+      callData: agentWalletInterface.encodeFunctionData("setAllowedRecipients", [
+        agent,
+        recipients,
+        true,
+      ]),
+    });
+  }
+
+  if (policy.active === false) {
+    calls.push({
+      contractAddress: state.address,
+      callData: agentWalletInterface.encodeFunctionData("setAgentActive", [agent, false]),
+    });
+  }
+
+  const txHashes: string[] = [];
+  for (const [index, call] of calls.entries()) {
+    txHashes.push(
+      await executeContractCall({
+        walletId: input.wallet.circleWalletId,
+        contractAddress: call.contractAddress,
+        callData: call.callData,
+        idempotencyKey: `${input.idempotencyKey}:${index}`,
+        refId: "agent-policy",
+      })
+    );
+  }
+
+  return {
+    txHashes,
+    explorerUrls: txHashes.map((hash) => explorerTxUrl(getAppNetwork(), hash)),
+  };
+}

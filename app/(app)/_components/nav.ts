@@ -66,6 +66,7 @@ export const NAV_ITEMS: NavItem[] = [
       { href: "/wallet/transfer", label: "New transfer", icon: SendIcon },
       { href: "/wallet/ramp", label: "Bank transfers", icon: LandmarkIcon },
       { href: "/wallet/unified-balance/deposit", label: "Fund Unified Balance", icon: PlusIcon },
+      { href: "/wallet/agent", label: "Agent wallet", icon: RulesIcon },
       { href: "/wallet/transfers", label: "Transfer history", icon: HistoryIcon },
     ],
 
