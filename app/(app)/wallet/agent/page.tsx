@@ -59,8 +59,7 @@ export default async function AgentWalletPage() {
       <div>
         <h1 className="text-xl font-semibold text-[#0B1E3F]">Agent wallet</h1>
         <p className="mt-1.5 text-sm text-[#7C8CA6]">
-          Fund your organization&apos;s on-chain agent vault from a bucket and bound what each
-          agent can spend.
+          Fund your organization&apos;s on-chain agent vault from a bucket.
         </p>
       </div>
 

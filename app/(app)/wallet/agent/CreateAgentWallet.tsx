@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import InfoTooltip from "@/app/components/InfoTooltip";
 
 export default function CreateAgentWallet({ hasOrgWallet }: { hasOrgWallet: boolean }) {
   const router = useRouter();
@@ -35,9 +36,11 @@ export default function CreateAgentWallet({ hasOrgWallet }: { hasOrgWallet: bool
       <div>
         <h2 className="text-sm font-semibold text-[#0B1E3F]">Create your agent wallet</h2>
         <p className="mx-auto mt-1 max-w-md text-sm text-[#7C8CA6]">
-          Deploys a dedicated CompartaAgentWallet owned by your organization&apos;s Arc wallet.
-          Your wallet pays the deployment gas; only your organization can set policies or
-          withdraw from it.
+          Deploys a dedicated Agent Wallet.
+          <InfoTooltip>
+            Your wallet pays the deployment gas; only your organization can set policies or
+            withdraw from it.
+          </InfoTooltip>
         </p>
       </div>
 
