@@ -18,9 +18,11 @@ import {
   EyeOff as EyeOffIcon,
   LogOut,
   Astroid,
+  Moon,
   Settings
 } from "lucide-react";
 import { useHideBalances } from "./HideBalancesProvider";
+import ThemeModal, { type ThemeMode } from "./ThemeModal";
 
 
 const ROLE_LABEL: Record<UserRole, string> = {
@@ -57,6 +59,14 @@ export default function AppShell({
   const { hideBalances, toggleHideBalances } = useHideBalances();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    if (typeof window === "undefined") return "system";
+    const saved = window.localStorage.getItem("theme");
+    return saved === "light" || saved === "dark" || saved === "system"
+      ? saved
+      : "system";
+  });
   const [now, setNow] = useState(() => new Date());
 
   // Single source of truth for which sidebar group is expanded. Only one
@@ -83,6 +93,24 @@ export default function AppShell({
     const t = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+
+    function apply() {
+      const resolved = theme === "system" ? (media.matches ? "dark" : "light") : theme;
+      document.documentElement.setAttribute("data-theme", resolved);
+      document.documentElement.style.colorScheme = resolved;
+    }
+
+    apply();
+    window.localStorage.setItem("theme", theme);
+
+    if (theme === "system") {
+      media.addEventListener("change", apply);
+      return () => media.removeEventListener("change", apply);
+    }
+  }, [theme]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -264,11 +292,22 @@ export default function AppShell({
               isOpen={activeDropdown === "user-menu"}
               onToggle={() => toggleDropdown("user-menu")}
               onClose={closeDropdowns}
+              onOpenTheme={() => {
+                closeDropdowns();
+                setThemeOpen(true);
+              }}
             />
           </div>
         </header>
 
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+        <ThemeModal
+          open={themeOpen}
+          theme={theme}
+          onSelect={setTheme}
+          onClose={() => setThemeOpen(false)}
+        />
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-6xl">
@@ -472,6 +511,7 @@ function UserMenu({
   isOpen,
   onToggle,
   onClose,
+  onOpenTheme,
 }: {
   userName: string;
   userEmail: string;
@@ -480,6 +520,7 @@ function UserMenu({
   isOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
+  onOpenTheme: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -531,6 +572,15 @@ function UserMenu({
             <Astroid className="w-3 h-3 text-[#3E4A6B]" />
             Insights
           </Link>
+
+          <button
+            type="button"
+            onClick={onOpenTheme}
+            className="flex w-full items-center mb-2 gap-2 px-4 py-2.5 text-xs text-[#3E4A6B] hover:bg-[#F2F4F8]"
+          >
+            <Moon className="w-3 h-3 text-[#3E4A6B]" />
+            Theme
+          </button>
           <hr className="my-0 border-t border-slate-100" />
           <button
             onClick={() => signOut({ callbackUrl: "/login" })}

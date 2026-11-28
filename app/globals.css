@@ -525,3 +525,60 @@ body {
   background: #c5cad6;
   border-radius: 999px;
 }
+
+/* ==========================================================
+   THEME — dark mode palette overrides
+   ========================================================== */
+[data-theme="dark"] {
+  --background: #0b1220;
+  --foreground: #e8edf7;
+}
+
+[data-theme="dark"] body {
+  background: #0b1220;
+  color: #e8edf7;
+}
+
+/* Surfaces */
+[data-theme="dark"] [class~="bg-white"],
+[data-theme="dark"] [class~="bg-white/70"] {
+  background-color: #111a2c !important;
+}
+[data-theme="dark"] [class~="bg-[#F7F8FB]"],
+[data-theme="dark"] [class~="bg-[#F7F8FB]/70"] {
+  background-color: #0b1220 !important;
+}
+[data-theme="dark"] [class~="bg-[#F2F4F8]"],
+[data-theme="dark"] [class~="hover:bg-[#F2F4F8]"]:hover,
+[data-theme="dark"] [class~="bg-[#F5F7FA]"] {
+  background-color: #1a2337 !important;
+}
+[data-theme="dark"] [class~="bg-[#EEF2FF]"] {
+  background-color: #1b2a4a !important;
+}
+
+/* Borders */
+[data-theme="dark"] [class~="border-[#E5E9F2]"],
+[data-theme="dark"] [class~="border-gray-200"],
+[data-theme="dark"] [class~="border-slate-100"] {
+  border-color: #243049 !important;
+}
+[data-theme="dark"] [class~="border-[#F2F4F8]"] {
+  border-color: #1a2337 !important;
+}
+
+/* Text */
+[data-theme="dark"] [class~="text-[#0B1E3F]"],
+[data-theme="dark"] [class~="text-[#333333]"] {
+  color: #e8edf7 !important;
+}
+[data-theme="dark"] [class~="text-[#3E4A6B]"],
+[data-theme="dark"] [class~="text-[#5A6886]"] {
+  color: #c3ccde !important;
+}
+[data-theme="dark"] [class~="text-[#7C8CA6]"] {
+  color: #8b99b3 !important;
+}
+[data-theme="dark"] [class~="hover:text-[#0B1E3F]"]:hover {
+  color: #e8edf7 !important;
+}
