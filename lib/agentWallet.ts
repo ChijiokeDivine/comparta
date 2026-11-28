@@ -11,7 +11,7 @@
 // the ledger bucket is debited ONLY after the on-chain `fund` transaction
 // reaches COMPLETE.
 
-import { Contract, Interface, ZeroAddress, getAddress, id as keccakId, isAddress } from "ethers";
+import { Contract, Interface, ZeroAddress, getAddress, id as keccakId, isAddress, keccak256, toUtf8Bytes } from "ethers";
 import { createHash, randomUUID } from "node:crypto";
 
 import { getCircleClient } from "@/lib/circle/client";
@@ -40,6 +40,7 @@ const AGENT_WALLET_ABI = [
   "function instructionsVersion(address) view returns (uint32)",
   "function isAllowedRecipient(address, address) view returns (bool)",
   "function fund(bytes32 bucketId, uint256 amount)",
+  "function pay(address to, uint256 amount, bytes32 ref)",
   "function setPolicy(address agent, uint64 expiresAt, uint128 perTxLimit, bool restrictRecipients, tuple(uint32 period, uint128 limit)[] windows)",
   "function setAllowedRecipients(address agent, address[] recipients, bool allowed)",
   "function setInstructions(address agent, string text)",
@@ -68,6 +69,8 @@ export type AgentWalletErrorCode =
   | "NO_WALLET"
   | "INSUFFICIENT_LEDGER"
   | "INSUFFICIENT_ONCHAIN"
+  | "LIMIT_EXCEEDED"
+  | "AGENT_BLOCKED"
   | "NOT_OWNER"
   | "PROVIDER_ERROR"
   | "LEDGER_FAILED";
@@ -427,6 +430,149 @@ export async function fundAgentWallet(
     approveTxHash,
     fundTxHash,
     explorerUrl: explorerTxUrl(getAppNetwork(), fundTxHash),
+  };
+}
+
+// ── Agent spend ─────────────────────────────────────────────────────────
+
+export interface PayFromAgentWalletInput {
+  orgId: string;
+  to: string;
+  /** Decimal USDC string. */
+  amount: string;
+  /** Free-form off-chain reference hashed into the indexed event field. */
+  ref?: string;
+  idempotencyKey: string;
+}
+
+export interface PayFromAgentWalletResult {
+  txHash: string;
+  explorerUrl: string;
+  amount: string;
+  to: string;
+}
+
+function toPayRef(ref: string | undefined, fallback: string): string {
+  const value = ref?.trim();
+  if (value && /^0x[0-9a-fA-F]{64}$/.test(value)) return value;
+  return keccak256(toUtf8Bytes(value || fallback));
+}
+
+/**
+ * Signs a `pay(to, amount, ref)` call with the vault's Circle-managed agent
+ * wallet. Policy enforcement stays on-chain — the preflight below only turns
+ * a predictable revert into a readable error; it is not the security boundary.
+ */
+export async function payFromAgentWallet(
+  input: PayFromAgentWalletInput
+): Promise<PayFromAgentWalletResult> {
+  if (!isAddress(input.to)) {
+    throw new AgentWalletError("Recipient is not a valid address.", "INVALID_INPUT");
+  }
+  const to = getAddress(input.to);
+
+  let amount: bigint;
+  try {
+    amount = toSmallestUnit(input.amount);
+  } catch {
+    throw new AgentWalletError(`"${input.amount}" is not a valid USDC amount.`, "INVALID_INPUT");
+  }
+  if (amount <= 0n) {
+    throw new AgentWalletError("Amount must be greater than zero.", "INVALID_INPUT");
+  }
+
+  let row = await prisma.agentWallet.findUnique({
+    where: { orgId: input.orgId },
+    select: {
+      address: true,
+      agentAddress: true,
+      agentCircleWalletId: true,
+    },
+  });
+  if (!row) {
+    throw new AgentWalletError("This organization has no agent wallet yet.", "NO_WALLET");
+  }
+  if (!row.agentAddress || !row.agentCircleWalletId) {
+    await ensureAgentWalletForOrg(input.orgId);
+    row = await prisma.agentWallet.findUniqueOrThrow({
+      where: { orgId: input.orgId },
+      select: {
+        address: true,
+        agentAddress: true,
+        agentCircleWalletId: true,
+      },
+    });
+    if (!row.agentAddress || !row.agentCircleWalletId) {
+      throw new AgentWalletError(
+        "Could not set up the agent's signing wallet.",
+        "PROVIDER_ERROR"
+      );
+    }
+  }
+  if (to.toLowerCase() === row.address.toLowerCase()) {
+    throw new AgentWalletError("Recipient cannot be the vault itself.", "INVALID_INPUT");
+  }
+
+  const contract = new Contract(row.address, AGENT_WALLET_ABI, getProvider());
+
+  let allowance: bigint;
+  let agentActive: boolean;
+  let restrictRecipients: boolean;
+  let expiresAt: bigint;
+  let recipientAllowed: boolean;
+  try {
+    const [allowanceRaw, agentInfo, recipientAllowedRaw] = await Promise.all([
+      contract.remainingAllowance(row.agentAddress) as Promise<bigint>,
+      contract.agents(row.agentAddress) as Promise<unknown>,
+      contract.isAllowedRecipient(row.agentAddress, to) as Promise<boolean>,
+    ]);
+    const info = agentInfo as [boolean, boolean, bigint, bigint];
+    allowance = allowanceRaw;
+    agentActive = info[0];
+    restrictRecipients = info[1];
+    expiresAt = info[2];
+    recipientAllowed = recipientAllowedRaw;
+  } catch (err) {
+    throw new AgentWalletError(
+      "Could not read the agent policy from Arc.",
+      "PROVIDER_ERROR",
+      err
+    );
+  }
+
+  if (!agentActive) {
+    throw new AgentWalletError("This agent is not active.", "AGENT_BLOCKED");
+  }
+  if (expiresAt !== 0n && BigInt(Math.floor(Date.now() / 1000)) >= expiresAt) {
+    throw new AgentWalletError("This agent's policy has expired.", "AGENT_BLOCKED");
+  }
+  if (restrictRecipients && !recipientAllowed) {
+    throw new AgentWalletError(
+      "Recipient is not on this agent's allowlist.",
+      "INVALID_INPUT"
+    );
+  }
+  if (allowance < amount) {
+    throw new AgentWalletError(
+      `The agent can spend at most ${toDecimalString(allowance)} USDC right now.`,
+      allowance === 0n ? "AGENT_BLOCKED" : "LIMIT_EXCEEDED"
+    );
+  }
+
+  const ref = toPayRef(input.ref, input.idempotencyKey);
+  const txHash = await executeContractCall({
+    walletId: row.agentCircleWalletId,
+    contractAddress: row.address,
+    callData: agentWalletInterface.encodeFunctionData("pay", [to, amount, ref]),
+    idempotencyKey: `${input.idempotencyKey}:pay`,
+    refId: "agent-pay",
+  });
+
+  return {
+    txHash,
+    explorerUrl: explorerTxUrl(getAppNetwork(), txHash),
+    amount: toDecimalString(amount),
+    to,
   };
 }
 

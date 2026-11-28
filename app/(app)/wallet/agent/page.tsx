@@ -13,6 +13,7 @@ import { toDecimalString } from "@/lib/circle/amount";
 import { prisma } from "@/lib/db/prisma";
 import { getBalance } from "@/lib/ledger/engine";
 import AgentWalletForm from "./AgentWalletForm";
+import AgentAccessToken from "./AgentAccessToken";
 import CreateAgentWallet from "./CreateAgentWallet";
 
 export const metadata: Metadata = {
@@ -23,13 +24,21 @@ export default async function AgentWalletPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.orgId) redirect("/login");
 
-  const [wallet, ledgerAccounts, agentWalletAddress] = await Promise.all([
+  const [wallet, ledgerAccounts, agentWalletAddress, agentAccess] = await Promise.all([
     prisma.wallet.findFirst({ where: { orgId: session.user.orgId } }),
     prisma.ledgerAccount.findMany({
       where: { orgId: session.user.orgId, archived: false },
       orderBy: { name: "asc" },
     }),
     getAgentWalletForOrg(session.user.orgId),
+    prisma.agentWallet.findUnique({
+      where: { orgId: session.user.orgId },
+      select: {
+        agentApiKeyPrefix: true,
+        agentApiKeyCreatedAt: true,
+        agentApiKeyLastUsedAt: true,
+      },
+    }),
   ]);
 
   const buckets = await Promise.all(
@@ -59,7 +68,8 @@ export default async function AgentWalletPage() {
       <div>
         <h1 className="text-xl font-semibold text-[#0B1E3F]">Agent wallet</h1>
         <p className="mt-1.5 text-sm text-[#7C8CA6]">
-          Fund your organization&apos;s on-chain agent vault from a bucket.
+          Fund your organization&apos;s on-chain agent vault from a bucket and set what it can
+          spend.
         </p>
       </div>
 
@@ -92,6 +102,14 @@ export default async function AgentWalletPage() {
             <p className="font-semibold text-[#0B1E3F]">{agentWallet.paused ? "Paused" : "Active"}</p>
           </div>
         </div>
+      )}
+
+      {agentWallet && agentAccess && (
+        <AgentAccessToken
+          initialPrefix={agentAccess.agentApiKeyPrefix}
+          initialCreatedAt={agentAccess.agentApiKeyCreatedAt?.toISOString() ?? null}
+          initialLastUsedAt={agentAccess.agentApiKeyLastUsedAt?.toISOString() ?? null}
+        />
       )}
 
       {agentWallet && (

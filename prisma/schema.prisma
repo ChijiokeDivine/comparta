@@ -2332,6 +2332,13 @@ model AgentWallet {
   agentCircleWalletId String? @unique
   agentAddress        String? @unique
 
+  // Revocable API credential for the agent runtime. Only the SHA-256 hash
+  // and a display prefix are stored; the plaintext is shown once on issue.
+  agentApiKeyHash      String?   @unique
+  agentApiKeyPrefix    String?
+  agentApiKeyCreatedAt DateTime?
+  agentApiKeyLastUsedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
