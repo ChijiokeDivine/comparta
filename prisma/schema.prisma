@@ -2326,6 +2326,12 @@ model AgentWallet {
   address   String   @unique // CompartaAgentWallet contract address
   chain     Chain    @default(ARC_MAINNET)
 
+  // Dedicated Circle developer-controlled wallet that signs spends for this
+  // vault. Created automatically so the agent never handles a private key —
+  // the agent only gets an API credential, and Circle holds the key.
+  agentCircleWalletId String? @unique
+  agentAddress        String? @unique
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

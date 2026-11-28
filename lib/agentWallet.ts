@@ -15,7 +15,7 @@ import { Contract, Interface, ZeroAddress, getAddress, id as keccakId, isAddress
 import { createHash, randomUUID } from "node:crypto";
 
 import { getCircleClient } from "@/lib/circle/client";
-import { getUsdcBalance } from "@/lib/circle/wallets";
+import { createWalletForAgent, getUsdcBalance } from "@/lib/circle/wallets";
 import { toDecimalString, toSmallestUnit } from "@/lib/circle/amount";
 import { explorerTxUrl } from "@/lib/config/networkProfiles";
 import { prisma } from "@/lib/db/prisma";
@@ -108,6 +108,35 @@ export async function getAgentWalletForOrg(orgId: string): Promise<string | null
   return row?.address ?? null;
 }
 
+/**
+ * Returns the Circle-managed wallet that signs spends for this vault,
+ * creating and storing it if it doesn't exist yet. The agent address is an
+ * implementation detail: callers never ask the user to supply it.
+ */
+export async function ensureAgentWalletForOrg(orgId: string): Promise<string> {
+  const row = await prisma.agentWallet.findUnique({
+    where: { orgId },
+    select: { agentAddress: true },
+  });
+  if (!row) {
+    throw new AgentWalletError(
+      "This organization has no agent vault yet.",
+      "NO_WALLET"
+    );
+  }
+  if (row.agentAddress) return row.agentAddress;
+
+  const created = await createWalletForAgent(orgId);
+  await prisma.agentWallet.update({
+    where: { orgId },
+    data: {
+      agentCircleWalletId: created.circleWalletId,
+      agentAddress: created.arcAddress,
+    },
+  });
+  return created.arcAddress;
+}
+
 export interface ProvisionAgentWalletResult {
   address: string;
   created: boolean;
@@ -125,36 +154,42 @@ export async function provisionAgentWallet(input: {
   wallet: { circleWalletId: string; arcAddress: string };
 }): Promise<ProvisionAgentWalletResult> {
   const existing = await getAgentWalletForOrg(input.orgId);
-  if (existing) return { address: existing, created: false };
-
-  const factoryAddress = getAgentWalletFactoryAddress();
-  const factory = new Contract(factoryAddress, AGENT_WALLET_FACTORY_ABI, getProvider());
-
-  let address = (await factory.walletOf(input.wallet.arcAddress)) as string;
   let txHash: string | undefined;
 
-  if (address === ZeroAddress) {
-    txHash = await executeContractCall({
-      walletId: input.wallet.circleWalletId,
-      contractAddress: factoryAddress,
-      callData: factoryInterface.encodeFunctionData("createAgentWallet"),
-      idempotencyKey: `agent-provision:${input.orgId}:${randomUUID()}`,
-      refId: "agent-provision",
-    });
-    address = (await factory.walletOf(input.wallet.arcAddress)) as string;
+  if (!existing) {
+    const factoryAddress = getAgentWalletFactoryAddress();
+    const factory = new Contract(factoryAddress, AGENT_WALLET_FACTORY_ABI, getProvider());
+
+    let address = (await factory.walletOf(input.wallet.arcAddress)) as string;
+
     if (address === ZeroAddress) {
-      throw new AgentWalletError(
-        "The factory transaction completed but no wallet was recorded for this organization.",
-        "PROVIDER_ERROR"
-      );
+      txHash = await executeContractCall({
+        walletId: input.wallet.circleWalletId,
+        contractAddress: factoryAddress,
+        callData: factoryInterface.encodeFunctionData("createAgentWallet"),
+        idempotencyKey: `agent-provision:${input.orgId}:${randomUUID()}`,
+        refId: "agent-provision",
+      });
+      address = (await factory.walletOf(input.wallet.arcAddress)) as string;
+      if (address === ZeroAddress) {
+        throw new AgentWalletError(
+          "The factory transaction completed but no wallet was recorded for this organization.",
+          "PROVIDER_ERROR"
+        );
+      }
     }
+
+    await prisma.agentWallet.upsert({
+      where: { orgId: input.orgId },
+      create: { orgId: input.orgId, address, chain: getEnv().ARC_CHAIN },
+      update: { address },
+    });
   }
 
-  const row = await prisma.agentWallet.upsert({
-    where: { orgId: input.orgId },
-    create: { orgId: input.orgId, address, chain: getEnv().ARC_CHAIN },
-    update: { address },
-  });
+  // Every vault gets its own Circle-managed signer. This is what makes the
+  // policy's agent address automatic — the user never sees or types it.
+  await ensureAgentWalletForOrg(input.orgId);
+  const row = await prisma.agentWallet.findUniqueOrThrow({ where: { orgId: input.orgId } });
 
   return {
     address: row.address,
@@ -398,7 +433,6 @@ export async function fundAgentWallet(
 // ── Policy ──────────────────────────────────────────────────────────────
 
 export interface AgentPolicyInput {
-  agent: string;
   /** Decimal USDC string. */
   perTxLimit: string;
   /** 1-4 windows; period in seconds (>= 60). */
@@ -415,6 +449,8 @@ export interface AgentPolicyInput {
 export interface SetAgentPolicyInput {
   wallet: { circleWalletId: string; arcAddress: string };
   agentWalletAddress: string;
+  /** Circle-managed signer address for this vault; never user-supplied. */
+  agentAddress: string;
   policy: AgentPolicyInput;
   idempotencyKey: string;
 }
@@ -429,10 +465,10 @@ export async function setAgentPolicy(
 ): Promise<SetAgentPolicyResult> {
   const { policy } = input;
 
-  if (!isAddress(policy.agent)) {
+  if (!isAddress(input.agentAddress)) {
     throw new AgentWalletError("Agent address is not a valid address.", "INVALID_INPUT");
   }
-  const agent = getAddress(policy.agent);
+  const agent = getAddress(input.agentAddress);
 
   const state = await readAgentWalletState(input.agentWalletAddress);
   if (state.owner.toLowerCase() !== input.wallet.arcAddress.toLowerCase()) {

@@ -1,9 +1,9 @@
 // app/(app)/wallet/agent/AgentWalletForm.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import InfoTooltip from "@/app/components/InfoTooltip";
+import { playCue } from "@/lib/sound";
 
 interface Bucket {
   id: string;
@@ -35,6 +35,16 @@ const PERIOD_PRESETS = [
 const inputClass =
   "w-full rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] disabled:opacity-50";
 
+const primaryButtonStyle = {
+  "--btn-bg": "#2A5CE6",
+  "--btn-bg-hover": "#2450d1",
+  "--btn-edge": "#1A3FA8",
+  "--btn-edge-hover": "#17358f",
+  color: "#ffffff",
+} as React.CSSProperties;
+
+const USDC_AMOUNT_RE = /^\d+(\.\d{1,6})?$/;
+
 function newKey(): string {
   return crypto.randomUUID();
 }
@@ -49,6 +59,7 @@ export default function AgentWalletForm({
   buckets: Bucket[];
 }) {
   const router = useRouter();
+  const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // ── Funding ──────────────────────────────────────────────────────────
   const [bucketId, setBucketId] = useState(buckets[0]?.id ?? "");
@@ -66,16 +77,19 @@ export default function AgentWalletForm({
     setFundError(null);
     setFundResult(null);
 
-    if (!/^\d+(\.\d{1,6})?$/.test(amount.trim()) || Number(amount) <= 0) {
+    if (!USDC_AMOUNT_RE.test(amount.trim()) || Number(amount) <= 0) {
       setFundError("Enter a valid USDC amount (up to 6 decimal places).");
+      playCue("error");
       return;
     }
     if (!bucketId) {
       setFundError("Select a bucket to fund from.");
+      playCue("error");
       return;
     }
 
     setFunding(true);
+    playCue("tick");
     try {
       const res = await fetch("/api/agent-wallet/fund", {
         method: "POST",
@@ -85,20 +99,22 @@ export default function AgentWalletForm({
       const data = await res.json();
       if (!res.ok) {
         setFundError(data.error ?? "Funding failed.");
+        playCue("error");
         return;
       }
       setFundResult(data);
       setAmount("");
+      playCue("success");
       router.refresh();
     } catch {
       setFundError("Funding failed. Please try again.");
+      playCue("error");
     } finally {
       setFunding(false);
     }
   }
 
   // ── Policy ───────────────────────────────────────────────────────────
-  const [agent, setAgent] = useState("");
   const [perTxLimit, setPerTxLimit] = useState("50");
   const [windows, setWindows] = useState<WindowRow[]>([{ period: "86400", limit: "100" }]);
   const [expiresAt, setExpiresAt] = useState("");
@@ -116,50 +132,74 @@ export default function AgentWalletForm({
   const isOwner =
     Boolean(walletAddress) && walletAddress!.toLowerCase() === agentWallet.owner.toLowerCase();
 
-  // Remember the last agent address entered in this browser so a refresh
-  // doesn't force the user to look it up again.
-  const agentStorageKey = `agent-wallet:${agentWallet.address}:last-agent`;
-  useEffect(() => {
-    // Defer to a callback so we don't set state synchronously during render.
-    const id = window.setTimeout(() => {
-      try {
-        const saved = window.localStorage.getItem(agentStorageKey);
-        if (saved && /^0x[0-9a-fA-F]{40}$/.test(saved)) setAgent(saved);
-      } catch {
-        // localStorage unavailable — the field simply stays empty.
-      }
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [agentStorageKey]);
-
-  const trimmedAgent = agent.trim();
-  const agentValid = /^0x[0-9a-fA-F]{40}$/.test(trimmedAgent);
-  const agentIsVault =
-    agentValid && trimmedAgent.toLowerCase() === agentWallet.address.toLowerCase();
-  const agentInvalid = agent.length > 0 && (!agentValid || agentIsVault);
-  const agentInputClass = agentInvalid
-    ? "w-full rounded-xl border border-red-300 px-4 py-3 font-mono text-sm text-[#0B1E3F] focus:border-red-400 disabled:opacity-50"
-    : `${inputClass} font-mono`;
-
   function updateWindow(index: number, patch: Partial<WindowRow>) {
     setWindows((prev) => prev.map((w, i) => (i === index ? { ...w, ...patch } : w)));
+  }
+
+  function validateLimits(): string | null {
+    if (!USDC_AMOUNT_RE.test(perTxLimit.trim()) || Number(perTxLimit) <= 0) {
+      return "Per-transaction limit must be a positive USDC amount.";
+    }
+    if (windows.length === 0) {
+      return "Add at least one spending window.";
+    }
+    if (
+      windows.some(
+        (w) =>
+          !Number.isInteger(Number(w.period)) ||
+          Number(w.period) < 60 ||
+          !USDC_AMOUNT_RE.test(w.limit.trim()) ||
+          Number(w.limit) <= 0
+      )
+    ) {
+      return "Each window needs a period of at least 60 seconds and a positive USDC limit.";
+    }
+    if (expiresAt && !Number.isFinite(new Date(expiresAt).getTime())) {
+      return "Invalid expiry date.";
+    }
+    if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+      return "Expiry must be in the future.";
+    }
+    return null;
+  }
+
+  function validateRecipients(): string | null {
+    const allowed = recipients
+      .split(/[\s,]+/)
+      .map((r) => r.trim())
+      .filter(Boolean);
+    if (allowed.some((r) => !/^0x[0-9a-fA-F]{40}$/.test(r))) {
+      return "Recipient allowlist contains an invalid address.";
+    }
+    if (restrictRecipients && allowed.length === 0) {
+      return "Add at least one allowed recipient, or turn the allowlist off.";
+    }
+    return null;
   }
 
   async function submitPolicy(e: React.FormEvent) {
     e.preventDefault();
     setPolicyError(null);
+
+    const limitError = validateLimits();
+    if (limitError) {
+      setPolicyError(limitError);
+      playCue("error");
+      return;
+    }
+
+    if (step < 3) {
+      setStep(3);
+      playCue("tick");
+      return;
+    }
+
     setPolicyResult(null);
 
-    if (!/^0x[0-9a-fA-F]{40}$/.test(agent.trim())) {
-      setPolicyError("Enter a valid agent address.");
-      return;
-    }
-    if (agent.trim().toLowerCase() === agentWallet.address.toLowerCase()) {
-      setPolicyError("That is the vault address. Enter the agent's own wallet address.");
-      return;
-    }
-    if (!/^\d+(\.\d{1,6})?$/.test(perTxLimit.trim()) || Number(perTxLimit) <= 0) {
-      setPolicyError("Per-transaction limit must be a positive USDC amount.");
+    const recipientError = validateRecipients();
+    if (recipientError) {
+      setPolicyError(recipientError);
+      playCue("error");
       return;
     }
 
@@ -167,42 +207,25 @@ export default function AgentWalletForm({
       period: Number(w.period),
       limit: w.limit.trim(),
     }));
-    if (
-      parsedWindows.length === 0 ||
-      parsedWindows.some(
-        (w) => !Number.isInteger(w.period) || w.period < 60 || !/^\d+(\.\d{1,6})?$/.test(w.limit)
-      )
-    ) {
-      setPolicyError("Each window needs a period of at least 60 seconds and a valid USDC limit.");
-      return;
+
+    let expiresAtUnix: number | null = null;
+    if (expiresAt) {
+      const ms = new Date(expiresAt).getTime();
+      expiresAtUnix = Math.floor(ms / 1000);
     }
 
     const allowedRecipients = recipients
       .split(/[\s,]+/)
       .map((r) => r.trim())
       .filter(Boolean);
-    if (allowedRecipients.some((r) => !/^0x[0-9a-fA-F]{40}$/.test(r))) {
-      setPolicyError("Recipient allowlist contains an invalid address.");
-      return;
-    }
-
-    let expiresAtUnix: number | null = null;
-    if (expiresAt) {
-      const ms = new Date(expiresAt).getTime();
-      if (!Number.isFinite(ms)) {
-        setPolicyError("Invalid expiry date.");
-        return;
-      }
-      expiresAtUnix = Math.floor(ms / 1000);
-    }
 
     setSaving(true);
+    playCue("tick");
     try {
       const res = await fetch("/api/agent-wallet/policy", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": newKey() },
         body: JSON.stringify({
-          agent: agent.trim(),
           perTxLimit: perTxLimit.trim(),
           windows: parsedWindows,
           expiresAt: expiresAtUnix,
@@ -215,330 +238,332 @@ export default function AgentWalletForm({
       const data = await res.json();
       if (!res.ok) {
         setPolicyError(data.error ?? "Could not save the policy.");
+        playCue("error");
         return;
       }
       setPolicyResult(data);
-      try {
-        window.localStorage.setItem(agentStorageKey, agent.trim());
-      } catch {
-        // Not critical — only a convenience for the next visit.
-      }
+      playCue("success");
       router.refresh();
     } catch {
       setPolicyError("Could not save the policy. Please try again.");
+      playCue("error");
     } finally {
       setSaving(false);
     }
   }
 
+  function goBack() {
+    setPolicyError(null);
+    setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s));
+    playCue("tick");
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Funding */}
-      <form
-        onSubmit={submitFunding}
-        className="space-y-4 rounded-2xl border border-[#E5E9F2] bg-white p-5"
-      >
-        <div>
-          <h2 className="text-sm font-semibold text-[#0B1E3F]">Fund from a bucket</h2>
-          <p className="mt-1 text-xs text-[#7C8CA6]">
-            Approves and deposits USDC into {agentWallet.address.slice(0, 6)}…
-            {agentWallet.address.slice(-4)}. The bucket is debited after the deposit confirms.
-          </p>
-        </div>
-
-        {fundError && (
-          <p className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-            {fundError}
-          </p>
-        )}
-        {fundResult && (
-          <div className="space-y-1 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800">
-            <p className="font-semibold">Funded {fundResult.amount} USDC — bucket debited.</p>
-            <a href={fundResult.explorerUrl} target="_blank" rel="noreferrer" className="break-all text-xs underline">
-              {fundResult.fundTxHash}
-            </a>
-          </div>
-        )}
-
-        <div className="grid gap-3 sm:grid-cols-2">
+    <div className="rounded-2xl border border-[#E5E9F2] bg-white p-5">
+      {step === 1 && (
+        <form onSubmit={submitFunding} className="space-y-4">
           <div>
-            <label htmlFor="agent-bucket" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
-              Bucket
-            </label>
-            <select
-              id="agent-bucket"
-              value={bucketId}
-              onChange={(e) => setBucketId(e.target.value)}
-              disabled={funding || buckets.length === 0}
-              className={inputClass}
-            >
-              {buckets.length === 0 && <option value="">No buckets</option>}
-              {buckets.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} — {b.balance} USDC
-                </option>
-              ))}
-            </select>
+            <h2 className="text-sm font-semibold text-[#0B1E3F]">Fund the vault</h2>
+            <p className="mt-1 text-xs text-[#7C8CA6]">
+              Move USDC from a bucket into the agent vault. You can come back and fund it again
+              at any time.
+            </p>
           </div>
-          <div>
-            <label htmlFor="agent-amount" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
-              Amount (USDC)
-            </label>
-            <input
-              id="agent-amount"
-              type="text"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              disabled={funding}
-              placeholder="0.00"
-              className={inputClass}
-            />
-          </div>
-        </div>
 
-        <button
-          type="submit"
-          disabled={funding || buckets.length === 0}
-          className="btn-3d w-full"
-          style={{
-            "--btn-bg": "#2A5CE6",
-            "--btn-bg-hover": "#2450d1",
-            "--btn-edge": "#1A3FA8",
-            "--btn-edge-hover": "#17358f",
-            color: "#ffffff",
-          } as React.CSSProperties}
-        >
-          {funding ? "Funding…" : "Fund agent wallet"}
-        </button>
-      </form>
-
-      {/* Policy */}
-      <form
-        onSubmit={submitPolicy}
-        className="space-y-4 rounded-2xl border border-[#E5E9F2] bg-white p-5"
-      >
-        <div>
-          <h2 className="text-sm font-semibold text-[#0B1E3F]">Agent spending limits</h2>
-          <p className="mt-1 text-xs text-[#7C8CA6]">
-            Enforced on-chain. Windows are fixed epochs aligned to the Unix epoch.
-          </p>
-        </div>
-
-        {!isOwner && (
-          <p className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            Only the contract owner can change a policy. The owner is{" "}
-            <span className="font-mono">{agentWallet.owner}</span>
-            {walletAddress ? ` — this organization's wallet is ${walletAddress}.` : "."}
-          </p>
-        )}
-
-        {policyError && (
-          <p className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-            {policyError}
-          </p>
-        )}
-        {policyResult && (
-          <div className="space-y-1 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800">
-            <p className="font-semibold">Policy saved.</p>
-            {policyResult.txHashes.map((hash, i) => (
+          {fundError && (
+            <p className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+              {fundError}
+            </p>
+          )}
+          {fundResult && (
+            <div className="space-y-1 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800">
+              <p className="font-semibold">Funded {fundResult.amount} USDC — bucket debited.</p>
               <a
-                key={hash}
-                href={policyResult.explorerUrls[i]}
+                href={fundResult.explorerUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="block break-all text-xs underline"
               >
-                {hash}
+                {fundResult.fundTxHash}
               </a>
-            ))}
-          </div>
-        )}
+            </div>
+          )}
 
-        <div>
-          <label
-            htmlFor="agent-address"
-            className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#0B1E3F]"
-          >
-            Agent address
-            <InfoTooltip>
-              The public address of the wallet your agent uses to send transactions from the
-              vault. Paste only a public address — never a private key or seed phrase.
-            </InfoTooltip>
-          </label>
-          <input
-            id="agent-address"
-            type="text"
-            value={agent}
-            onChange={(e) => setAgent(e.target.value)}
-            disabled={saving || !isOwner}
-            placeholder="0x… agent's wallet address"
-            aria-invalid={agentInvalid}
-            aria-describedby="agent-address-help"
-            className={agentInputClass}
-          />
-          <p
-            id="agent-address-help"
-            className={`mt-1.5 text-xs ${agentInvalid ? "text-red-600" : "text-[#7C8CA6]"}`}
-          >
-            {agentIsVault
-              ? "That's the vault address above. Enter the agent's own wallet address instead."
-              : agentInvalid
-              ? "Enter a valid 0x… address (42 characters)."
-              : "The wallet your agent signs with — not the vault address. The vault only lets this address spend, within the limits below."}
-          </p>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="agent-per-tx" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
-              Per-transaction limit (USDC)
-            </label>
-            <input
-              id="agent-per-tx"
-              type="text"
-              inputMode="decimal"
-              value={perTxLimit}
-              onChange={(e) => setPerTxLimit(e.target.value)}
-              disabled={saving || !isOwner}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="agent-expiry" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
-              Expires (optional)
-            </label>
-            <input
-              id="agent-expiry"
-              type="datetime-local"
-              value={expiresAt}
-              onChange={(e) => setExpiresAt(e.target.value)}
-              disabled={saving || !isOwner}
-              className={inputClass}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-[#0B1E3F]">Spending windows</span>
-            <button
-              type="button"
-              onClick={() => setWindows((prev) => [...prev, { period: "86400", limit: "100" }])}
-              disabled={saving || !isOwner || windows.length >= 4}
-              className="text-xs font-semibold text-[#2A5CE6] hover:underline disabled:opacity-50"
-            >
-              + Add window
-            </button>
-          </div>
-          {windows.map((w, index) => (
-            <div key={index} className="flex gap-2">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="agent-bucket" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
+                Bucket
+              </label>
               <select
-                aria-label={`Window ${index + 1} period`}
-                value={w.period}
-                onChange={(e) => updateWindow(index, { period: e.target.value })}
-                disabled={saving || !isOwner}
+                id="agent-bucket"
+                value={bucketId}
+                onChange={(e) => setBucketId(e.target.value)}
+                disabled={funding || buckets.length === 0}
                 className={inputClass}
               >
-                {PERIOD_PRESETS.map((p) => (
-                  <option key={p.period} value={p.period}>
-                    {p.label}
+                {buckets.length === 0 && <option value="">No buckets</option>}
+                {buckets.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} — {b.balance} USDC
                   </option>
                 ))}
-                {!PERIOD_PRESETS.some((p) => p.period === w.period) && (
-                  <option value={w.period}>{w.period} seconds</option>
-                )}
               </select>
+            </div>
+            <div>
+              <label htmlFor="agent-amount" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
+                Amount (USDC)
+              </label>
               <input
-                aria-label={`Window ${index + 1} limit in USDC`}
+                id="agent-amount"
                 type="text"
                 inputMode="decimal"
-                value={w.limit}
-                onChange={(e) => updateWindow(index, { limit: e.target.value })}
-                disabled={saving || !isOwner}
-                placeholder="Limit (USDC)"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                disabled={funding}
+                placeholder="0.00"
                 className={inputClass}
               />
-              {windows.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setWindows((prev) => prev.filter((_, i) => i !== index))}
-                  disabled={saving || !isOwner}
-                  className="shrink-0 px-2 text-sm text-[#7C8CA6] hover:text-red-600 disabled:opacity-50"
-                  aria-label={`Remove window ${index + 1}`}
-                >
-                  ✕
-                </button>
-              )}
             </div>
-          ))}
+          </div>
+
+          <button
+            type="submit"
+            disabled={funding || buckets.length === 0}
+            className="btn-3d w-full"
+            style={primaryButtonStyle}
+          >
+            {funding ? "Funding…" : "Fund vault"}
+          </button>
+        </form>
+      )}
+
+      {step > 1 && (
+        <form onSubmit={submitPolicy} className="space-y-4">
+          {step === 2 && (
+            <>
+              <div>
+                <h2 className="text-sm font-semibold text-[#0B1E3F]">Spending limits</h2>
+                <p className="mt-1 text-xs text-[#7C8CA6]">
+                  These limits are enforced on-chain and apply to every spend from the vault.
+                </p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="agent-per-tx" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
+                    Per-transaction limit (USDC)
+                  </label>
+                  <input
+                    id="agent-per-tx"
+                    type="text"
+                    inputMode="decimal"
+                    value={perTxLimit}
+                    onChange={(e) => setPerTxLimit(e.target.value)}
+                    disabled={saving || !isOwner}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="agent-expiry" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
+                    Expires (optional)
+                  </label>
+                  <input
+                    id="agent-expiry"
+                    type="datetime-local"
+                    value={expiresAt}
+                    onChange={(e) => setExpiresAt(e.target.value)}
+                    disabled={saving || !isOwner}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-[#0B1E3F]">Spending windows</span>
+                  <button
+                    type="button"
+                    onClick={() => setWindows((prev) => [...prev, { period: "86400", limit: "100" }])}
+                    disabled={saving || !isOwner || windows.length >= 4}
+                    className="text-xs font-semibold text-[#2A5CE6] hover:underline disabled:opacity-50"
+                  >
+                    + Add window
+                  </button>
+                </div>
+                {windows.map((w, index) => (
+                  <div key={index} className="flex gap-2">
+                    <select
+                      aria-label={`Window ${index + 1} period`}
+                      value={w.period}
+                      onChange={(e) => updateWindow(index, { period: e.target.value })}
+                      disabled={saving || !isOwner}
+                      className={inputClass}
+                    >
+                      {PERIOD_PRESETS.map((p) => (
+                        <option key={p.period} value={p.period}>
+                          {p.label}
+                        </option>
+                      ))}
+                      {!PERIOD_PRESETS.some((p) => p.period === w.period) && (
+                        <option value={w.period}>{w.period} seconds</option>
+                      )}
+                    </select>
+                    <input
+                      aria-label={`Window ${index + 1} limit in USDC`}
+                      type="text"
+                      inputMode="decimal"
+                      value={w.limit}
+                      onChange={(e) => updateWindow(index, { limit: e.target.value })}
+                      disabled={saving || !isOwner}
+                      placeholder="Limit (USDC)"
+                      className={inputClass}
+                    />
+                    {windows.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setWindows((prev) => prev.filter((_, i) => i !== index))}
+                        disabled={saving || !isOwner}
+                        className="shrink-0 px-2 text-sm text-[#7C8CA6] hover:text-red-600 disabled:opacity-50"
+                        aria-label={`Remove window ${index + 1}`}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <div>
+                <h2 className="text-sm font-semibold text-[#0B1E3F]">Safety rules</h2>
+                <p className="mt-1 text-xs text-[#7C8CA6]">
+                  Decide where the agent may send funds and what it is allowed to spend on.
+                </p>
+              </div>
+
+              <label className="flex items-center gap-2 text-sm text-[#0B1E3F]">
+                <input
+                  type="checkbox"
+                  checked={restrictRecipients}
+                  onChange={(e) => setRestrictRecipients(e.target.checked)}
+                  disabled={saving || !isOwner}
+                />
+                Only allow payments to the recipients below
+              </label>
+
+              {restrictRecipients && (
+                <div>
+                  <label htmlFor="agent-recipients" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
+                    Allowed recipients
+                  </label>
+                  <textarea
+                    id="agent-recipients"
+                    value={recipients}
+                    onChange={(e) => setRecipients(e.target.value)}
+                    disabled={saving || !isOwner}
+                    rows={3}
+                    placeholder="0x…, one per line or comma-separated"
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="agent-instructions" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
+                  Instructions (optional)
+                </label>
+                <textarea
+                  id="agent-instructions"
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value)}
+                  disabled={saving || !isOwner}
+                  rows={3}
+                  placeholder="What this agent is allowed to spend on."
+                  className={inputClass}
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-sm text-[#0B1E3F]">
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={(e) => setActive(e.target.checked)}
+                  disabled={saving || !isOwner}
+                />
+                Start active after saving
+              </label>
+            </>
+          )}
+
+          {!isOwner && (
+            <p className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Only the contract owner can change a policy. The owner is{" "}
+              <span className="font-mono">{agentWallet.owner}</span>
+              {walletAddress ? ` — this organization's wallet is ${walletAddress}.` : "."}
+            </p>
+          )}
+
+          {policyError && (
+            <p className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+              {policyError}
+            </p>
+          )}
+          {policyResult && (
+            <div className="space-y-1 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800">
+              <p className="font-semibold">Policy saved.</p>
+              {policyResult.txHashes.map((hash, i) => (
+                <a
+                  key={hash}
+                  href={policyResult.explorerUrls[i]}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block break-all text-xs underline"
+                >
+                  {hash}
+                </a>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              onClick={goBack}
+              disabled={saving}
+              className="text-sm font-semibold text-[#7C8CA6] hover:text-[#0B1E3F] disabled:opacity-50"
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !isOwner}
+              className="btn-3d"
+              style={{ ...primaryButtonStyle, minWidth: "10rem" }}
+            >
+              {step === 2 ? "Continue" : saving ? "Saving…" : "Save policy"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {step === 1 && (
+        <div className="flex justify-end pt-4">
+          <button
+            type="button"
+            onClick={() => {
+              setStep(2);
+              playCue("tick");
+            }}
+            className="btn-3d"
+            style={{ ...primaryButtonStyle, minWidth: "10rem" }}
+          >
+            Continue
+          </button>
         </div>
-
-        <label className="flex items-center gap-2 text-sm text-[#0B1E3F]">
-          <input
-            type="checkbox"
-            checked={restrictRecipients}
-            onChange={(e) => setRestrictRecipients(e.target.checked)}
-            disabled={saving || !isOwner}
-          />
-          Restrict payments to the allowlist
-        </label>
-
-        <div>
-          <label htmlFor="agent-recipients" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
-            Allowed recipients (optional)
-          </label>
-          <textarea
-            id="agent-recipients"
-            value={recipients}
-            onChange={(e) => setRecipients(e.target.value)}
-            disabled={saving || !isOwner}
-            rows={2}
-            placeholder="0x…, one per line or comma-separated"
-            className={`${inputClass} font-mono`}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="agent-instructions" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
-            Instructions (optional, max 1024 bytes)
-          </label>
-          <textarea
-            id="agent-instructions"
-            value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
-            disabled={saving || !isOwner}
-            rows={3}
-            placeholder="What this agent is allowed to spend on."
-            className={inputClass}
-          />
-        </div>
-
-        <label className="flex items-center gap-2 text-sm text-[#0B1E3F]">
-          <input
-            type="checkbox"
-            checked={active}
-            onChange={(e) => setActive(e.target.checked)}
-            disabled={saving || !isOwner}
-          />
-          Active after saving
-        </label>
-
-        <button
-          type="submit"
-          disabled={saving || !isOwner}
-          className="btn-3d w-full"
-          style={{
-            "--btn-bg": "#2A5CE6",
-            "--btn-bg-hover": "#2450d1",
-            "--btn-edge": "#1A3FA8",
-            "--btn-edge-hover": "#17358f",
-            color: "#ffffff",
-          } as React.CSSProperties}
-        >
-          {saving ? "Saving…" : "Save policy"}
-        </button>
-      </form>
+      )}
     </div>
   );
 }

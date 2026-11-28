@@ -275,6 +275,47 @@ export async function createWalletForPaymentLinkPayment(paymentLinkPaymentId: st
   }
 }
 
+/**
+ * Provisions the dedicated Circle wallet that signs spends for an agent
+ * vault (see lib/agentWallet.ts). Same wallet set and SCA account type as
+ * the org wallet, but a separate key: the vault owner can change or pause
+ * the agent's policy without ever sharing the owner key.
+ *
+ * Keeping this key inside Circle is the whole point — Comparta signs spend
+ * requests server-side via the wallet id, so the agent only holds a
+ * revocable API credential and never sees a private key.
+ */
+export async function createWalletForAgent(orgId: string): Promise<CreatedWallet> {
+  const client = getCircleClient();
+  const walletSetId = await getOrCreateWalletSet();
+  const blockchain = getArcBlockchain();
+
+  try {
+    const res = await client.createWallets({
+      blockchains: [blockchain],
+      accountType: "SCA",
+      count: 1,
+      walletSetId,
+      metadata: [{ name: `agent:${orgId}`, refId: orgId }],
+    });
+
+    const wallet = res.data?.wallets?.[0];
+    if (!wallet?.id || !wallet?.address) {
+      throw new CircleApiError(
+        `Circle createWallets returned no usable agent wallet for org ${orgId}`
+      );
+    }
+
+    return {
+      circleWalletId: wallet.id,
+      arcAddress: wallet.address,
+      chain: blockchain,
+    };
+  } catch (err) {
+    throw new CircleApiError(`Failed to create agent Circle wallet for org ${orgId}`, err);
+  }
+}
+
 export interface WalletBalance {
   tokenSymbol: string;
   tokenId: string;

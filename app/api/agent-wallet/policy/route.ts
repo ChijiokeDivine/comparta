@@ -7,7 +7,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { AgentWalletError, getAgentWalletForOrg, setAgentPolicy } from "@/lib/agentWallet";
+import { AgentWalletError, ensureAgentWalletForOrg, setAgentPolicy } from "@/lib/agentWallet";
 import { KybNotApprovedError, UnauthenticatedError, requireApprovedOrg } from "@/lib/auth/kyb-gate";
 import { prisma } from "@/lib/db/prisma";
 import {
@@ -21,7 +21,6 @@ import {
 const ENDPOINT = "POST /api/agent-wallet/policy";
 
 const policySchema = z.object({
-  agent: z.string().min(1),
   perTxLimit: z.string().min(1),
   windows: z
     .array(
@@ -55,7 +54,7 @@ export async function POST(req: Request) {
     const parsed = policySchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid request. Provide agent, perTxLimit, and 1-4 windows.", issues: parsed.error.flatten() },
+        { error: "Invalid request. Provide perTxLimit and 1-4 windows.", issues: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -77,16 +76,25 @@ export async function POST(req: Request) {
       return NextResponse.json(errBody, { status: 404 });
     }
 
-    const agentWalletAddress = await getAgentWalletForOrg(ctx.orgId);
-    if (!agentWalletAddress) {
+    const agentWallet = await prisma.agentWallet.findUnique({
+      where: { orgId: ctx.orgId },
+      select: { address: true, agentAddress: true },
+    });
+    if (!agentWallet) {
       const errBody = { error: "This organization has no agent wallet yet." };
       await completeIdempotencyKey(ctx.orgId, ENDPOINT, idempotencyKey, errBody, 409);
       return NextResponse.json(errBody, { status: 409 });
     }
 
+    // The agent address is internal: provision the Circle-managed signer on
+    // demand and never ask the client for it.
+    const agentAddress =
+      agentWallet.agentAddress ?? (await ensureAgentWalletForOrg(ctx.orgId));
+
     const result = await setAgentPolicy({
       wallet,
-      agentWalletAddress,
+      agentWalletAddress: agentWallet.address,
+      agentAddress,
       policy: parsed.data,
       idempotencyKey,
     });

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import InfoTooltip from "@/app/components/InfoTooltip";
+import { playCue } from "@/lib/sound";
 
 export default function CreateAgentWallet({ hasOrgWallet }: { hasOrgWallet: boolean }) {
   const router = useRouter();
@@ -13,6 +14,7 @@ export default function CreateAgentWallet({ hasOrgWallet }: { hasOrgWallet: bool
   async function create() {
     setCreating(true);
     setError(null);
+    playCue("tick");
     try {
       const res = await fetch("/api/agent-wallet/provision", {
         method: "POST",
@@ -21,11 +23,14 @@ export default function CreateAgentWallet({ hasOrgWallet }: { hasOrgWallet: bool
       const data = await res.json();
       if (!res.ok) {
         setError(data.error ?? "Could not create the agent wallet.");
+        playCue("error");
         return;
       }
+      playCue("success");
       router.refresh();
     } catch {
       setError("Could not create the agent wallet.");
+      playCue("error");
     } finally {
       setCreating(false);
     }

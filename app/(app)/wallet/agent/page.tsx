@@ -12,10 +12,8 @@ import { authOptions } from "@/lib/auth/auth";
 import { toDecimalString } from "@/lib/circle/amount";
 import { prisma } from "@/lib/db/prisma";
 import { getBalance } from "@/lib/ledger/engine";
-import InfoTooltip from "@/app/components/InfoTooltip";
 import AgentWalletForm from "./AgentWalletForm";
 import CreateAgentWallet from "./CreateAgentWallet";
-import CopyAddressButton from "../_components/CopyAddressButton";
 
 export const metadata: Metadata = {
   title: "Agent wallet",
@@ -67,23 +65,6 @@ export default async function AgentWalletPage() {
 
       {!agentWalletAddress && (
         <CreateAgentWallet hasOrgWallet={Boolean(wallet)} />
-      )}
-
-      {agentWallet && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E9F2] bg-white p-5">
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7C8CA6]">
-              Agent vault address
-              <InfoTooltip>
-                The on-chain vault that holds the USDC your agents can spend. This is not an
-                agent — each agent signs with its own wallet address, which you authorize in
-                the policy below.
-              </InfoTooltip>
-            </div>
-            <p className="mt-1 break-all font-mono text-sm text-[#0B1E3F]">{agentWallet.address}</p>
-          </div>
-          <CopyAddressButton address={agentWallet.address} />
-        </div>
       )}
 
       {readError && (
