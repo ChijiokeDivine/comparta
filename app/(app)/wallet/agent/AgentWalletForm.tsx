@@ -1,8 +1,9 @@
 // app/(app)/wallet/agent/AgentWalletForm.tsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import InfoTooltip from "@/app/components/InfoTooltip";
 
 interface Bucket {
   id: string;
@@ -115,6 +116,31 @@ export default function AgentWalletForm({
   const isOwner =
     Boolean(walletAddress) && walletAddress!.toLowerCase() === agentWallet.owner.toLowerCase();
 
+  // Remember the last agent address entered in this browser so a refresh
+  // doesn't force the user to look it up again.
+  const agentStorageKey = `agent-wallet:${agentWallet.address}:last-agent`;
+  useEffect(() => {
+    // Defer to a callback so we don't set state synchronously during render.
+    const id = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(agentStorageKey);
+        if (saved && /^0x[0-9a-fA-F]{40}$/.test(saved)) setAgent(saved);
+      } catch {
+        // localStorage unavailable — the field simply stays empty.
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [agentStorageKey]);
+
+  const trimmedAgent = agent.trim();
+  const agentValid = /^0x[0-9a-fA-F]{40}$/.test(trimmedAgent);
+  const agentIsVault =
+    agentValid && trimmedAgent.toLowerCase() === agentWallet.address.toLowerCase();
+  const agentInvalid = agent.length > 0 && (!agentValid || agentIsVault);
+  const agentInputClass = agentInvalid
+    ? "w-full rounded-xl border border-red-300 px-4 py-3 font-mono text-sm text-[#0B1E3F] focus:border-red-400 disabled:opacity-50"
+    : `${inputClass} font-mono`;
+
   function updateWindow(index: number, patch: Partial<WindowRow>) {
     setWindows((prev) => prev.map((w, i) => (i === index ? { ...w, ...patch } : w)));
   }
@@ -126,6 +152,10 @@ export default function AgentWalletForm({
 
     if (!/^0x[0-9a-fA-F]{40}$/.test(agent.trim())) {
       setPolicyError("Enter a valid agent address.");
+      return;
+    }
+    if (agent.trim().toLowerCase() === agentWallet.address.toLowerCase()) {
+      setPolicyError("That is the vault address. Enter the agent's own wallet address.");
       return;
     }
     if (!/^\d+(\.\d{1,6})?$/.test(perTxLimit.trim()) || Number(perTxLimit) <= 0) {
@@ -188,6 +218,11 @@ export default function AgentWalletForm({
         return;
       }
       setPolicyResult(data);
+      try {
+        window.localStorage.setItem(agentStorageKey, agent.trim());
+      } catch {
+        // Not critical — only a convenience for the next visit.
+      }
       router.refresh();
     } catch {
       setPolicyError("Could not save the policy. Please try again.");
@@ -321,8 +356,15 @@ export default function AgentWalletForm({
         )}
 
         <div>
-          <label htmlFor="agent-address" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
+          <label
+            htmlFor="agent-address"
+            className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#0B1E3F]"
+          >
             Agent address
+            <InfoTooltip>
+              The public address of the wallet your agent uses to send transactions from the
+              vault. Paste only a public address — never a private key or seed phrase.
+            </InfoTooltip>
           </label>
           <input
             id="agent-address"
@@ -330,9 +372,21 @@ export default function AgentWalletForm({
             value={agent}
             onChange={(e) => setAgent(e.target.value)}
             disabled={saving || !isOwner}
-            placeholder="0x…"
-            className={`${inputClass} font-mono`}
+            placeholder="0x… agent's wallet address"
+            aria-invalid={agentInvalid}
+            aria-describedby="agent-address-help"
+            className={agentInputClass}
           />
+          <p
+            id="agent-address-help"
+            className={`mt-1.5 text-xs ${agentInvalid ? "text-red-600" : "text-[#7C8CA6]"}`}
+          >
+            {agentIsVault
+              ? "That's the vault address above. Enter the agent's own wallet address instead."
+              : agentInvalid
+              ? "Enter a valid 0x… address (42 characters)."
+              : "The wallet your agent signs with — not the vault address. The vault only lets this address spend, within the limits below."}
+          </p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
