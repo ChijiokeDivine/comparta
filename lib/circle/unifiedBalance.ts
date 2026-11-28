@@ -41,16 +41,17 @@
 // register needs to trigger a deposit() call, not just wait.
 //
 // WHICH CHAINS ARE ACTUALLY WIRED HERE: driven by the active network
-// profile in lib/config/networkProfiles.ts — Sepolia family (Arc Testnet,
-// Ethereum/Base/Arbitrum Sepolia) on testnet, mainnet family (Arc,
-// Ethereum, Base, Arbitrum) on mainnet. Both lists were checked against
-// the UnifiedBalanceChain enum in @circle-fin/app-kit@1.19 (Arc mainnet is
-// `Arc`, testnet is `Arc_Testnet`; mainnet support was added upstream
-// after 1.12). Celo and Monad remain deliberately absent from the Chain
-// enum entirely — neither is supported by Unified Balance yet. Re-add
-// either only once a fresh check of the installed package's enum shows it
-// listed, updating the Chain enum, the network profile, and
-// toUnifiedBalanceChain() together.
+// profile in lib/config/networkProfiles.ts. Destination (and balance-read)
+// support covers every EVM chain in the installed @circle-fin/app-kit@1.19
+// UnifiedBalanceChain enum — Arc, Ethereum, Base, Arbitrum, Avalanche,
+// Optimism, Polygon, Sei, Sonic, Unichain, World Chain and HyperEVM on
+// mainnet (plus their testnet counterparts). Deposit sources are narrower:
+// only chains whose Developer-Controlled Wallets blockchain code is
+// confirmed (Arc + Ethereum + Base + Arbitrum), see
+// DEPOSIT_SOURCE_SUPPORTED_CHAINS below. Solana is in the App Kit enum but
+// is deliberately not wired: this module reads balances by EVM address and
+// the UI validates EVM recipients. Celo and Monad are absent from the enum
+// entirely. Re-check the installed package's enum before adding any of them.
 //
 // NETWORK TYPE: getUnifiedBalance() passes the active network's
 // `networkType` to Gateway (testnet locally/preview, mainnet in

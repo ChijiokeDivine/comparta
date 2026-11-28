@@ -60,14 +60,33 @@ enum Chain {
   BASE_SEPOLIA
   ARBITRUM_SEPOLIA
 
+  // Additional Gateway/App Kit Unified Balance destinations (send-only).
+  // Sourced from the UnifiedBalanceChain enum in @circle-fin/app-kit@1.19
+  // (node_modules/@circle-fin/app-kit/unifiedBalance.d.ts) — that enum is
+  // the canonical list of Gateway-supported chains. These are NOT deposit
+  // sources: depositSourceChains stays limited to chains whose
+  // Developer-Controlled Wallets blockchain code is confirmed.
+  AVAX_FUJI
+  OPTIMISM
+  OPTIMISM_SEPOLIA
+  POLYGON
+  POLYGON_AMOY
+  SEI
+  SEI_TESTNET
+  SONIC
+  SONIC_TESTNET
+  UNICHAIN
+  UNICHAIN_SEPOLIA
+  WORLD_CHAIN
+  WORLD_CHAIN_SEPOLIA
+  HYPEREVM
+  HYPEREVM_TESTNET
+
   // Celo and Monad Testnet were requested but deliberately left OUT of
-  // this enum entirely (rather than kept-but-unused) — Celo doesn't
-  // appear in App Kit's/Gateway's supported-blockchains docs at all, and
-  // Monad Testnet has Send/Bridge/Swap on App Kit but Circle Gateway does
-  // not support Unified Balance there yet. Re-add only once Circle's docs
-  // confirm Unified Balance support, at which point also update
-  // lib/circle/unifiedBalance.ts's UNIFIED_BALANCE_SUPPORTED_CHAINS and
-  // toUnifiedBalanceChain().
+  // this enum entirely (rather than kept-but-unused) — neither appears in
+  // the installed App Kit's UnifiedBalanceChain enum yet. Re-add only once
+  // a fresh check of that enum lists them, at which point also update
+  // lib/config/networkProfiles.ts and toUnifiedBalanceChain().
 }
 
 enum LedgerAccountType {

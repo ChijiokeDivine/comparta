@@ -40,7 +40,23 @@ export type AppKitChainCode =
   | "Base"
   | "Base_Sepolia"
   | "Arbitrum"
-  | "Arbitrum_Sepolia";
+  | "Arbitrum_Sepolia"
+  | "Avalanche"
+  | "Avalanche_Fuji"
+  | "Optimism"
+  | "Optimism_Sepolia"
+  | "Polygon"
+  | "Polygon_Amoy_Testnet"
+  | "Sei"
+  | "Sei_Testnet"
+  | "Sonic"
+  | "Sonic_Testnet"
+  | "Unichain"
+  | "Unichain_Sepolia"
+  | "World_Chain"
+  | "World_Chain_Sepolia"
+  | "HyperEVM"
+  | "HyperEVM_Testnet";
 
 export interface NetworkProfile {
   readonly network: AppNetwork;
@@ -96,6 +112,22 @@ export const APPKIT_CHAIN_CODES: Readonly<Record<string, AppKitChainCode>> = {
   BASE_SEPOLIA: "Base_Sepolia",
   ARBITRUM: "Arbitrum",
   ARBITRUM_SEPOLIA: "Arbitrum_Sepolia",
+  AVAX: "Avalanche",
+  AVAX_FUJI: "Avalanche_Fuji",
+  OPTIMISM: "Optimism",
+  OPTIMISM_SEPOLIA: "Optimism_Sepolia",
+  POLYGON: "Polygon",
+  POLYGON_AMOY: "Polygon_Amoy_Testnet",
+  SEI: "Sei",
+  SEI_TESTNET: "Sei_Testnet",
+  SONIC: "Sonic",
+  SONIC_TESTNET: "Sonic_Testnet",
+  UNICHAIN: "Unichain",
+  UNICHAIN_SEPOLIA: "Unichain_Sepolia",
+  WORLD_CHAIN: "World_Chain",
+  WORLD_CHAIN_SEPOLIA: "World_Chain_Sepolia",
+  HYPEREVM: "HyperEVM",
+  HYPEREVM_TESTNET: "HyperEVM_Testnet",
 };
 
 const TESTNET_PROFILE: NetworkProfile = {
@@ -115,6 +147,14 @@ const TESTNET_PROFILE: NetworkProfile = {
     "ETH_SEPOLIA",
     "BASE_SEPOLIA",
     "ARBITRUM_SEPOLIA",
+    "AVAX_FUJI",
+    "OPTIMISM_SEPOLIA",
+    "POLYGON_AMOY",
+    "SEI_TESTNET",
+    "SONIC_TESTNET",
+    "UNICHAIN_SEPOLIA",
+    "WORLD_CHAIN_SEPOLIA",
+    "HYPEREVM_TESTNET",
   ],
   depositSourceChains: [
     "ARC_TESTNET",
@@ -127,6 +167,14 @@ const TESTNET_PROFILE: NetworkProfile = {
     ETH_SEPOLIA: "Ethereum Sepolia",
     BASE_SEPOLIA: "Base Sepolia",
     ARBITRUM_SEPOLIA: "Arbitrum Sepolia",
+    AVAX_FUJI: "Avalanche Fuji",
+    OPTIMISM_SEPOLIA: "Optimism Sepolia",
+    POLYGON_AMOY: "Polygon Amoy",
+    SEI_TESTNET: "Sei Testnet",
+    SONIC_TESTNET: "Sonic Testnet",
+    UNICHAIN_SEPOLIA: "Unichain Sepolia",
+    WORLD_CHAIN_SEPOLIA: "World Chain Sepolia",
+    HYPEREVM_TESTNET: "HyperEVM Testnet",
   },
 };
 
@@ -142,13 +190,34 @@ const MAINNET_PROFILE: NetworkProfile = {
   rpcUrl: "https://rpc.mainnet.arc.io",
   explorerBaseUrl: "https://explorer.arc.io",
   usdcAddress: "0x3600000000000000000000000000000000000000",
-  unifiedBalanceChains: ["ARC_MAINNET", "ETH_MAINNET", "BASE", "ARBITRUM"],
+  unifiedBalanceChains: [
+    "ARC_MAINNET",
+    "ETH_MAINNET",
+    "BASE",
+    "ARBITRUM",
+    "AVAX",
+    "OPTIMISM",
+    "POLYGON",
+    "SEI",
+    "SONIC",
+    "UNICHAIN",
+    "WORLD_CHAIN",
+    "HYPEREVM",
+  ],
   depositSourceChains: ["ARC_MAINNET", "ETH_MAINNET", "BASE", "ARBITRUM"],
   chainLabels: {
     ARC_MAINNET: "Arc",
     ETH_MAINNET: "Ethereum",
     BASE: "Base",
     ARBITRUM: "Arbitrum",
+    AVAX: "Avalanche",
+    OPTIMISM: "Optimism",
+    POLYGON: "Polygon",
+    SEI: "Sei",
+    SONIC: "Sonic",
+    UNICHAIN: "Unichain",
+    WORLD_CHAIN: "World Chain",
+    HYPEREVM: "HyperEVM",
   },
 };
 
