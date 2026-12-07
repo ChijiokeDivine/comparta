@@ -136,7 +136,14 @@ Postgres LedgerAccount[] (many virtual buckets per wallet)
    ...custom buckets
 ```
 
-Every feature - bucket transfers, allocation rules, savings rules, payroll, yield - only ever touches the **ledger layer**. The onchain wallet moves on inbound settlement (Circle credits it) and outbound send (Circle debits it). The invariant that `SUM(ledger_accounts) == onchain_balance` is checked nightly by the reconciliation worker. If it ever drifts, an alert fires and the cause is a specific, replayable `referenceType` / `referenceId` pair - never a mystery.
+Every feature - bucket transfers, allocation rules, savings rules, payroll, yield - only ever touches the **ledger layer**. The onchain wallet moves on inbound settlement (Circle credits it) and outbound send (Circle debits it).
+
+**The ledger mirrors the Arc plain balance only** (hybrid model C). Money held in Circle Gateway's Unified Balance, or sitting on another registered deposit-source chain, is *outside* the ledger: it is not spendable from a bucket until it is withdrawn onto Arc. The wallet screen therefore shows two different totals, and they are expected to differ:
+
+- `Σ ledger_accounts` - the bucket balances, backed 1:1 by Arc plain USDC.
+- `total controlled` - Arc plain + Unified Balance (confirmed + pending) + every other connected chain.
+
+The invariant that `SUM(ledger_accounts) == arc_plain_balance` is checked by the reconciliation worker (`jobs/workers/reconciliation.worker.ts`) via [`lib/reconciliation/ledgerOnchain.ts`](lib/reconciliation/ledgerOnchain.ts). It also heals confirmed-but-unbooked Arc transactions and, when the ledger is ahead of Arc *and the missing value is provably still in Unified Balance / on another chain*, books an append-only `ADJUSTMENT` to realign it. Anything it cannot explain is escalated for a human instead of being written off. Every correction is a replayable `referenceType` / `referenceId` pair - never a mystery.
 
 ### Identity Layer: Usernames ≡ Addresses
 

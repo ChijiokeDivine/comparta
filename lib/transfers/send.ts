@@ -252,15 +252,24 @@ export async function sendPayment(input: SendPaymentInput): Promise<SendPaymentR
     );
   } catch (err) {
     if (err instanceof CircleApiError) {
-      // A definitive, known rejection - safe to un-claim so a retry with
-      // the same idempotencyKey can try again.
-      await prisma.onchainTransaction.update({
-        where: { id: onchainTx.id },
-        data: { status: "FAILED", submittedAt: null },
-      });
-      console.error("[sendPayment] Circle submission failed", err.cause ?? err);
+      // AMBIGUOUS — DO NOT MARK FAILED. lib/circle/wallets.ts#sendTransaction
+      // wraps every AppKitSendError (including failures that happen AFTER
+      // kit.send() may have broadcast: status polling, explorer lookup,
+      // response parsing) as a CircleApiError. "CircleApiError" is therefore
+      // NOT proof the transfer never left custody. Marking it FAILED used to
+      // lose a real on-chain outflow and leave Σ ledger permanently above the
+      // Arc balance (the exact drift the reconciliation layer now repairs).
+      // Leave PENDING + submittedAt; lib/circle/reconciliation.ts resolves it
+      // against Circle's transaction listing, and on a genuine rejection it
+      // escalates instead of silently writing money back.
+      console.error(
+        `[sendPayment] Circle submission error for OnchainTransaction ${onchainTx.id} ` +
+          `(idempotencyKey ${idempotencyKey}) - outcome unknown, left PENDING for reconciliation.`,
+        err.cause ?? err
+      );
       throw new SendPaymentError(
-        "We couldn't submit this payment right now. Please try again in a moment.",
+        "This payment may have been submitted but we couldn't confirm it. Our team has been " +
+          "notified - please don't retry until you hear back.",
         "PROVIDER_ERROR"
       );
     }

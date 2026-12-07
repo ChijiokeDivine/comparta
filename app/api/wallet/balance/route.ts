@@ -1,22 +1,26 @@
 // app/api/wallet/balance/route.ts
 //
-// Returns the authenticated org's ledger bucket breakdown (Postgres,
-// fast) alongside the live onchain USDC balance (Circle, source of
-// truth). These should match within tolerance — if they diverge, the
-// periodic reconciliation job (jobs/workers/reconciliation.worker.ts)
-// will flag it, but this route surfaces the raw numbers for debugging.
+// Returns the authenticated org's ledger bucket breakdown (Postgres, fast)
+// alongside the live onchain USDC balance (Circle, source of truth) and the
+// Unified Balance. These are intentionally separate numbers:
+//
+//   hybrid model C — buckets track the Arc PLAIN balance only; Unified
+//   Balance is a separate pool outside the ledger.
+//
+// The response therefore also includes the reconciliation verdict
+// (`drift`, `status`, `fundsLocation`) so the UI never has to guess whether
+// a difference is benign (money parked in Unified Balance) or a real
+// incident. The periodic reconciliation job
+// (jobs/workers/reconciliation.worker.ts) repairs provable drifts and
+// escalates the rest.
 //
 // Also includes the fiat valuation of the ledger total in the org's
-// preferred currency (see lib/fx/valuation.ts). This is the endpoint
-// the dashboard should prefer for a single "balance + fiat" call.
+// preferred currency (see lib/fx/valuation.ts). This is the endpoint the
+// dashboard should prefer for a single "balance + fiat" call.
 
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db/prisma";
-import { LedgerAccount } from "@/app/generated/prisma/client";
 import { requireApprovedOrg, UnauthenticatedError, KybNotApprovedError } from "@/lib/auth/kyb-gate";
-import { getUsdcBalance } from "@/lib/circle/wallets";
-import { getNetworkProfile, resolveAppNetwork } from "@/lib/config/network";
-import { getBalance } from "@/lib/ledger/engine";
+import { readOrgReconciliation } from "@/lib/reconciliation/ledgerOnchain";
 import { toDecimalString } from "@/lib/circle/amount";
 import {
   valueUsdcInPreferredCurrency,
@@ -27,45 +31,27 @@ export async function GET() {
   try {
     const { orgId } = await requireApprovedOrg();
 
-    const wallet = await prisma.wallet.findFirst({
-      where: { orgId, chain: getNetworkProfile(resolveAppNetwork()).chain },
+    // Registration-only chain probes: the exhaustive all-chain read is the
+    // background sweep's job, not a request-path concern.
+    const reconciliation = await readOrgReconciliation(orgId, {
+      includeAllDepositChains: false,
     });
-    if (!wallet) {
-      return NextResponse.json({ error: "No wallet provisioned for this organization" }, { status: 404 });
+    if (!reconciliation.walletId) {
+      return NextResponse.json(
+        { error: "No wallet provisioned for this organization" },
+        { status: 404 }
+      );
     }
 
-    const ledgerAccounts = await prisma.ledgerAccount.findMany({ where: { orgId } });
-
-    const [onchainUsdc, rawBucketBalances] = await Promise.all([
-      // A Circle read failure must not take down the whole balance response:
-      // the Postgres ledger is still valid. Log the cause so a stale/wrong-
-      // network wallet is diagnosable instead of silently reading "—".
-      getUsdcBalance(wallet.circleWalletId).catch((err) => {
-        console.error("[wallet/balance] onchain USDC read failed", {
-          orgId,
-          circleWalletId: wallet.circleWalletId,
-          chain: wallet.chain,
-          error: err instanceof Error ? err.message : err,
-        });
-        return null;
-      }),
-      Promise.all(
-        ledgerAccounts.map(async (account: LedgerAccount) => ({
-          id: account.id,
-          name: account.name,
-          type: account.type,
-          balanceMicroUsdc: await getBalance(account.id),
-        }))
-      ),
-    ]);
-
-    const ledgerTotal = rawBucketBalances.reduce((sum, b) => sum + b.balanceMicroUsdc, 0n);
-    const bucketBalances = rawBucketBalances.map((b) => ({
-      id: b.id,
-      name: b.name,
-      type: b.type,
-      balance: toDecimalString(b.balanceMicroUsdc),
-    }));
+    const ledgerTotal = reconciliation.activeLedgerTotal;
+    const bucketBalances = reconciliation.buckets
+      .filter((b) => !b.archived)
+      .map((b) => ({
+        id: b.id,
+        name: b.name,
+        type: b.type,
+        balance: toDecimalString(b.balance),
+      }));
 
     const fiatVal = await valueUsdcInPreferredCurrency({
       orgId,
@@ -73,13 +59,30 @@ export async function GET() {
     });
     const fiat: FiatValuationResult = fiatVal;
 
+    const asStr = (v: bigint | null) => (v === null ? null : toDecimalString(v));
+
     return NextResponse.json({
-      wallet: { arcAddress: wallet.arcAddress, chain: wallet.chain },
-      onchainUsdcBalance: onchainUsdc,
+      wallet: {
+        arcAddress: reconciliation.walletAddress,
+        chain: reconciliation.settlementChain,
+      },
+      onchainUsdcBalance: asStr(reconciliation.arcPlain),
+      unifiedBalanceUsdc: asStr(reconciliation.unifiedConfirmed),
+      unifiedPendingUsdc: asStr(reconciliation.unifiedPending),
+      totalControlledUsdc: asStr(reconciliation.totalControlled),
       ledgerTotalUsdc: toDecimalString(ledgerTotal),
       buckets: bucketBalances,
       usdc: { amount: toDecimalString(ledgerTotal) },
       fiat,
+      reconciliation: {
+        status: reconciliation.status,
+        fundsLocation: reconciliation.fundsLocation,
+        driftUsdc: asStr(reconciliation.drift),
+        complete: reconciliation.complete,
+        errors: reconciliation.errors,
+        fingerprint: reconciliation.fingerprint,
+        observedAt: reconciliation.observedAt,
+      },
     });
   } catch (err) {
     if (err instanceof UnauthenticatedError) {

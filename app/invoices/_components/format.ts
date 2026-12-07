@@ -33,6 +33,21 @@ export function formatMoney(decimalString: string): string {
 export function formatUSDC(decimalString: string): string {
   return `${formatMoney(decimalString)} USDC`;
 }
+
+/**
+ * Full-precision USDC for balance/reconciliation views: groups the whole
+ * part and keeps up to 6 decimals, trimming trailing zeros. Unlike
+ * formatMoney() (which intentionally rounds to cents for invoices), this
+ * must never hide sub-cent drift — 0.086344 must not render as "0.08".
+ */
+export function formatUsdcExact(decimalString: string): string {
+  const negative = decimalString.startsWith("-");
+  const unsigned = negative ? decimalString.slice(1) : decimalString;
+  const [whole, frac = ""] = unsigned.split(".");
+  const grouped = (whole || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const trimmedFrac = frac.padEnd(6, "0").slice(0, 6).replace(/0+$/, "");
+  return `${negative ? "-" : ""}${grouped}${trimmedFrac ? `.${trimmedFrac}` : ""}`;
+}
 export function formatDate(iso: string | Date): string {
   const d = typeof iso === "string" ? new Date(iso) : iso;
   return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });

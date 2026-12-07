@@ -45,10 +45,11 @@
 //      (estimateUnifiedBalanceSpendFee, computed once against the exact
 //      params spend() will use). A send could pass every check and still
 //      fail at Circle for lacking the ~$0.20-0.30 fee on top. Both checks
-//      now target `totalCost = amount + feeEstimate`, and step 7's ledger
-//      debit charges totalCost too — this is what "fees come out of the
-//      user's own balance" means concretely: the fee is folded into what
-//      the org's bucket is debited, not an untracked drain on Gateway.
+//      now target `totalCost = amount + feeEstimate`, and step 5.5's
+//      ledger debit charges the Arc-sourced portion of totalCost — this is
+//      what "fees come out of the user's own balance" means concretely: the
+//      fee is folded into the org's bucket debit, not an untracked drain on
+//      Gateway.
 //   2. ensureUnifiedBalanceCovers() used to assume a deposit was
 //      immediately spendable once the deposit call resolved. It isn't —
 //      Gateway confirms a deposit on its own attestation timeline, even
@@ -178,8 +179,8 @@ export async function sendUnifiedBalancePayment(
   // Estimated once, against the exact same params spend() will use (see
   // buildSpendParams in lib/circle/unifiedBalance.ts) — this number is
   // what "your balance, not Unified Balance, pays the fee" actually
-  // means in practice: the fee is folded into what gets debited from
-  // the org's own bucket (step 7), not left as an untracked drain on
+  // means in practice: the fee is folded into the Arc top-up that step 5.5
+  // debits from the org's own bucket, not left as an untracked drain on
   // whatever happens to be sitting in Gateway.
   const feeEstimate = await estimateUnifiedBalanceSpendFee(
     wallet.arcAddress,
@@ -190,8 +191,8 @@ export async function sendUnifiedBalancePayment(
   const totalCost = amountSmallestUnit + feeEstimate;
 
   // Hybrid model C: ledger is Arc-plain only. UB spend does not require
-  // full totalCost on the bucket unless we must top up from Arc.
-  // ledgerDebitNeeded is computed after we know UB coverage (step 5.5).
+  // full totalCost on the bucket unless we must top up from Arc; the exact
+  // Arc-sourced debit is computed after coverage is established (step 5.5).
   const currentBalance = await getBalance(ledgerAccount.id);
 
   const idempotencyKey = input.idempotencyKey ?? randomUUID();
@@ -261,19 +262,76 @@ export async function sendUnifiedBalancePayment(
   }
 
   // 5.5. Hybrid model C — Unified Balance coverage + optional Arc top-up.
-  // Ledger debit (step 7) only equals the Arc top-up shortfall, not the full
-  // transfer: money already in UB left the ledger at Fund Unified Balance.
+  //
+  // MONEY-SAFETY INVARIANT (the bug this block used to have): the moment
+  // ensureUnifiedBalanceCovers() deposits Arc plain funds into Gateway, those
+  // funds have LEFT the org's Arc balance. Under model C the ledger mirrors
+  // Arc only, so the selected bucket must be debited THEN — not after the
+  // later spend() succeeds. The old code deferred the debit until after a
+  // successful spend; when spend() threw, the Arc→Gateway top-up was real but
+  // never booked, leaving Σ ledger > Arc forever. That is exactly the drift
+  // the reconciliation layer now also detects, but this path must not create
+  // it in the first place.
   let preSpend = await getUnifiedBalance(wallet.arcAddress);
-  let ledgerDebitNeeded = 0n;
 
   if (preSpend.totalConfirmed < totalCost) {
-    const shortfall = totalCost - preSpend.totalConfirmed;
-    // Top up from Arc only the shortfall (user already picked a bucket;
-    // that bucket pays the top-up, not the whole send).
     const coverage = await ensureUnifiedBalanceCovers(wallet, totalCost);
+
+    // Only the Arc-sourced portion changes the ledger. Non-Arc plain balances
+    // were never ledgered (model C), so sweeping them into Gateway is
+    // ledger-neutral. coverage.totalDeposited mixes both, which is why this
+    // uses arcDeposited specifically.
+    let arcDebitNeeded = 0n;
+    try {
+      arcDebitNeeded = coverage.arcDeposited ? toSmallestUnit(coverage.arcDeposited) : 0n;
+    } catch (err) {
+      // A malformed provider amount must not be guessed at: funds may have
+      // moved. Leave PENDING for reconciliation rather than FAILED.
+      console.error(
+        `[sendUnifiedBalancePayment] CRITICAL: top-up for OnchainTransaction ${onchainTx.id} ` +
+          `reported an unparseable arcDeposited="${coverage.arcDeposited}"; leaving PENDING.`,
+        err
+      );
+      throw new SendUnifiedPaymentError(
+        "This payment may have moved funds during a top-up but we couldn't confirm it. " +
+          "Our team has been notified - please don't retry until you hear back.",
+        "PROVIDER_ERROR"
+      );
+    }
+
+    if (arcDebitNeeded > 0n) {
+      if (currentBalance < arcDebitNeeded) {
+        // Funds already moved to Gateway; the bucket can't cover the debit.
+        // Bookkeeping-only failure now — leave PENDING for reconciliation.
+        console.error(
+          `[sendUnifiedBalancePayment] CRITICAL: Arc→Gateway top-up of ` +
+            `${toDecimalString(arcDebitNeeded)} for OnchainTransaction ${onchainTx.id} succeeded, ` +
+            `but bucket ${ledgerAccount.id} only holds ${toDecimalString(currentBalance)}. ` +
+            `Leaving PENDING for reconciliation.`
+        );
+        throw new SendUnifiedPaymentError(
+          "This payment moved funds into Unified Balance but hit a balance conflict while " +
+            "updating your buckets. Our team has been notified - please don't retry until you hear back.",
+          "INSUFFICIENT_BALANCE"
+        );
+      }
+
+      // Idempotent per (ADJUSTMENT, referenceId, DEBIT): a retry of this same
+      // OnchainTransaction cannot double-debit.
+      await recordEntry({
+        ledgerAccountId: ledgerAccount.id,
+        amount: arcDebitNeeded,
+        direction: "DEBIT",
+        referenceType: "ADJUSTMENT",
+        referenceId: `unified-topup:${onchainTx.id}`,
+      });
+    }
+
     preSpend = await getUnifiedBalance(wallet.arcAddress);
 
     if (preSpend.totalConfirmed < amountSmallestUnit) {
+      // Nothing has been submitted to spend() yet, so this row is safe to
+      // retry. The top-up (if any) is already booked above.
       await prisma.onchainTransaction.update({
         where: { id: onchainTx.id },
         data: { status: "FAILED", submittedAt: null },
@@ -287,30 +345,7 @@ export async function sendUnifiedBalancePayment(
         "INSUFFICIENT_BALANCE"
       );
     }
-
-    // Top-up pulled funds from Arc plain — debit only what was newly deposited.
-    try {
-      const deposited = coverage.totalDeposited
-        ? toSmallestUnit(coverage.totalDeposited)
-        : 0n;
-      ledgerDebitNeeded = deposited > 0n ? deposited : shortfall;
-    } catch {
-      ledgerDebitNeeded = shortfall;
-    }
-
-    if (ledgerDebitNeeded > 0n && currentBalance < ledgerDebitNeeded) {
-      await prisma.onchainTransaction.update({
-        where: { id: onchainTx.id },
-        data: { status: "FAILED", submittedAt: null },
-      });
-      throw new SendUnifiedPaymentError(
-        `This send needs a ${toDecimalString(ledgerDebitNeeded)} USDC top-up from Arc, ` +
-          `but the selected bucket only has ${toDecimalString(currentBalance)} USDC.`,
-        "INSUFFICIENT_BALANCE"
-      );
-    }
   }
-  // else: fully covered by existing UB → ledgerDebitNeeded stays 0
 
 
   // 6. Submit the Unified Balance spend.
@@ -334,13 +369,23 @@ export async function sendUnifiedBalancePayment(
       throw new SendUnifiedPaymentError(err.cause.message, "UNSUPPORTED_CHAIN");
     }
     if (err instanceof CircleApiError) {
-      await prisma.onchainTransaction.update({
-        where: { id: onchainTx.id },
-        data: { status: "FAILED", submittedAt: null },
-      });
-      console.error("[sendUnifiedBalancePayment] Circle submission failed", err.cause ?? err);
+      // AMBIGUOUS — DO NOT MARK FAILED. wallets.ts#sendTransaction wraps
+      // every AppKitSendError (including errors raised AFTER kit.send() may
+      // have broadcast: status polling, explorer lookup, response parsing) as
+      // a CircleApiError, so "CircleApiError" is NOT proof the send never
+      // left custody. Marking it FAILED used to lose the on-chain outflow and
+      // leave the ledger permanently ahead. Leave PENDING + submittedAt for
+      // lib/circle/reconciliation.ts to resolve against Circle's transaction
+      // listing. Only the unsupported-chain branch above is provably safe to
+      // un-claim, because it fails before submission.
+      console.error(
+        `[sendUnifiedBalancePayment] Circle submission error for OnchainTransaction ` +
+          `${onchainTx.id} - outcome unknown, left PENDING for reconciliation.`,
+        err.cause ?? err
+      );
       throw new SendUnifiedPaymentError(
-        "We couldn't submit this payment right now. Please try again in a moment.",
+        "This payment may have been submitted but we couldn't confirm it. Our team has been " +
+          "notified - please don't retry until you hear back.",
         "PROVIDER_ERROR"
       );
     }
@@ -359,8 +404,11 @@ export async function sendUnifiedBalancePayment(
     );
   }
 
-  // 7. Mark confirmed, debit the ledger. Wrapped the same way as
-  // sendPayment() step 8+ — money has already left custody once we're
+  // 7. Mark confirmed. The ledger debit for the Arc top-up already happened
+  // in step 5.5, BEFORE spend() — see the money-safety invariant there. A
+  // Unified Balance spend funded from UB itself is ledger-neutral under
+  // model C (that money left the ledger when it was funded). Wrapped the same
+  // way as sendPayment() step 8+: money has already left custody once we're
   // here, so any failure past this point must surface as a soft
   // PROVIDER_ERROR, never an unhandled 5xx.
   try {
@@ -373,17 +421,6 @@ export async function sendUnifiedBalancePayment(
         circleTransactionId: circleResult.circleTransactionId,
       },
     });
-
-    // Hybrid C: only debit the Arc top-up portion (0 if fully funded from UB).
-    if (ledgerDebitNeeded > 0n) {
-      await recordEntry({
-        ledgerAccountId: ledgerAccount.id,
-        amount: ledgerDebitNeeded,
-        direction: "DEBIT",
-        referenceType: "ONCHAIN_TX",
-        referenceId: confirmedTx.id,
-      });
-    }
 
     return buildResult(confirmedTx);
   } catch (lateErr) {

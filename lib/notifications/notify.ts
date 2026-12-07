@@ -246,6 +246,32 @@ export async function flagPaymentForManualReconciliation(
   );
 }
 
+/**
+ * Flags a ledger-vs-onchain drift that the automatic reconciler could not
+ * safely repair on its own (money appears genuinely missing, or a read was
+ * incomplete). Same posture as flagPaymentForManualReconciliation: a loud,
+ * structured log line an operator monitors. Never silently writes the
+ * discrepancy off.
+ */
+export async function flagLedgerOnchainDrift(result: {
+  orgId: string;
+  status: string;
+  fundsLocation: string;
+  ledgerTotal: bigint;
+  arcPlain: bigint | null;
+  unifiedConfirmed: bigint | null;
+  drift: bigint | null;
+  errors: string[];
+}): Promise<void> {
+  console.error(
+    `[notify] LEDGER/ONCHAIN DRIFT NEEDS ATTENTION: org=${result.orgId} ` +
+      `status=${result.status} location=${result.fundsLocation} ` +
+      `ledger=${result.ledgerTotal} arc=${result.arcPlain ?? "?"} ` +
+      `unified=${result.unifiedConfirmed ?? "?"} drift=${result.drift ?? "?"}` +
+      (result.errors.length ? ` errors=${JSON.stringify(result.errors)}` : "")
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // OTP EMAILS (password reset + account verification)
 // ─────────────────────────────────────────────────────────────────────────

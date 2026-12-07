@@ -51,19 +51,20 @@
 // (DUST_THRESHOLD_SMALLEST_UNIT) skips vanishingly small deltas that
 // aren't worth an on-chain deposit transaction's gas cost.
 //
-// LEDGER CREDITING (non-Arc chains only) MIRRORS lib/transfers/receive.ts
-// EXACTLY: an OnchainTransaction (direction IN) is created PENDING before
-// the deposit call, then flipped to CONFIRMED and a LedgerEntry CREDIT is
-// recorded against the org's default bucket (resolveDefaultLedgerAccountId
-// - same fallback rule as a stray Arc inbound transfer) only after the
-// deposit succeeds. A crash between "deposit succeeded" and "DB updated"
-// leaves a PENDING OnchainTransaction rather than silently losing the
-// credit - the same posture jobs/workers/reconciliation.worker.ts already
-// watches for on other PENDING rows.
+// LEDGER TREATMENT — HYBRID MODEL C. The ledger mirrors the Arc plain
+// balance only (see lib/transfers/fundUnifiedBalance.ts's module docstring
+// for the authoritative statement of the model). Non-Arc plain balances
+// were never ledgered, and sweeping them into Gateway does not change how
+// much the org owns, so this path is deliberately ledger-NEUTRAL: an
+// OnchainTransaction (direction IN) is still created PENDING before the
+// deposit call and flipped to CONFIRMED afterwards, purely as an audit
+// trail of the sweep. No LedgerEntry is written. (An earlier version
+// credited the org's default bucket here, which made Σ ledger exceed the
+// Arc balance by every cross-chain deposit — a structural drift source.)
+// A crash between "deposit succeeded" and "registration updated" leaves a
+// PENDING row rather than silently losing the audit trail.
 
 import { prisma } from "@/lib/db/prisma";
-import { recordEntry } from "@/lib/ledger/engine";
-import { resolveDefaultLedgerAccountId } from "@/lib/transfers/receive";
 import { getUsdcBalance, depositIntoUnifiedBalance, getUnifiedUsdcBalance, CircleApiError } from "./wallets";
 import { waitForConfirmedBalance, DEPOSIT_SOURCE_SUPPORTED_CHAINS } from "./unifiedBalance";
 import { getNetworkProfile } from "@/lib/config/networkProfiles";
@@ -116,6 +117,15 @@ export interface EnsureCoverageResult {
   covered: boolean;
   /** Total newly deposited into Gateway across every source used, decimal string. */
   totalDeposited: string;
+  /**
+   * Of `totalDeposited`, the portion that came from Arc's PLAIN balance
+   * (decimal string). Under hybrid model C this is the only portion that
+   * must be debited from the org's buckets: non-Arc plain balances were
+   * never ledgered in the first place, so moving them into Gateway is
+   * ledger-neutral. `sendUnified.ts` uses this instead of `totalDeposited`
+   * to avoid debiting money that was never credited.
+   */
+  arcDeposited: string;
   /** Only non-empty if `covered` is false after trying everything available. */
   shortfall?: string;
 }
@@ -149,11 +159,12 @@ export async function ensureUnifiedBalanceCovers(
   amountNeeded: bigint
 ): Promise<EnsureCoverageResult> {
   let totalDeposited = 0n;
+  let arcDeposited = 0n;
 
   const snapshot = await getUnifiedUsdcBalance(wallet.arcAddress);
   let shortfall = amountNeeded - snapshot.totalConfirmed;
   if (shortfall <= 0n) {
-    return { covered: true, totalDeposited: "0" };
+    return { covered: true, totalDeposited: "0", arcDeposited: "0" };
   }
 
   // 1. Arc's plain balance first — ledger-neutral (see module docstring),
@@ -168,6 +179,7 @@ export async function ensureUnifiedBalanceCovers(
         // settlement wallet's home chain is ARC_MAINNET.
         await depositIntoUnifiedBalance(wallet.arcAddress, arcDeposit, wallet.chain);
         totalDeposited += arcDeposit;
+        arcDeposited += arcDeposit;
         shortfall -= arcDeposit;
       }
     }
@@ -200,13 +212,18 @@ export async function ensureUnifiedBalanceCovers(
   if (shortfall > 0n) {
     // Nothing available anywhere covers the rest - no point waiting for
     // a confirmation that isn't coming.
-    return { covered: false, totalDeposited: toDecimalString(totalDeposited), shortfall: toDecimalString(shortfall) };
+    return {
+      covered: false,
+      totalDeposited: toDecimalString(totalDeposited),
+      arcDeposited: toDecimalString(arcDeposited),
+      shortfall: toDecimalString(shortfall),
+    };
   }
 
   if (totalDeposited === 0n) {
     // Coverage already existed before this call did anything - no new
     // deposit to wait on.
-    return { covered: true, totalDeposited: "0" };
+    return { covered: true, totalDeposited: "0", arcDeposited: "0" };
   }
 
   // A deposit was just submitted above - Gateway needs a moment to
@@ -229,11 +246,16 @@ export async function ensureUnifiedBalanceCovers(
     return {
       covered: false,
       totalDeposited: toDecimalString(totalDeposited),
+      arcDeposited: toDecimalString(arcDeposited),
       shortfall: toDecimalString(stillShort),
     };
   }
 
-  return { covered: true, totalDeposited: toDecimalString(totalDeposited) };
+  return {
+    covered: true,
+    totalDeposited: toDecimalString(totalDeposited),
+    arcDeposited: toDecimalString(arcDeposited),
+  };
 }
 
 /**
@@ -306,7 +328,7 @@ export async function depositRegistrationDelta(
 
   try {
     await prisma.$transaction(async (tx) => {
-      const confirmedTx = await tx.onchainTransaction.update({
+      await tx.onchainTransaction.update({
         where: { id: onchainTx.id },
         data: {
           status: "CONFIRMED",
@@ -315,24 +337,13 @@ export async function depositRegistrationDelta(
         },
       });
 
-      const defaultLedgerAccountId = await resolveDefaultLedgerAccountId(tx, wallet.orgId, wallet.id);
-      if (!defaultLedgerAccountId) {
-        throw new Error(
-          `Org ${wallet.orgId} has no default ledger account - cannot credit auto-deposit ${confirmedTx.id}.`
-        );
-      }
-
-      await recordEntry(
-        {
-          ledgerAccountId: defaultLedgerAccountId,
-          amount: delta,
-          direction: "CREDIT",
-          referenceType: "ONCHAIN_TX",
-          referenceId: confirmedTx.id,
-        },
-        tx
-      );
-
+      // Hybrid model C: the ledger mirrors the Arc plain balance only.
+      // Non-Arc plain balances were never ledgered, and moving them into
+      // Gateway does not change how much the org owns, so this is
+      // deliberately ledger-NEUTRAL. (The previous version credited the
+      // default bucket here, which made Σ ledger exceed the Arc balance by
+      // every cross-chain deposit — one of the drift sources this
+      // reconciliation layer now prevents.)
       await tx.walletChainRegistration.update({
         where: { id: reg.id },
         data: {
@@ -344,18 +355,14 @@ export async function depositRegistrationDelta(
   } catch (err) {
     // The deposit already succeeded on-chain at this point - money has
     // left the plain balance and is sitting in Gateway. A failure here
-    // means the ledger credit didn't land; this is exactly the "PENDING
-    // row left behind for reconciliation" case the module docstring
-    // describes. Do NOT mark it FAILED (it didn't fail - it succeeded
-    // and we lost track of bookkeeping), and do NOT retry the deposit
-    // itself on the next sweep (cumulativeDepositedAmount wasn't bumped,
-    // so the next sweep will compute the same delta again and attempt a
-    // SECOND on-chain deposit for money that's already in Gateway).
-    // Surface loudly so this gets manual attention rather than silently
-    // double-depositing.
+    // means our bookkeeping (the registration delta) didn't land. Do NOT
+    // mark the row FAILED, and do NOT retry the deposit itself on the next
+    // sweep (cumulativeDepositedAmount wasn't bumped, so the next sweep
+    // would attempt a SECOND on-chain deposit for money that's already in
+    // Gateway). Surface loudly for manual attention.
     console.error(
       `[autoDeposit] CRITICAL: deposit for wallet ${wallet.id} on ${chain} succeeded on-chain ` +
-        `(txHash=${depositResult.txHash}) but crediting the ledger failed. OnchainTransaction ` +
+        `(txHash=${depositResult.txHash}) but updating cumulativeDepositedAmount failed. OnchainTransaction ` +
         `${onchainTx.id} is left PENDING. Manual reconciliation needed - do not re-run the sweep ` +
         `for this wallet/chain until this is resolved.`,
       err

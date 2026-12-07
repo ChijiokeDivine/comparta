@@ -4,11 +4,10 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
-import { getBalance } from "@/lib/ledger/engine";
-import { getUsdcBalance, getUnifiedUsdcBalance } from "@/lib/circle/wallets";
 import { getNetworkProfile, resolveAppNetwork } from "@/lib/config/network";
 import { toDecimalString } from "@/lib/circle/amount";
-import { formatMoney } from "@/app/invoices/_components/format";
+import { readOrgReconciliation } from "@/lib/reconciliation/ledgerOnchain";
+import { formatMoney, formatUsdcExact } from "@/app/invoices/_components/format";
 import { StatusPill } from "@/app/components/StatusPill";
 import CopyAddressButton from "./_components/CopyAddressButton";
 import CreateWalletButton from "./_components/CreateWalletButton";
@@ -26,55 +25,45 @@ export default async function WalletPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.orgId) redirect("/login");
 
-  const [org, wallet, ledgerAccounts] = await Promise.all([
+  const [org, wallet, reconciliation] = await Promise.all([
     prisma.organization.findUnique({ where: { id: session.user.orgId }, select: { kybStatus: true } }),
     // Active-chain only: a leftover wallet from another network is unusable
     // here (Circle cannot sign for it), so treat it as "not provisioned".
     prisma.wallet.findFirst({
       where: { orgId: session.user.orgId, chain: getNetworkProfile(resolveAppNetwork()).chain },
     }),
-    prisma.ledgerAccount.findMany({ where: { orgId: session.user.orgId, archived: false } }),
+    // One source of truth for the whole screen: buckets, live Arc plain,
+    // Unified Balance, other chains, and the resulting drift. Registration-
+    // only chain probes keep this page fast; the background sweep does the
+    // exhaustive check.
+    readOrgReconciliation(session.user.orgId, { includeAllDepositChains: false }),
   ]);
   if (!org) redirect("/login");
 
-  const bucketBalances = await Promise.all(
-    ledgerAccounts.map(async (a) => ({
-      id: a.id,
-      name: a.name,
-      type: a.type,
-      balance: toDecimalString(await getBalance(a.id)),
-    }))
-  );
-  const ledgerTotal = bucketBalances.reduce((sum, b) => sum + Number(b.balance), 0);
+  const bucketBalances = reconciliation.buckets
+    .filter((b) => !b.archived)
+    .map((b) => ({
+      id: b.id,
+      name: b.name,
+      type: b.type,
+      balance: toDecimalString(b.balance),
+    }));
 
-  // Live onchain + Unified Balance require a wallet. KYB is not required.
-  //
-  // Failures are logged, not silently swallowed: rendering "—" is fine, but a
-  // production Circle key that cannot see the wallet (e.g. a stale sandbox
-  // wallet row after the mainnet cutover) must be diagnosable from the logs.
-  const onchainUsdc = wallet
-    ? await getUsdcBalance(wallet.circleWalletId).catch((err) => {
-        console.error("[wallet/page] onchain USDC read failed", {
-          circleWalletId: wallet.circleWalletId,
-          chain: wallet.chain,
-          error: err instanceof Error ? err.message : err,
-        });
-        return null;
-      })
-    : null;
-
-  const unifiedBalance = wallet
-    ? await getUnifiedUsdcBalance(wallet.arcAddress).catch((err) => {
-        console.error("[wallet/page] unified balance read failed", {
-          address: wallet.arcAddress,
-          error: err instanceof Error ? err.message : err,
-        });
-        return null;
-      })
-    : null;
-
-  const ubConfirmed = unifiedBalance ? toDecimalString(unifiedBalance.totalConfirmed) : null;
-  const ubPending = unifiedBalance ? toDecimalString(unifiedBalance.totalPending) : null;
+  const ledgerTotal = toDecimalString(reconciliation.activeLedgerTotal);
+  const onchainUsdc =
+    reconciliation.arcPlain === null ? null : toDecimalString(reconciliation.arcPlain);
+  const ubConfirmed =
+    reconciliation.unifiedConfirmed === null ? null : toDecimalString(reconciliation.unifiedConfirmed);
+  const ubPending =
+    reconciliation.unifiedPending === null ? null : toDecimalString(reconciliation.unifiedPending);
+  const totalControlled =
+    reconciliation.totalControlled === null ? null : toDecimalString(reconciliation.totalControlled);
+  const driftUsdc = reconciliation.drift === null ? null : toDecimalString(reconciliation.drift);
+  const hasDrift =
+    reconciliation.status === "ledger_ahead" || reconciliation.status === "onchain_ahead";
+  const fundsOutsideSettlement = reconciliation.fundsLocation === "outside_settlement";
+  const fundsMissing = reconciliation.fundsLocation === "missing";
+  const readIncomplete = !reconciliation.complete;
 
   return (
     <div className="space-y-6">
@@ -125,9 +114,16 @@ export default async function WalletPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-4 border-t border-[#F2F4F8]">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-[#F2F4F8]">
             <div>
-              <p className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2">Ledger total (buckets)</p>
+              <div className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2 inline-flex items-center gap-1.5">
+                Ledger total (buckets)
+                <InfoTooltip>
+                  Your buckets are backed by USDC held on Arc. Moving money into Unified
+                  Balance debits the source bucket; the reconciled view is kept in lockstep
+                  with the live Arc balance.
+                </InfoTooltip>
+              </div>
               <p className="md:text-lg text-sm font-semibold text-[#0B1E3F] tabular-nums inline-flex items-center gap-1.5">
                 <Image
                   src="/usdc.png"
@@ -136,7 +132,7 @@ export default async function WalletPage() {
                   height={15}
                   className="rounded-full shrink-0"
                 />
-                {formatMoney(ledgerTotal.toFixed(6))}
+                {formatUsdcExact(ledgerTotal)}
               </p>
             </div>
             <div>
@@ -149,16 +145,16 @@ export default async function WalletPage() {
                   height={15}
                   className="rounded-full shrink-0"
                 />
-                {onchainUsdc !== null ? formatMoney(onchainUsdc) : "—"}
+                {onchainUsdc !== null ? formatUsdcExact(onchainUsdc) : "—"}
               </p>
             </div>
-            <div className="col-span-2 md:col-span-1">
+            <div>
               <div className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2 inline-flex items-center gap-1.5">
                 Unified Balance
                 <InfoTooltip>
                   USDC deposited into Circle Gateway. This is what funds cross-chain sends
-                  (Ethereum Sepolia, Base, Arbitrum, HyperEVM). Plain onchain USDC is not
-                  spendable cross-chain until you fund Unified Balance.
+                  (Ethereum, Base, Arbitrum, HyperEVM). Plain onchain USDC is not spendable
+                  cross-chain until you fund Unified Balance. It lives outside your buckets.
                 </InfoTooltip>
               </div>
               <p className="md:text-lg text-sm font-semibold text-[#0B1E3F] tabular-nums flex items-center gap-1.5">
@@ -169,17 +165,81 @@ export default async function WalletPage() {
                   height={15}
                   className="rounded-full shrink-0"
                 />
-                {ubConfirmed !== null ? formatMoney(ubConfirmed) : "—"}
+                {ubConfirmed !== null ? formatUsdcExact(ubConfirmed) : "—"}
               </p>
               {ubPending !== null && ubPending !== "0" && ubPending !== "0.000000" && (
                 <p className="md:text-sm text-xs text-[#7C8CA6] mt-1">
-                  + {formatMoney(ubPending)} pending
+                  + {formatUsdcExact(ubPending)} pending
                 </p>
               )}
-            
-             
+            </div>
+            <div>
+              <div className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2 inline-flex items-center gap-1.5">
+                Total controlled
+                <InfoTooltip>
+                  Arc plain + Unified Balance + plain USDC on every other connected chain.
+                  This is the total the reconciliation job verifies your buckets against.
+                </InfoTooltip>
+              </div>
+              <p className="md:text-lg text-sm font-semibold text-[#0B1E3F] tabular-nums flex items-center gap-1.5">
+                <Image
+                  src="/usdc.png"
+                  alt="USDC"
+                  width={15}
+                  height={15}
+                  className="rounded-full shrink-0"
+                />
+                {totalControlled !== null ? formatUsdcExact(totalControlled) : "—"}
+              </p>
             </div>
           </div>
+
+          <p className="text-[11px] leading-relaxed text-[#7C8CA6]">
+            Buckets are backed by Arc USDC, so the ledger total and the live Arc balance
+            should match. Unified Balance is a separate cross-chain pool; &quot;Total
+            controlled&quot; is Arc + Unified Balance + any other connected chain.
+          </p>
+
+          {hasDrift && (
+            <div
+              className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+                fundsMissing || readIncomplete
+                  ? "border-amber-200 bg-amber-50 text-amber-800"
+                  : "border-sky-200 bg-sky-50 text-sky-800"
+              }`}
+            >
+              {readIncomplete ? (
+                <>
+                  We couldn&apos;t verify every balance right now
+                  {reconciliation.errors.length ? ` (${reconciliation.errors.length} read error${reconciliation.errors.length === 1 ? "" : "s"})` : ""}.
+                  Your buckets are unchanged; the reconciliation job will retry automatically.
+                </>
+              ) : fundsMissing ? (
+                <>
+                  Your buckets are ahead of Arc by{" "}
+                  <strong>{formatUsdcExact(driftUsdc!.replace(/^-/, ""))} USDC</strong>, and that
+                  amount isn&apos;t in Unified Balance or on any connected chain. Our team has been
+                  notified — please don&apos;t move more funds until this is resolved.
+                </>
+              ) : fundsOutsideSettlement ? (
+                <>
+                  Your buckets differ from Arc by{" "}
+                  <strong>{formatUsdcExact(driftUsdc!.replace(/^-/, ""))} USDC</strong>. The money is
+                  safely in {reconciliation.unifiedConfirmed !== null && reconciliation.unifiedConfirmed > 0n
+                    ? "Unified Balance / another connected chain"
+                    : "another connected chain"}
+                  ; the reconciliation job will align the buckets automatically within a few
+                  minutes. Total controlled: <strong>{totalControlled !== null ? formatUsdcExact(totalControlled) : "—"} USDC</strong>.
+                </>
+              ) : (
+                <>
+                  Arc holds{" "}
+                  <strong>{formatUsdcExact(driftUsdc!.replace(/^-/, ""))} USDC</strong> more than your
+                  buckets. The reconciliation job is booking the difference now.
+                </>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-[#E5E9F2] bg-white px-5 py-8 text-center text-sm text-[#7C8CA6]">
