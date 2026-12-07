@@ -116,14 +116,7 @@ export default async function WalletPage() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-[#F2F4F8]">
             <div>
-              <div className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2 inline-flex items-center gap-1.5">
-                Ledger total (buckets)
-                <InfoTooltip>
-                  Your buckets are backed by USDC held on Arc. Moving money into Unified
-                  Balance debits the source bucket; the reconciled view is kept in lockstep
-                  with the live Arc balance.
-                </InfoTooltip>
-              </div>
+              <p className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2">Ledger total (buckets)</p>
               <p className="md:text-lg text-sm font-semibold text-[#0B1E3F] tabular-nums inline-flex items-center gap-1.5">
                 <Image
                   src="/usdc.png"
