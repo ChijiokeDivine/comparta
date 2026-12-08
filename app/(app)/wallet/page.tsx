@@ -187,11 +187,7 @@ export default async function WalletPage() {
             </div>
           </div>
 
-          <p className="text-[11px] leading-relaxed text-[#7C8CA6]">
-            Buckets are backed by Arc USDC, so the ledger total and the live Arc balance
-            should match. Unified Balance is a separate cross-chain pool; &quot;Total
-            controlled&quot; is Arc + Unified Balance + any other connected chain.
-          </p>
+
 
           {hasDrift && (
             <div
