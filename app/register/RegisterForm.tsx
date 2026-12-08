@@ -342,10 +342,7 @@ export default function RegisterForm() {
             <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-[#0B1E3F] mb-2">
               Create account
             </h1>
-            <p className="text-sm text-[#7C8CA6]">
-              Step {currentStep} of {steps.length} · {step.label}
-            </p>
-            <p className="mt-3 text-sm md:text-base text-[#4A5A78]">{step.hint}</p>
+
           </div>
 
           
@@ -364,9 +361,7 @@ export default function RegisterForm() {
               {currentStep === 1 && (
                 <>
                   <div className="anim-form-field">
-                    <span className="block text-sm font-semibold text-[#0B1E3F] mb-3">
-                      What kind of account is this?
-                    </span>
+                    
                     <div role="radiogroup" aria-label="Account kind" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {KIND_OPTIONS.map(({ value, label, description, icon: Icon }) => {
                         const active = accountKind === value;
