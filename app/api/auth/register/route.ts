@@ -78,6 +78,12 @@ export async function POST(req: Request) {
           passwordHash,
           name: ownerName,
           role: "OWNER",
+          // This form already collects everything /onboarding would ask for
+          // (business/legal name, country, account type), so the account is
+          // fully set up here. Without this flag the post-login redirect
+          // sends credentials users to /onboarding and makes them enter the
+          // same business name and country a second time.
+          onboardingCompleted: true,
         },
       },
     },
