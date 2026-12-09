@@ -187,7 +187,7 @@ export default function DashboardRealtimeClient({
   const heroSymbol = fiatSupported ? summary.fiat.symbol : "$";
   const heroFormatted = fiatSupported
     ? formatFiatHero(heroPrimary, heroSymbol)
-    : formatBalanceHero(heroPrimary);
+    : `$${formatBalanceHero(heroPrimary)}`;
 
   return (
     <div className="space-y-6">
