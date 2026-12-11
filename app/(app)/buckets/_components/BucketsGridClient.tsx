@@ -24,55 +24,55 @@ const PALETTES: Palette[] = [
   {
     base: "#2F7BFF",
     spots: [
-      ["#9CCBFF", 70, 75, 55],
-      ["#1B5BFF", 10, 10, 60],
-      ["#6FB1FF", 90, 20, 45],
+      ["#9CCBFF", 72, 76, 55],
+      ["#1B5BFF", 12, 12, 60],
+      ["#6FB1FF", 88, 20, 45],
     ],
   },
   // sunset (red / orange / green)
   {
-    base: "#FF8A6B",
+    base: "#F27D63",
     spots: [
-      ["#FF5F6D", 10, 5, 55],
-      ["#FFC46B", 85, 35, 45],
-      ["#3CCB7F", 20, 95, 55],
-      ["#4C8DFF", 95, 90, 40],
+      ["#FF5F6D", 10, 8, 52],
+      ["#FFC46B", 85, 34, 45],
+      ["#3CCB7F", 20, 92, 52],
+      ["#4C8DFF", 94, 88, 40],
     ],
   },
   // graphite
   {
-    base: "#151515",
+    base: "#18181B",
     spots: [
-      ["#4A4A4A", 80, 15, 55],
-      ["#2B2B2B", 15, 90, 60],
-      ["#6B6B6B", 95, 95, 35],
+      ["#52525B", 82, 16, 52],
+      ["#27272A", 14, 88, 58],
+      ["#71717A", 92, 92, 35],
     ],
   },
-  // silver
+  // slate / steel
   {
-    base: "#8E8E93",
+    base: "#64748B",
     spots: [
-      ["#D4D4D8", 85, 10, 55],
-      ["#5F5F66", 10, 85, 60],
-      ["#B8B8BE", 60, 60, 35],
+      ["#CBD5E1", 84, 14, 52],
+      ["#334155", 12, 86, 58],
+      ["#94A3B8", 64, 62, 36],
     ],
   },
   // violet
   {
     base: "#6D4AFF",
     spots: [
-      ["#C4A8FF", 80, 80, 50],
+      ["#C4A8FF", 78, 78, 50],
       ["#3A21C9", 10, 10, 60],
-      ["#FF8AD8", 95, 15, 40],
+      ["#FF8AD8", 92, 16, 40],
     ],
   },
   // emerald
   {
     base: "#0FA678",
     spots: [
-      ["#7CF0C0", 75, 80, 50],
+      ["#7CF0C0", 76, 78, 50],
       ["#046B4C", 10, 10, 60],
-      ["#B5F25C", 95, 15, 35],
+      ["#A3E635", 92, 16, 35],
     ],
   },
 ];
@@ -89,7 +89,9 @@ function paletteFor(key: string) {
 
 function paletteBackground(p: Palette) {
   return [
-    ...p.spots.map(([c, x, y, s]) => `radial-gradient(circle at ${x}% ${y}%, ${c} 0%, transparent ${s}%)`),
+    ...p.spots.map(
+      ([c, x, y, s]) => `radial-gradient(circle at ${x}% ${y}%, ${c} 0%, transparent ${s}%)`
+    ),
     p.base,
   ].join(", ");
 }
@@ -149,27 +151,33 @@ export default function BucketsGridClient({
         <div className="rounded-2xl border border-dashed border-[#E5E9F2] bg-white px-5 py-8 text-center text-sm text-[#7C8CA6]">
           No buckets yet.{" "}
           {canManage && (
-            <Link href="/buckets/new" className="text-[#2A5CE6] font-medium hover:underline">
+            <Link href="/buckets/new" className="font-medium text-[#2A5CE6] hover:underline">
               Create your first one
             </Link>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {buckets.map((bucket) => {
-            const palette = paletteFor(String(bucket.type));
+            const palette = paletteFor(`${bucket.id}:${String(bucket.type)}`);
 
             return (
               <Link
                 key={bucket.id}
                 href={`/buckets/${bucket.id}`}
-                className="group relative flex min-h-[150px] flex-col justify-between overflow-hidden rounded-2xl p-4 text-white transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+                className="group relative flex min-h-[150px] flex-col justify-between overflow-hidden rounded-xl p-4 text-white  transition-all duration-200 hover:-translate-y-0.5 "
                 style={{ background: paletteBackground(palette) }}
               >
+                {/* subtle dark scrim for consistent text contrast */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20"
+                />
+
                 {/* grain overlay */}
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 opacity-40 transition-opacity duration-200 group-hover:opacity-50"
+                  className="pointer-events-none absolute inset-0 opacity-30 transition-opacity duration-200 group-hover:opacity-40"
                   style={{
                     backgroundImage: NOISE_URL,
                     backgroundSize: "160px 160px",
@@ -179,16 +187,18 @@ export default function BucketsGridClient({
 
                 {/* top row */}
                 <div className="relative z-10 flex items-start justify-between gap-3">
-                  <p className="truncate text-sm font-medium text-white/90">{bucket.name}</p>
-                  <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-medium capitalize text-white backdrop-blur-sm">
+                  <p className="truncate text-sm font-medium text-white drop-shadow-xs">
+                    {bucket.name}
+                  </p>
+                  <span className="shrink-0 rounded-full border border-white/15 bg-black/30 px-2.5 py-0.5 text-[11px] font-medium capitalize text-white/95 backdrop-blur-sm">
                     {String(bucket.type).toLowerCase().replace(/_/g, " ")}
                   </span>
                 </div>
 
                 {/* bottom row */}
                 <div className="relative z-10 flex items-end justify-between gap-3">
-                  <BucketIcon className="h-8 w-8 text-white/90" />
-                  <p className="truncate text-xl font-semibold tabular-nums drop-shadow-sm">
+                  <BucketIcon className="h-8 w-8 text-white/90 drop-shadow-xs" />
+                  <p className="truncate text-xl font-semibold tabular-nums tracking-tight text-white drop-shadow-xs">
                     {maskBalance(formatMoney(bucket.balance), hideBalances)}
                   </p>
                 </div>
