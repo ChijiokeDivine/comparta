@@ -166,10 +166,7 @@ export default function NewAllocationRuleForm({
           placeholder=""
           className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] text-[#0B1E3F] focus:border-[#2A5CE6] text-sm disabled:opacity-50"
         />
-        <p className="mt-1.5 text-xs text-[#7C8CA6]">
-          If left blank, the rule will be auto-named from its value and target
-          bucket.
-        </p>
+       
       </div>
 
       <div className="grid grid-cols-2 gap-4">
