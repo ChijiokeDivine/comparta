@@ -19,63 +19,63 @@ const NOISE_URL = `url("data:image/svg+xml,${encodeURIComponent(NOISE_SVG)}")`;
 type Spot = [color: string, x: number, y: number, size: number];
 type Palette = { base: string; spots: Spot[] };
 
-const PALETTES: Palette[] = [
-  // soft blue
-  {
-    base: "#478BFF",
-    spots: [
-      ["#B5D7FF", 72, 76, 56],
-      ["#3272F0", 12, 12, 60],
-      ["#8AC0FF", 88, 20, 46],
-    ],
-  },
-  // soft sunset (coral / peach / mint / sky)
-  {
-    base: "#F5937A",
-    spots: [
-      ["#FF7A85", 10, 8, 54],
-      ["#FFD28A", 85, 34, 46],
-      ["#57D692", 20, 92, 54],
-      ["#6DA3FF", 94, 88, 42],
-    ],
-  },
-  // soft graphite
-  {
-    base: "#27272A",
-    spots: [
-      ["#64646D", 82, 16, 54],
-      ["#38383E", 14, 88, 58],
-      ["#85858F", 92, 92, 36],
-    ],
-  },
-  // soft slate / steel
-  {
-    base: "#76879E",
-    spots: [
-      ["#DCE4EF", 84, 14, 54],
-      ["#475569", 12, 86, 58],
-      ["#A8B6C8", 64, 62, 38],
-    ],
-  },
-  // soft violet
-  {
-    base: "#8062FF",
-    spots: [
-      ["#D4C2FF", 78, 78, 52],
-      ["#543CE0", 10, 10, 60],
-      ["#FFA3E2", 92, 16, 42],
-    ],
-  },
-  // soft emerald
-  {
-    base: "#2AB88B",
-    spots: [
-      ["#99F5D0", 76, 78, 52],
-      ["#148260", 10, 10, 60],
-      ["#B9EE5A", 92, 16, 36],
-    ],
-  },
-];
+const BLUE_PALETTE: Palette = {
+  base: "#478BFF",
+  spots: [
+    ["#B5D7FF", 72, 76, 56],
+    ["#3272F0", 12, 12, 60],
+    ["#8AC0FF", 88, 20, 46],
+  ],
+};
+
+const SUNSET_PALETTE: Palette = {
+  base: "#F5937A",
+  spots: [
+    ["#FF7A85", 10, 8, 54],
+    ["#FFD28A", 85, 34, 46],
+    ["#57D692", 20, 92, 54],
+    ["#6DA3FF", 94, 88, 42],
+  ],
+};
+
+const GRAPHITE_PALETTE: Palette = {
+  base: "#27272A",
+  spots: [
+    ["#64646D", 82, 16, 54],
+    ["#38383E", 14, 88, 58],
+    ["#85858F", 92, 92, 36],
+  ],
+};
+
+const SLATE_PALETTE: Palette = {
+  base: "#76879E",
+  spots: [
+    ["#DCE4EF", 84, 14, 54],
+    ["#475569", 12, 86, 58],
+    ["#A8B6C8", 64, 62, 38],
+  ],
+};
+
+const VIOLET_PALETTE: Palette = {
+  base: "#8062FF",
+  spots: [
+    ["#D4C2FF", 78, 78, 52],
+    ["#543CE0", 10, 10, 60],
+    ["#FFA3E2", 92, 16, 42],
+  ],
+};
+
+const EMERALD_PALETTE: Palette = {
+  base: "#2AB88B",
+  spots: [
+    ["#99F5D0", 76, 78, 52],
+    ["#148260", 10, 10, 60],
+    ["#B9EE5A", 92, 16, 36],
+  ],
+};
+
+const DARK_PALETTES: Palette[] = [GRAPHITE_PALETTE, SLATE_PALETTE];
+const OTHER_PALETTES: Palette[] = [BLUE_PALETTE, SUNSET_PALETTE, VIOLET_PALETTE];
 
 function hash(str: string) {
   let h = 0;
@@ -83,8 +83,19 @@ function hash(str: string) {
   return h;
 }
 
-function paletteFor(key: string) {
-  return PALETTES[hash(key) % PALETTES.length];
+function paletteForBucket(bucket: ListBucketsWithBalancesItem): Palette {
+  const normalizedType = String(bucket.type).trim().toUpperCase();
+  const key = `${bucket.id}:${normalizedType}`;
+
+  if (normalizedType === "SAVINGS") {
+    return EMERALD_PALETTE;
+  }
+
+  if (normalizedType === "PAYROLL" || normalizedType === "RESERVE") {
+    return DARK_PALETTES[hash(key) % DARK_PALETTES.length];
+  }
+
+  return OTHER_PALETTES[hash(key) % OTHER_PALETTES.length];
 }
 
 function paletteBackground(p: Palette) {
@@ -159,7 +170,7 @@ export default function BucketsGridClient({
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {buckets.map((bucket) => {
-            const palette = paletteFor(`${bucket.id}:${String(bucket.type)}`);
+            const palette = paletteForBucket(bucket);
 
             return (
               <Link
