@@ -20,59 +20,59 @@ type Spot = [color: string, x: number, y: number, size: number];
 type Palette = { base: string; spots: Spot[] };
 
 const PALETTES: Palette[] = [
-  // blue
+  // soft blue
   {
-    base: "#2F7BFF",
+    base: "#478BFF",
     spots: [
-      ["#9CCBFF", 72, 76, 55],
-      ["#1B5BFF", 12, 12, 60],
-      ["#6FB1FF", 88, 20, 45],
+      ["#B5D7FF", 72, 76, 56],
+      ["#3272F0", 12, 12, 60],
+      ["#8AC0FF", 88, 20, 46],
     ],
   },
-  // sunset (red / orange / green)
+  // soft sunset (coral / peach / mint / sky)
   {
-    base: "#F27D63",
+    base: "#F5937A",
     spots: [
-      ["#FF5F6D", 10, 8, 52],
-      ["#FFC46B", 85, 34, 45],
-      ["#3CCB7F", 20, 92, 52],
-      ["#4C8DFF", 94, 88, 40],
+      ["#FF7A85", 10, 8, 54],
+      ["#FFD28A", 85, 34, 46],
+      ["#57D692", 20, 92, 54],
+      ["#6DA3FF", 94, 88, 42],
     ],
   },
-  // graphite
+  // soft graphite
   {
-    base: "#18181B",
+    base: "#27272A",
     spots: [
-      ["#52525B", 82, 16, 52],
-      ["#27272A", 14, 88, 58],
-      ["#71717A", 92, 92, 35],
+      ["#64646D", 82, 16, 54],
+      ["#38383E", 14, 88, 58],
+      ["#85858F", 92, 92, 36],
     ],
   },
-  // slate / steel
+  // soft slate / steel
   {
-    base: "#64748B",
+    base: "#76879E",
     spots: [
-      ["#CBD5E1", 84, 14, 52],
-      ["#334155", 12, 86, 58],
-      ["#94A3B8", 64, 62, 36],
+      ["#DCE4EF", 84, 14, 54],
+      ["#475569", 12, 86, 58],
+      ["#A8B6C8", 64, 62, 38],
     ],
   },
-  // violet
+  // soft violet
   {
-    base: "#6D4AFF",
+    base: "#8062FF",
     spots: [
-      ["#C4A8FF", 78, 78, 50],
-      ["#3A21C9", 10, 10, 60],
-      ["#FF8AD8", 92, 16, 40],
+      ["#D4C2FF", 78, 78, 52],
+      ["#543CE0", 10, 10, 60],
+      ["#FFA3E2", 92, 16, 42],
     ],
   },
-  // emerald
+  // soft emerald
   {
-    base: "#0FA678",
+    base: "#2AB88B",
     spots: [
-      ["#7CF0C0", 76, 78, 50],
-      ["#046B4C", 10, 10, 60],
-      ["#A3E635", 92, 16, 35],
+      ["#99F5D0", 76, 78, 52],
+      ["#148260", 10, 10, 60],
+      ["#B9EE5A", 92, 16, 36],
     ],
   },
 ];
@@ -165,19 +165,19 @@ export default function BucketsGridClient({
               <Link
                 key={bucket.id}
                 href={`/buckets/${bucket.id}`}
-                className="group relative flex min-h-[150px] flex-col justify-between overflow-hidden rounded-xl p-4 text-white  transition-all duration-200 hover:-translate-y-0.5 "
+                className="group relative flex min-h-[150px] flex-col justify-between overflow-hidden rounded-2xl p-4 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
                 style={{ background: paletteBackground(palette) }}
               >
-                {/* subtle dark scrim for consistent text contrast */}
+                {/* light contrast scrim */}
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/5 via-transparent to-black/15"
                 />
 
                 {/* grain overlay */}
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 opacity-30 transition-opacity duration-200 group-hover:opacity-40"
+                  className="pointer-events-none absolute inset-0 opacity-25 transition-opacity duration-200 group-hover:opacity-35"
                   style={{
                     backgroundImage: NOISE_URL,
                     backgroundSize: "160px 160px",
@@ -190,7 +190,7 @@ export default function BucketsGridClient({
                   <p className="truncate text-sm font-medium text-white drop-shadow-xs">
                     {bucket.name}
                   </p>
-                  <span className="shrink-0 rounded-full border border-white/15 bg-black/30 px-2.5 py-0.5 text-[11px] font-medium capitalize text-white/95 backdrop-blur-sm">
+                  <span className="shrink-0 rounded-full border border-white/15 bg-black/25 px-2.5 py-0.5 text-[11px] font-medium capitalize text-white/95 backdrop-blur-sm">
                     {String(bucket.type).toLowerCase().replace(/_/g, " ")}
                   </span>
                 </div>
