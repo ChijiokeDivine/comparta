@@ -27,6 +27,8 @@ import {
 } from "@/lib/config/pajChains";
 import { toDecimalString, toSmallestUnit } from "@/lib/circle/amount";
 import { sendPayment, SendPaymentError } from "@/lib/transfers/send";
+import { confirmFiatPaymentLinkPayment } from "@/lib/paymentLinks/completion";
+import { notifyInvoicePaidIfMatched } from "@/lib/invoices/reconciliation";
 import {
   createPajOfframpOrder,
   createPajOnrampOrder,
@@ -44,7 +46,7 @@ import {
   pajTransactionTypeMatchesOrder,
   resolveStatusTransition,
 } from "./webhookState";
-import type { PajOrderWebhookPayload, PajTransaction } from "./types";
+import type { PajOrderWebhookPayload, PajPayment, PajTransaction } from "./types";
 
 export class PajServiceError extends Error {
   constructor(
@@ -751,6 +753,121 @@ export async function applyPajOrderWebhook(
   };
 }
 
+export interface PajPaymentWebhookApplyResult {
+  matched: boolean;
+  paymentLinkPaymentId?: string;
+  changed: boolean;
+  ignoredReason?: string;
+}
+
+/**
+ * Apply one verified Paj payment delivery (method=FIAT) to the bank-transfer
+ * checkout session that opened it. Paj only posts a payment once it is
+ * SUCCESSFUL; the other statuses are handled defensively for manual or
+ * future deliveries.
+ *
+ * Money safety: the session is claimed inside the same transaction that
+ * confirms it, so a retried delivery cannot confirm (and count) it twice.
+ * No ledger entry is written: the naira sits in the Paj business balance,
+ * not in the merchant's Comparta wallet.
+ */
+export async function applyPajPaymentWebhook(
+  payload: PajPayment
+): Promise<PajPaymentWebhookApplyResult> {
+  const session = await prisma.paymentLinkPayment.findUnique({
+    where: { pajPaymentId: payload.id },
+    select: {
+      id: true,
+      status: true,
+      amountExpected: true,
+      paymentLink: { select: { orgId: true } },
+    },
+  });
+  if (!session) {
+    return {
+      matched: false,
+      changed: false,
+      ignoredReason: "No local checkout session matches this payment id.",
+    };
+  }
+
+  const rawPayload = payload as unknown as Prisma.InputJsonValue;
+
+  if (payload.status !== "SUCCESSFUL") {
+    if (payload.status !== "ERROR" && payload.status !== "EXPIRED") {
+      await prisma.paymentLinkPayment.updateMany({
+        where: { id: session.id },
+        data: { pajPayment: rawPayload },
+      });
+      return {
+        matched: true,
+        paymentLinkPaymentId: session.id,
+        changed: false,
+        ignoredReason: `Payment is ${payload.status}.`,
+      };
+    }
+
+    const failed = await prisma.paymentLinkPayment.updateMany({
+      where: { id: session.id, status: "PENDING" },
+      data: {
+        status: "FAILED",
+        failureReason:
+          payload.status === "EXPIRED"
+            ? "The bank transfer window expired before payment was received."
+            : "Paj reported an error for this bank transfer.",
+        pajPayment: rawPayload,
+      },
+    });
+    return {
+      matched: true,
+      paymentLinkPaymentId: session.id,
+      changed: failed.count > 0,
+      ...(failed.count === 0
+        ? { ignoredReason: "This checkout session already resolved." }
+        : {}),
+    };
+  }
+
+  if (session.status !== "PENDING") {
+    return {
+      matched: true,
+      paymentLinkPaymentId: session.id,
+      changed: false,
+      ignoredReason: "This checkout session already resolved.",
+    };
+  }
+
+  await prisma.paymentLinkPayment.updateMany({
+    where: { id: session.id },
+    data: { pajPayment: rawPayload },
+  });
+
+  const result = await prisma.$transaction((tx) =>
+    confirmFiatPaymentLinkPayment(tx, {
+      paymentLinkPaymentId: session.id,
+      amountPaid: session.amountExpected,
+    })
+  );
+
+  // Same post-confirmation notice the onchain paths send. Best-effort:
+  // notifyInvoicePaidIfMatched swallows its own failures.
+  if (result?.invoiceId) {
+    await notifyInvoicePaidIfMatched(session.paymentLink.orgId, {
+      matched: true,
+      invoiceId: result.invoiceId,
+    });
+  }
+
+  return {
+    matched: true,
+    paymentLinkPaymentId: session.id,
+    changed: result !== null,
+    ...(result === null
+      ? { ignoredReason: "Another delivery confirmed this checkout first." }
+      : {}),
+  };
+}
+
 /**
  * Settings → Webhooks "Reprocess" action for a stored Paj delivery.
  * Refuses unverified events: replaying a payload we never authenticated would
@@ -758,7 +875,7 @@ export async function applyPajOrderWebhook(
  */
 export async function reprocessPajWebhookEvent(
   eventId: string
-): Promise<PajWebhookApplyResult> {
+): Promise<PajWebhookApplyResult | PajPaymentWebhookApplyResult> {
   const event = await prisma.webhookEvent.findUnique({ where: { id: eventId } });
   if (!event || event.source !== "paj") {
     throw new PajServiceError("Not a Paj webhook event.", 404, "NOT_FOUND");
@@ -776,7 +893,15 @@ export async function reprocessPajWebhookEvent(
     throw new PajServiceError("Stored payload has no order id.", 422, "INVALID_PAYLOAD");
   }
 
-  const result = await applyPajOrderWebhook(payload);
+  // Same split as app/api/webhooks/paj/route.ts: payments carry `method`,
+  // ramp orders carry `transactionType`.
+  const raw = event.rawPayload as Record<string, unknown> | null;
+  const isPayment =
+    typeof raw?.method === "string" && typeof raw?.transactionType !== "string";
+
+  const result = isPayment
+    ? await applyPajPaymentWebhook(event.rawPayload as unknown as PajPayment)
+    : await applyPajOrderWebhook(payload);
 
   await prisma.webhookEvent.update({
     where: { id: event.id },
@@ -785,7 +910,7 @@ export async function reprocessPajWebhookEvent(
       processedAt: new Date(),
       processError:
         result.ignoredReason ??
-        (result.matched ? null : "No local order matches this id."),
+        (result.matched ? null : "No local record matches this id."),
     },
   });
 

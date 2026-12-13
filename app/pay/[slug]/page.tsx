@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { formatUSDC } from "@/app/invoices/_components/format";
+import { formatNaira } from "@/lib/config/pajChains";
 import Image from "next/image";
 
 type UnavailableReason = "NOT_FOUND" | "PAUSED" | "EXPIRED" | "USED_UP";
@@ -28,11 +29,21 @@ interface PublicPaymentLink {
 
 interface Session {
   id: string;
-  method: "WALLET" | "CARD";
+  method: "WALLET" | "CARD" | "TRANSFER";
   status: "PENDING" | "SWEEPING" | "CONFIRMED" | "FAILED" | "WRONG_AMOUNT_REFUNDED";
   amountExpected: string;
   amountPaid: string | null;
   failureReason: string | null;
+}
+
+interface TransferSession {
+  paymentLinkPaymentId: string;
+  accountNumber: string;
+  accountName: string | null;
+  bankName: string | null;
+  amountNgn: string;
+  amountExpected: string;
+  expiresAt: string | null;
 }
 
 const UNAVAILABLE_MESSAGE: Record<UnavailableReason, string> = {
@@ -52,14 +63,15 @@ export default function PayLinkPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [openAmount, setOpenAmount] = useState("");
-  const [starting, setStarting] = useState<"wallet" | "card" | null>(null);
+  const [starting, setStarting] = useState<"wallet" | "transfer" | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
 
   const [walletSession, setWalletSession] = useState<{ payToAddress: string; chain: string; amountExpected: string } | null>(
     null
   );
+  const [transferSession, setTransferSession] = useState<TransferSession | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [pendingMethod, setPendingMethod] = useState<"wallet" | "card" | null>(null);
+  const [pendingMethod, setPendingMethod] = useState<"wallet" | "transfer" | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [copied, setCopied] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -79,9 +91,9 @@ export default function PayLinkPage() {
       .finally(() => setLoading(false));
   }, [params.slug]);
 
-  // Card path: poll session status
+  // Bank-transfer path: poll session status until Paj's webhook confirms it
   useEffect(() => {
-    if (!sessionId || pendingMethod !== "card") return;
+    if (!sessionId || pendingMethod !== "transfer") return;
 
     let stopped = false;
 
@@ -193,15 +205,15 @@ export default function PayLinkPage() {
     }
   }
 
-  async function handlePayWithCard() {
+  async function handlePayWithTransfer() {
     setStartError(null);
     if (link?.type === "OPEN_AMOUNT" && !openAmount.trim()) {
       setStartError("Enter an amount to pay.");
       return;
     }
-    setStarting("card");
+    setStarting("transfer");
     try {
-      const res = await fetch(`/api/pay/${params.slug}/card`, {
+      const res = await fetch(`/api/pay/${params.slug}/transfer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amount: resolveAmount() }),
@@ -211,14 +223,9 @@ export default function PayLinkPage() {
         setStartError(data.error ?? "Could not start checkout");
         return;
       }
-      // No return-URL hook exists on Circle's hosted checkout session
-      // today, so this tab can't be auto-notified when that flow
-      // finishes — opening it in a new tab and polling this session's
-      // status here is the closest we can get to a closed loop without
-      // guessing at an unsupported param.
-      window.open(data.session.hostedCheckoutUrl, "_blank", "noopener,noreferrer");
+      setTransferSession(data.session);
       setSessionId(data.session.paymentLinkPaymentId);
-      setPendingMethod("card");
+      setPendingMethod("transfer");
     } catch {
       setStartError("Could not start checkout");
     } finally {
@@ -230,6 +237,17 @@ export default function PayLinkPage() {
     if (!walletSession) return;
     try {
       await navigator.clipboard.writeText(walletSession.payToAddress);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard unavailable — non-critical, no-op
+    }
+  }
+
+  async function handleCopyAccount() {
+    if (!transferSession) return;
+    try {
+      await navigator.clipboard.writeText(transferSession.accountNumber);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -415,11 +433,11 @@ export default function PayLinkPage() {
                   {starting === "wallet" ? "Starting…" : "Pay from a wallet"}
                 </button>
                 <button
-                  onClick={handlePayWithCard}
+                  onClick={handlePayWithTransfer}
                   disabled={starting !== null}
                   className="btn-3d btn-3d--neutral"
                 >
-                  {starting === "card" ? "Starting…" : "Pay with card or bank"}
+                  {starting === "transfer" ? "Starting…" : "Pay with transfer"}
                 </button>
               </div>
             )}
@@ -442,11 +460,50 @@ export default function PayLinkPage() {
               </div>
             )}
 
-            {pendingMethod === "card" && (session === null || session.status === "PENDING") && (
-              <p className="text-sm text-[#7C8CA6] text-center">
-                Complete your payment in the tab that just opened. This page will update automatically once it&apos;s
-                confirmed.
-              </p>
+            {transferSession && pendingMethod === "transfer" && (session === null || session.status === "PENDING") && (
+              <div className="space-y-3">
+                <p className="text-sm font-semibold text-[#0B1E3F]">Transfer to complete payment</p>
+                <div className="rounded-xl border border-[#E5E9F2] bg-[#F7F8FB] p-4 space-y-2.5">
+                  <div className="flex justify-between text-sm gap-4">
+                    <span className="text-[#7C8CA6]">Bank</span>
+                    <span className="font-semibold text-[#0B1E3F] text-right">
+                      {transferSession.bankName ?? "Paj"}
+                    </span>
+                  </div>
+                  {transferSession.accountName && (
+                    <div className="flex justify-between text-sm gap-4">
+                      <span className="text-[#7C8CA6]">Account name</span>
+                      <span className="font-semibold text-[#0B1E3F] text-right">
+                        {transferSession.accountName}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-sm gap-4 items-center">
+                    <span className="text-[#7C8CA6]">Account number</span>
+                    <span className="flex items-center gap-2">
+                      <span className="font-semibold text-[#0B1E3F] font-mono tabular-nums">
+                        {transferSession.accountNumber}
+                      </span>
+                      <button onClick={handleCopyAccount} className="btn-3d btn-3d--sm btn-3d--neutral shrink-0">
+                        {copied ? "Copied" : "Copy"}
+                      </button>
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm gap-4">
+                    <span className="text-[#7C8CA6]">Amount</span>
+                    <span className="font-semibold text-[#0B1E3F] tabular-nums">
+                      {formatNaira(transferSession.amountNgn)}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs text-[#7C8CA6]">
+                  Send exactly {formatNaira(transferSession.amountNgn)} from your bank app. This page updates
+                  automatically once the transfer is received.
+                  {transferSession.expiresAt && (
+                    <> The account expires {new Date(transferSession.expiresAt).toLocaleTimeString()}.</>
+                  )}
+                </p>
+              </div>
             )}
           </div>
         )}

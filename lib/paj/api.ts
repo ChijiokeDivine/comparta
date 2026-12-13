@@ -8,8 +8,10 @@ import { pajRequest } from "./client";
 import type {
   CreateOfframpOrderInput,
   CreateOnrampOrderInput,
+  CreatePaymentInput,
   PajBank,
   PajBankAccount,
+  PajPayment,
   PajRates,
   PajTransaction,
   PajWebhookConfig,
@@ -77,6 +79,16 @@ export async function createPajOfframpOrder(
   });
 }
 
+/** Opens a naira collection and returns the virtual account to pay. */
+export async function createPajPayment(
+  input: CreatePaymentInput
+): Promise<PajPayment> {
+  return pajRequest<PajPayment>("/pub/v2/payment", {
+    method: "POST",
+    body: input,
+  });
+}
+
 export async function getPajTransaction(id: string): Promise<PajTransaction | null> {
   return pajRequest<PajTransaction>(`/pub/v2/transaction/${encodeURIComponent(id)}`, {
     allowNotFound: true,
@@ -91,7 +103,8 @@ export async function getPajTransaction(id: string): Promise<PajTransaction | nu
  * Sending the URL already configured is a no-op that still returns the secret.
  */
 export async function updatePajWebhooks(input: {
-  rampWebhookURL: string;
+  rampWebhookURL?: string;
+  paymentWebhookURL?: string;
 }): Promise<PajWebhookConfig> {
   return pajRequest<PajWebhookConfig>("/pub/v2/webhook", {
     method: "PATCH",

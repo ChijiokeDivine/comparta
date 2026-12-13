@@ -1,7 +1,9 @@
 // app/api/webhooks/paj/route.ts
 //
-// Paj posts the whole order here on every status transition (INIT →
-// PROCESSING → COMPLETED/ERROR). There is no delivery id, and failed
+// Paj posts ramp orders here on every status transition (INIT →
+// PROCESSING → COMPLETED/ERROR) AND settled FIAT payments (the
+// bank-transfer checkout path). Ramp payloads carry `transactionType`;
+// payment payloads carry `method`. There is no delivery id, and failed
 // deliveries are retried with a fresh signature.
 //
 // Order of operations:
@@ -24,8 +26,8 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { applyPajOrderWebhook } from "@/lib/paj/service";
-import type { PajOrderWebhookPayload } from "@/lib/paj/types";
+import { applyPajOrderWebhook, applyPajPaymentWebhook } from "@/lib/paj/service";
+import type { PajOrderWebhookPayload, PajPayment } from "@/lib/paj/types";
 import {
   pajDeliveryFingerprint,
   verifyPajWebhookSignature,
@@ -52,7 +54,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export async function GET() {
   return NextResponse.json({
     ok: true,
-    endpoint: "paj-ramp-webhook",
+    endpoint: "paj-webhook",
     accepts: "POST",
     signed: true,
   });
@@ -82,11 +84,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Missing order id" }, { status: 400 });
   }
 
+  // Ramp orders carry transactionType; settled payments carry method.
+  // Anything without a payment `method` keeps the previous ramp handling.
+  const isPayment = typeof parsed.method === "string" && typeof parsed.transactionType !== "string";
+
   const payload = parsed as unknown as PajOrderWebhookPayload;
   const dedupeKey = pajDeliveryFingerprint(rawBody);
   const eventType = [
-    typeof payload.transactionType === "string" ? payload.transactionType : "RAMP",
-    typeof payload.status === "string" ? payload.status : "UNKNOWN",
+    isPayment ? "PAYMENT" : String(payload.transactionType ?? "RAMP"),
+    typeof parsed.status === "string" ? parsed.status : "UNKNOWN",
   ].join(" ");
 
   const baseData = {
@@ -161,7 +167,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await applyPajOrderWebhook(payload);
+    const result = isPayment
+      ? await applyPajPaymentWebhook(parsed as unknown as PajPayment)
+      : await applyPajOrderWebhook(payload);
     await prisma.webhookEvent.update({
       where: { id: event.id },
       data: {
@@ -169,14 +177,15 @@ export async function POST(req: Request) {
         processedAt: new Date(),
         processError:
           result.ignoredReason ??
-          (result.matched ? null : "No local order matches this id."),
+          (result.matched ? null : "No local record matches this id."),
       },
     });
-    return NextResponse.json({
-      ok: true,
-      applied: result.changed,
-      orderId: result.orderId ?? null,
-    });
+    const body: Record<string, unknown> = { ok: true, applied: result.changed };
+    if ("orderId" in result && result.orderId) body.orderId = result.orderId;
+    if ("paymentLinkPaymentId" in result && result.paymentLinkPaymentId) {
+      body.paymentLinkPaymentId = result.paymentLinkPaymentId;
+    }
+    return NextResponse.json(body);
   } catch (err) {
     await prisma.webhookEvent.update({
       where: { id: event.id },

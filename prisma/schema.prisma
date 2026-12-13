@@ -262,7 +262,10 @@ enum PaymentLinkPaymentStatus {
   // silently retried, since automatically resweeping/re-crediting funds
   // that already triggered one investigation is its own risk.
   SWEEPING
-  CONFIRMED          // funds received and the ledger was credited
+  // Funds received. Wallet/card paths credit the ledger in the same write;
+  // a Paj bank transfer instead settles into the business's Paj balance,
+  // so only the link/invoice counters move (see lib/paymentLinks/completion.ts).
+  CONFIRMED
   FAILED             // card/ACH declined, or the wallet tx itself failed onchain
   WRONG_AMOUNT_REFUNDED // wallet path only: payer sent an amount that didn't
   // match any open session on a FIXED_AMOUNT link; funds were credited then
@@ -273,6 +276,7 @@ enum PaymentLinkPaymentStatus {
 enum PaymentMethod {
   WALLET
   CARD
+  TRANSFER
 }
 
 // Phase 7 — Smart Savings (yield)
@@ -967,11 +971,12 @@ model PajOrder {
 model PajWebhookConfig {
   id String @id
 
-  rampWebhookUrl String?
-  secretCipher   String?
+  rampWebhookUrl    String?
+  paymentWebhookUrl String?
+  secretCipher      String?
   // Last 4 characters, for diagnostics only.
-  secretHint     String?
-  registeredAt   DateTime?
+  secretHint        String?
+  registeredAt      DateTime?
 
   updatedAt DateTime @updatedAt
 
@@ -1171,6 +1176,12 @@ model PaymentLinkPayment {
   // amount-matching heuristic the wallet path relies on.
   circlePaymentId String? @unique
   idempotencyKey  String? @unique
+
+  // Paj bank-transfer path only: Paj's payment id, echoed back on its
+  // payment webhook, plus the create response (virtual account details,
+  // expiry) so the checkout page can re-show where to pay.
+  pajPaymentId String? @unique
+  pajPayment   Json?
 
   // Wallet path only: a single-purpose Circle Developer-Controlled Wallet
   // provisioned for this session alone (see

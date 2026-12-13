@@ -32,7 +32,7 @@ export interface PaymentReceivedEmailContext {
   paymentId: string;
   linkSlug: string;
   confirmedAt: Date;
-  method: "WALLET" | "CARD";
+  method: "WALLET" | "CARD" | "TRANSFER";
   dashboardUrl: string; // e.g. https://www.comparta.xyz/payment-links/{id}
 }
 
@@ -515,7 +515,7 @@ function buildPaymentReceivedEmailHtml(ctx: PaymentReceivedEmailContext): string
                   </tr>
                   <tr>
                     <td style="padding:10px 0;border-top:1px solid #F2F4F8;font-size:13px;color:#7C8CA6;">Method</td>
-                    <td style="padding:10px 0;border-top:1px solid #F2F4F8;font-size:13px;color:#0B1E3F;font-weight:600;text-align:right;">${ctx.method === "WALLET" ? "Wallet" : "Card / bank"}</td>
+                    <td style="padding:10px 0;border-top:1px solid #F2F4F8;font-size:13px;color:#0B1E3F;font-weight:600;text-align:right;">${ctx.method === "WALLET" ? "Wallet" : ctx.method === "TRANSFER" ? "Bank transfer" : "Card / bank"}</td>
                   </tr>
                   <tr>
                     <td style="padding-top:10px;border-top:1px solid #F2F4F8;font-size:13px;color:#7C8CA6;">Reference</td>

@@ -34,6 +34,76 @@ export interface ConfirmPaymentLinkPaymentResult {
   linkExpired: boolean;
 }
 
+export interface ConfirmFiatPaymentLinkPaymentInput {
+  paymentLinkPaymentId: string;
+  /** USDC-equivalent settled, in smallest unit - used for reporting only. */
+  amountPaid: bigint;
+  payerIdentifier?: string;
+}
+
+/**
+ * Confirms a bank-transfer session settled by Paj. Unlike the onchain
+ * paths there is no OnchainTransaction to point at: Paj collects the naira
+ * into the business balance, so the merchant's Comparta wallet is not
+ * credited here. The invoice and payment-link counters still settle.
+ *
+ * Returns null when the session was already resolved (a redelivered
+ * webhook), so callers can distinguish a no-op from a confirmed payment.
+ */
+export async function confirmFiatPaymentLinkPayment(
+  tx: Tx,
+  input: ConfirmFiatPaymentLinkPaymentInput
+): Promise<ConfirmPaymentLinkPaymentResult | null> {
+  const session = await tx.paymentLinkPayment.findUniqueOrThrow({
+    where: { id: input.paymentLinkPaymentId },
+    include: { paymentLink: { include: { invoice: { select: { id: true } } } } },
+  });
+
+  // Atomic claim: a retried or concurrent delivery can only win once.
+  const claim = await tx.paymentLinkPayment.updateMany({
+    where: { id: session.id, status: "PENDING" },
+    data: { status: "CONFIRMED" },
+  });
+  if (claim.count === 0) return null;
+
+  const link = session.paymentLink;
+
+  await tx.paymentLinkPayment.update({
+    where: { id: session.id },
+    data: {
+      amountPaid: input.amountPaid,
+      confirmedAt: new Date(),
+      ...(input.payerIdentifier && !session.payerIdentifier
+        ? { payerIdentifier: input.payerIdentifier }
+        : {}),
+    },
+  });
+
+  const newUseCount = link.useCount + 1;
+  const exhausted = link.maxUses !== null && newUseCount >= link.maxUses;
+
+  await tx.paymentLink.update({
+    where: { id: link.id },
+    data: {
+      useCount: newUseCount,
+      payments: { increment: 1 },
+      collected: { increment: input.amountPaid },
+      received: { increment: input.amountPaid },
+      ...(exhausted ? { status: "EXPIRED" } : {}),
+    },
+  });
+
+  if (link.invoice) {
+    await markInvoicePaid(tx, link.invoice.id, null);
+  }
+
+  return {
+    paymentLinkId: link.id,
+    invoiceId: link.invoice?.id,
+    linkExpired: exhausted,
+  };
+}
+
 export async function confirmPaymentLinkPayment(
   tx: Tx,
   input: ConfirmPaymentLinkPaymentInput

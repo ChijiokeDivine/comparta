@@ -87,6 +87,45 @@ export interface PajTransaction {
   chain?: PajChainCode;
 }
 
+export type PajPaymentStatus =
+  | "INIT"
+  | "AWAITING"
+  | "PROCESSING"
+  | "SUCCESSFUL"
+  | "EXPIRED"
+  | "ERROR";
+
+export interface PajPaymentFiat {
+  currency: PajCurrencyCode;
+  /** Virtual account number to fund the payment. */
+  accountNumber: string;
+  accountName?: string;
+  /** Present on the create response; not repeated on the payment socket. */
+  bank?: PajBank;
+}
+
+/** A naira collection opened with POST /pub/v2/payment (method=FIAT). */
+export interface PajPayment {
+  id: string;
+  method: "FIAT" | "TOKEN";
+  status: PajPaymentStatus;
+  /** Requested amount, in whole units of the currency. */
+  amount: number | string;
+  fee?: number;
+  /** What the payer must fund: amount + fee. Equal to amount when fee is 0. */
+  totalAmount: number | string;
+  receivedAmount?: number;
+  usdcAmount?: number;
+  expiresAt?: string | number;
+  fiat?: PajPaymentFiat;
+}
+
+export interface CreatePaymentInput {
+  amount: number;
+  method: "FIAT";
+  currency: PajCurrencyCode;
+}
+
 export interface CreateOnrampOrderInput {
   fiatAmount: number;
   currency: PajCurrencyCode;

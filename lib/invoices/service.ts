@@ -260,13 +260,17 @@ export interface PublicInvoice {
   dueDate: Date;
   paidAt: Date | null;
   paymentLinkId: string | null;
+  paymentLinkSlug: string | null; // lets the public page start a bank-transfer checkout
   payToAddress: string | null; // fallback direct-pay address when no payment link exists yet
 }
 
 export async function getPublicInvoice(invoiceId: string): Promise<PublicInvoice> {
   const invoice = await prisma.invoice.findUnique({
     where: { id: invoiceId },
-    include: { organization: { include: { wallets: { take: 1 } } } },
+    include: {
+      organization: { include: { wallets: { take: 1 } } },
+      paymentLink: { select: { slug: true } },
+    },
   });
   if (!invoice || invoice.status === "DRAFT") {
     // DRAFT invoices aren't public yet - treat as not-found rather than
@@ -287,6 +291,7 @@ export async function getPublicInvoice(invoiceId: string): Promise<PublicInvoice
     dueDate: invoice.dueDate,
     paidAt: invoice.paidAt,
     paymentLinkId: invoice.paymentLinkId,
+    paymentLinkSlug: invoice.paymentLink?.slug ?? null,
     payToAddress: invoice.organization.wallets[0]?.arcAddress ?? null,
   };
 }

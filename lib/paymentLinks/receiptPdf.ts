@@ -86,7 +86,14 @@ export async function buildPaymentReceiptPdf(
     ["Paid to", orgName],
     ["Description", description],
     ["Date", confirmedAt.toUTCString()],
-    ["Method", session.method === "WALLET" ? "Wallet (USDC)" : "Card / bank"],
+    [
+      "Method",
+      session.method === "WALLET"
+        ? "Wallet (USDC)"
+        : session.method === "TRANSFER"
+          ? "Bank transfer (NGN)"
+          : "Card / bank",
+    ],
     ["Reference", ref],
     ["Link", `comparta.xyz/pay/${slug}`],
   ];
@@ -106,7 +113,9 @@ export async function buildPaymentReceiptPdf(
     .fontSize(9)
     .font("Helvetica")
     .text(
-      "This receipt was issued by Comparta. Funds were settled in USDC. Keep this for your records.",
+      session.method === "TRANSFER"
+        ? "This receipt was issued by Comparta. The bank transfer was collected in naira via Paj. Keep this for your records."
+        : "This receipt was issued by Comparta. Funds were settled in USDC. Keep this for your records.",
       { width: 480 }
     );
 

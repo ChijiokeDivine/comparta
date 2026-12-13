@@ -10,6 +10,7 @@ import {
   formatDate,
   type InvoiceStatus,
 } from "@/app/invoices/_components/format";
+import { formatNaira } from "@/lib/config/pajChains";
 import Image from "next/image";
 
 interface LineItem {
@@ -30,7 +31,17 @@ interface PublicInvoice {
   status: InvoiceStatus;
   dueDate: string;
   paidAt: string | null;
+  paymentLinkSlug: string | null;
   payToAddress: string | null;
+}
+
+interface TransferSession {
+  paymentLinkPaymentId: string;
+  accountNumber: string;
+  accountName: string | null;
+  bankName: string | null;
+  amountNgn: string;
+  expiresAt: string | null;
 }
 
 const POLL_INTERVAL_MS = 8000;
@@ -42,6 +53,12 @@ export default function PayInvoicePage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const [startingTransfer, setStartingTransfer] = useState(false);
+  const [transferError, setTransferError] = useState<string | null>(null);
+  const [transferSession, setTransferSession] = useState<TransferSession | null>(null);
+  const [transferSessionId, setTransferSessionId] = useState<string | null>(null);
+  const [copiedAccount, setCopiedAccount] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,12 +105,87 @@ export default function PayInvoicePage() {
     return () => clearInterval(id);
   }, [invoice, params.invoiceId]);
 
+  // Bank transfer: poll the checkout session; Paj's webhook confirms it and
+  // the invoice flip to PAID is picked up on the next invoice fetch.
+  const transferSlug = invoice?.paymentLinkSlug ?? null;
+  useEffect(() => {
+    if (!transferSessionId || !transferSlug) return;
+    let stopped = false;
+    const id = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/pay/${transferSlug}/session/${transferSessionId}`, {
+          cache: "no-store",
+        });
+        if (!res.ok || stopped) return;
+        const data = await res.json();
+        if (data.session.status === "CONFIRMED") {
+          stopped = true;
+          clearInterval(id);
+          const invoiceRes = await fetch(`/api/invoices/public/${params.invoiceId}`, {
+            cache: "no-store",
+          });
+          if (invoiceRes.ok) {
+            const invoiceData = await invoiceRes.json();
+            if (invoiceData.invoice) setInvoice(invoiceData.invoice);
+          }
+        } else if (data.session.status === "FAILED") {
+          stopped = true;
+          clearInterval(id);
+          setTransferError(data.session.failureReason ?? "This transfer failed. Please try again.");
+          setTransferSession(null);
+          setTransferSessionId(null);
+        }
+      } catch {
+        // transient — next tick retries
+      }
+    }, 4000);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+    };
+  }, [transferSessionId, transferSlug, params.invoiceId]);
+
+  async function handleStartTransfer() {
+    if (!transferSlug) return;
+    setStartingTransfer(true);
+    setTransferError(null);
+    try {
+      const res = await fetch(`/api/pay/${transferSlug}/transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTransferError(data.error ?? "Could not start bank transfer");
+        return;
+      }
+      setTransferSession(data.session);
+      setTransferSessionId(data.session.paymentLinkPaymentId);
+    } catch {
+      setTransferError("Could not start bank transfer");
+    } finally {
+      setStartingTransfer(false);
+    }
+  }
+
   async function handleCopy() {
     if (!invoice?.payToAddress) return;
     try {
       await navigator.clipboard.writeText(invoice.payToAddress);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard unavailable — non-critical, no-op
+    }
+  }
+
+  async function handleCopyAccount() {
+    if (!transferSession) return;
+    try {
+      await navigator.clipboard.writeText(transferSession.accountNumber);
+      setCopiedAccount(true);
+      setTimeout(() => setCopiedAccount(false), 1500);
     } catch {
       // clipboard unavailable — non-critical, no-op
     }
@@ -222,6 +314,78 @@ export default function PayInvoicePage() {
             {invoice.status === "VOID" && (
               <div className="rounded-xl border border-[#E5E9F2] bg-[#F7F8FB] p-4 text-sm text-[#7C8CA6] text-center">
                 This invoice has been voided and is no longer payable.
+              </div>
+            )}
+
+            {PAYABLE_STATUSES.includes(invoice.status) && (
+              <div className="pt-2 border-t border-[#F2F4F8] space-y-3">
+                <p className="text-sm font-semibold text-[#0B1E3F]">Pay by bank transfer</p>
+
+                {transferError && (
+                  <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {transferError}
+                  </div>
+                )}
+
+                {transferSession ? (
+                  <>
+                    <div className="rounded-xl border border-[#E5E9F2] bg-[#F7F8FB] p-4 space-y-2.5">
+                      <div className="flex justify-between text-sm gap-4">
+                        <span className="text-[#7C8CA6]">Bank</span>
+                        <span className="font-semibold text-[#0B1E3F] text-right">
+                          {transferSession.bankName ?? "Paj"}
+                        </span>
+                      </div>
+                      {transferSession.accountName && (
+                        <div className="flex justify-between text-sm gap-4">
+                          <span className="text-[#7C8CA6]">Account name</span>
+                          <span className="font-semibold text-[#0B1E3F] text-right">
+                            {transferSession.accountName}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-sm gap-4 items-center">
+                        <span className="text-[#7C8CA6]">Account number</span>
+                        <span className="flex items-center gap-2">
+                          <span className="font-semibold text-[#0B1E3F] font-mono tabular-nums">
+                            {transferSession.accountNumber}
+                          </span>
+                          <button
+                            onClick={handleCopyAccount}
+                            className="btn-3d btn-3d--sm btn-3d--neutral shrink-0"
+                          >
+                            {copiedAccount ? "Copied" : "Copy"}
+                          </button>
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm gap-4">
+                        <span className="text-[#7C8CA6]">Amount</span>
+                        <span className="font-semibold text-[#0B1E3F] tabular-nums">
+                          {formatNaira(transferSession.amountNgn)}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-[#7C8CA6]">
+                      Send exactly {formatNaira(transferSession.amountNgn)} from your bank app. This page
+                      updates automatically once the transfer is received.
+                      {transferSession.expiresAt && (
+                        <> The account expires {new Date(transferSession.expiresAt).toLocaleTimeString()}.</>
+                      )}
+                    </p>
+                  </>
+                ) : invoice.paymentLinkSlug ? (
+                  <button
+                    onClick={handleStartTransfer}
+                    disabled={startingTransfer}
+                    className="btn-3d btn-3d--neutral w-full"
+                  >
+                    {startingTransfer ? "Starting…" : "Pay with transfer"}
+                  </button>
+                ) : (
+                  <p className="text-sm text-[#7C8CA6]">
+                    Bank transfer isn&apos;t available for this invoice. Pay with USDC below instead.
+                  </p>
+                )}
               </div>
             )}
 

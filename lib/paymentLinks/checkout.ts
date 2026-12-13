@@ -6,8 +6,10 @@
 //   - startWalletCheckout(...)     -> "pay from an existing wallet" path
 //   - startCardCheckout(...)       -> "pay with card/bank" path (Circle
 //                                      Payments API)
+//   - startTransferCheckout(...)   -> "pay with transfer" path (Paj FIAT
+//                                      collection, NGN virtual account)
 //
-// Both start*Checkout functions create a PENDING PaymentLinkPayment row
+// Every start*Checkout function creates a PENDING PaymentLinkPayment row
 // BEFORE any money moves - this is the correlation anchor the two
 // settlement paths use to close the loop (see lib/paymentLinks/
 // reconciliation.ts for the wallet path, app/api/webhooks/circle-payments/
@@ -18,7 +20,12 @@ import { prisma } from "@/lib/db/prisma";
 import { toSmallestUnit, toDecimalString } from "@/lib/circle/amount";
 import { createHostedCardPayment } from "@/lib/circle/payments";
 import { createWalletForPaymentLinkPayment } from "@/lib/circle/wallets";
-import type { PaymentLink } from "@/app/generated/prisma/client";
+import { createPajPayment, getPajRates } from "@/lib/paj/api";
+import { PajApiError } from "@/lib/paj/client";
+import { isPajConfigured } from "@/lib/paj/config";
+import { ensurePajWebhookRegistered } from "@/lib/paj/webhookConfig";
+import { PAJ_CURRENCY } from "@/lib/config/pajChains";
+import type { PaymentLink, Prisma } from "@/app/generated/prisma/client";
 
 export class PaymentLinkNotPayableError extends Error {
   constructor(message: string, public readonly code: PaymentLinkNotPayableCode) {
@@ -33,6 +40,17 @@ export class CheckoutValidationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "CheckoutValidationError";
+  }
+}
+
+export class TransferCheckoutError extends Error {
+  constructor(
+    message: string,
+    public readonly status = 502,
+    public readonly code = "PAJ_ERROR"
+  ) {
+    super(message);
+    this.name = "TransferCheckoutError";
   }
 }
 
@@ -342,6 +360,155 @@ export async function startCardCheckout(input: StartCardCheckoutInput): Promise<
       data: { status: "FAILED", failureReason: "Failed to start card/bank checkout with Circle." },
     });
     console.error(`[paymentLinks] Circle Payments API session creation failed for ${session.id}`, err);
+    throw err;
+  }
+}
+
+export interface StartTransferCheckoutInput {
+  slug: string;
+  amount?: string;
+  payerIdentifier?: string;
+}
+
+export interface TransferCheckoutSession {
+  paymentLinkPaymentId: string;
+  accountNumber: string;
+  accountName: string | null;
+  bankName: string | null;
+  /** Exact naira amount to send (Paj's totalAmount, including its fee). */
+  amountNgn: string;
+  amountExpected: string;
+  expiresAt: string | null;
+}
+
+/** Paj may send an ISO string or a unix timestamp; normalise to ISO. */
+function normalizePajExpiry(value: string | number | undefined | null): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  const ms =
+    typeof value === "number"
+      ? value > 1e12
+        ? value
+        : value * 1000
+      : new Date(value).getTime();
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+/**
+ * Starts the Nigerian bank-transfer path: converts the link's USDC amount
+ * to naira at Paj's live rate, opens a Paj FIAT payment, and returns the
+ * virtual account the payer must fund.
+ *
+ * Paj settles the payment via its payment webhook
+ * (app/api/webhooks/paj/route.ts -> applyPajPaymentWebhook), which confirms
+ * this PaymentLinkPayment row and PAID-transitions any attached invoice.
+ */
+export async function startTransferCheckout(
+  input: StartTransferCheckoutInput
+): Promise<TransferCheckoutSession> {
+  const { link, amountExpected } = await loadPayableLink(input.slug, input.amount);
+
+  if (!isPajConfigured()) {
+    throw new TransferCheckoutError(
+      "Bank transfers aren't configured yet.",
+      503,
+      "PAJ_UNAVAILABLE"
+    );
+  }
+
+  let rate: number;
+  try {
+    const rates = await getPajRates(PAJ_CURRENCY);
+    rate = Number(rates.onRampRate.rate);
+  } catch (err) {
+    console.error("[paymentLinks] couldn't load Paj rate for transfer checkout", err);
+    throw new TransferCheckoutError(
+      "Couldn't load today's exchange rate. Try again.",
+      502,
+      "PAJ_RATE_ERROR"
+    );
+  }
+  if (!Number.isFinite(rate) || rate <= 0) {
+    throw new TransferCheckoutError(
+      "Couldn't load today's exchange rate. Try again.",
+      502,
+      "PAJ_RATE_ERROR"
+    );
+  }
+
+  const usdcAmount = Number(toDecimalString(amountExpected));
+  const ngnAmount = Math.ceil(usdcAmount * rate);
+  if (!Number.isFinite(ngnAmount) || ngnAmount <= 0) {
+    throw new TransferCheckoutError("Couldn't work out the naira amount.", 422, "INVALID_AMOUNT");
+  }
+
+  const session = await prisma.paymentLinkPayment.create({
+    data: {
+      paymentLinkId: link.id,
+      method: "TRANSFER",
+      amountExpected,
+      payerIdentifier: input.payerIdentifier?.trim() || null,
+      status: "PENDING",
+    },
+  });
+
+  try {
+    // Point the key's paymentWebhookURL at this deployment before the
+    // payment can settle, so its confirmation is signed and delivered.
+    await ensurePajWebhookRegistered();
+
+    const payment = await createPajPayment({
+      amount: ngnAmount,
+      method: "FIAT",
+      currency: PAJ_CURRENCY,
+    });
+
+    if (!payment.fiat?.accountNumber) {
+      throw new TransferCheckoutError(
+        "Paj didn't return an account to pay.",
+        502,
+        "PAJ_UPSTREAM_ERROR"
+      );
+    }
+
+    const expiresAt = normalizePajExpiry(payment.expiresAt);
+
+    await prisma.paymentLinkPayment.update({
+      where: { id: session.id },
+      data: {
+        pajPaymentId: payment.id,
+        // Store the create response for re-display on the checkout page;
+        // expiresAt is normalised so the poll route can compare it directly.
+        pajPayment: { ...payment, expiresAt } as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    return {
+      paymentLinkPaymentId: session.id,
+      accountNumber: payment.fiat.accountNumber,
+      accountName: payment.fiat.accountName ?? null,
+      bankName: payment.fiat.bank?.name ?? null,
+      amountNgn: String(payment.totalAmount),
+      amountExpected: toDecimalString(amountExpected),
+      expiresAt,
+    };
+  } catch (err) {
+    await prisma.paymentLinkPayment.update({
+      where: { id: session.id },
+      data: {
+        status: "FAILED",
+        failureReason: "Failed to start bank transfer with Paj.",
+      },
+    });
+    console.error(`[paymentLinks] Paj payment creation failed for ${session.id}`, err);
+    if (err instanceof PajApiError) {
+      throw new TransferCheckoutError(
+        err.status === 401
+          ? "Paj rejected our API credentials."
+          : err.message,
+        502,
+        "PAJ_UPSTREAM_ERROR"
+      );
+    }
     throw err;
   }
 }

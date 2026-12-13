@@ -82,14 +82,21 @@ export async function reconcileInboundPaymentAgainstInvoices(
 export async function markInvoicePaid(
   tx: Tx,
   invoiceId: string,
-  onchainTransactionId: string
+  /** Null for offchain settlements (e.g. a Paj bank transfer). */
+  onchainTransactionId: string | null
 ): Promise<void> {
   await tx.invoice.update({
     where: { id: invoiceId },
     data: { status: "PAID", paidTxId: onchainTransactionId, paidAt: new Date() },
   });
   await tx.invoiceEvent.create({
-    data: { invoiceId, eventType: "PAID", metadata: { onchainTransactionId } as never },
+    data: {
+      invoiceId,
+      eventType: "PAID",
+      metadata: (onchainTransactionId
+        ? { onchainTransactionId }
+        : { method: "TRANSFER" }) as never,
+    },
   });
 }
 
