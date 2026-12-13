@@ -93,6 +93,13 @@ function paletteBackground(p: Palette) {
 }
 
 /* ---------- Helpers ---------- */
+function shortenIdentifier(identifier: string, isAddress: boolean) {
+  if (!isAddress) return identifier;
+  const head = identifier.slice(0, 6);
+  const tail = identifier.slice(-4);
+  return `${head}…${tail}`;
+}
+
 function formatLastPaid(value: string | null) {
   if (!value) return null;
   const date = new Date(value);
@@ -119,7 +126,7 @@ function ContactCard({ contact }: { contact: Contact }) {
   }
 
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D5DCEA] hover:shadow-lg">
+    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white p-4  transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D5DCEA] ">
       {/* top row */}
       <div className="flex items-start gap-3">
         {/* reserved profile slot — gradient + grain for now */}
@@ -159,10 +166,10 @@ function ContactCard({ contact }: { contact: Contact }) {
             </span>
           </div>
           <p
-            className="mt-1 truncate font-mono text-xs text-[#7C8CA6]"
+            className="mt-1 max-w-[18ch] truncate font-mono text-xs text-[#7C8CA6]"
             title={contact.identifier}
           >
-            {contact.identifier}
+            {shortenIdentifier(contact.identifier, isAddress)}
           </p>
         </div>
       </div>

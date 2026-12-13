@@ -283,10 +283,7 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
               <Sparkles size={26} />
             </span>
             <h2 className="mt-5 text-xl font-semibold text-[#0B1E3F]">What should I handle?</h2>
-            <p className="mt-1.5 max-w-md text-sm leading-relaxed text-[#7C8CA6]">
-              Ask in your own words. I can split one message into several tasks, show transfer
-              details, draw charts, and prepare invoices or payments for you to confirm.
-            </p>
+           
 
             <div className="mt-7 grid w-full gap-2 sm:grid-cols-2">
               {suggestions.map((suggestion) => (
@@ -307,10 +304,7 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
               ))}
             </div>
 
-            <p className="mt-6 text-[11px] leading-relaxed text-[#A0AEC0]">
-              Read-only questions run immediately. Anything that moves money or changes a record
-              asks for confirmation first.
-            </p>
+          
           </div>
         ) : (
           <ol className="mx-auto max-w-3xl space-y-7">
@@ -410,9 +404,7 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
               </button>
             </div>
           </form>
-          <p className="mt-1.5 text-center text-[10px] leading-relaxed text-[#A0AEC0]">
-            The assistant can prepare actions but can&apos;t move money without your confirmation.
-          </p>
+        
         </div>
       </div>
     </div>
