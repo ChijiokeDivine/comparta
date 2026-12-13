@@ -102,7 +102,7 @@ export default function PaymentLinkDetailPage() {
 
   if (loading) {
     return (
-      <div className="max-w-2xl space-y-6" role="status" aria-busy="true" aria-label="Loading payment link">
+      <div className="max-w-2xl mx-auto space-y-6" role="status" aria-busy="true" aria-label="Loading payment link">
         <Skeleton className="h-4 w-28" />
 
         <div className="rounded-2xl border border-[#E5E9F2] bg-white p-6 space-y-6">
@@ -151,7 +151,7 @@ export default function PaymentLinkDetailPage() {
   if (notFound || !link) return <div className="text-sm text-[#7C8CA6]">Payment link not found.</div>;
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl mx-auto space-y-6">
       <button onClick={() => router.push("/payment-links")} className="inline-flex items-center gap-1 text-sm font-medium text-[#2A5CE6] hover:underline">
         <ArrowLeft size={14} aria-hidden="true" />
         Payment links
