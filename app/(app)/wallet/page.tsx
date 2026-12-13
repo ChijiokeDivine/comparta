@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getNetworkProfile, resolveAppNetwork } from "@/lib/config/network";
 import { toDecimalString } from "@/lib/circle/amount";
 import { readOrgReconciliation } from "@/lib/reconciliation/ledgerOnchain";
-import { formatMoney, formatUsdcExact } from "@/app/invoices/_components/format";
+import { formatMoney } from "@/app/invoices/_components/format";
 import { StatusPill } from "@/app/components/StatusPill";
 import CopyAddressButton from "./_components/CopyAddressButton";
 import CreateWalletButton from "./_components/CreateWalletButton";
@@ -20,6 +20,16 @@ import Image from "next/image";
 export const metadata: Metadata = {
   title: "Wallet",
 };
+
+/** USDC for this page: 3 decimals max, trailing zeros trimmed. */
+function formatUsdc3(decimalString: string): string {
+  const negative = decimalString.startsWith("-");
+  const unsigned = negative ? decimalString.slice(1) : decimalString;
+  const [whole, frac = ""] = unsigned.split(".");
+  const grouped = (whole || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const trimmedFrac = frac.padEnd(3, "0").slice(0, 3).replace(/0+$/, "");
+  return `${negative ? "-" : ""}${grouped}${trimmedFrac ? `.${trimmedFrac}` : ""}`;
+}
 
 export default async function WalletPage() {
   const session = await getServerSession(authOptions);
@@ -125,7 +135,7 @@ export default async function WalletPage() {
                   height={15}
                   className="rounded-full shrink-0"
                 />
-                {formatUsdcExact(ledgerTotal)}
+                {formatUsdc3(ledgerTotal)}
               </p>
             </div>
             <div>
@@ -138,7 +148,7 @@ export default async function WalletPage() {
                   height={15}
                   className="rounded-full shrink-0"
                 />
-                {onchainUsdc !== null ? formatUsdcExact(onchainUsdc) : "—"}
+                {onchainUsdc !== null ? formatUsdc3(onchainUsdc) : "—"}
               </p>
             </div>
             <div>
@@ -158,11 +168,11 @@ export default async function WalletPage() {
                   height={15}
                   className="rounded-full shrink-0"
                 />
-                {ubConfirmed !== null ? formatUsdcExact(ubConfirmed) : "—"}
+                {ubConfirmed !== null ? formatUsdc3(ubConfirmed) : "—"}
               </p>
               {ubPending !== null && ubPending !== "0" && ubPending !== "0.000000" && (
                 <p className="md:text-sm text-xs text-[#7C8CA6] mt-1">
-                  + {formatUsdcExact(ubPending)} pending
+                  + {formatUsdc3(ubPending)} pending
                 </p>
               )}
             </div>
@@ -182,7 +192,7 @@ export default async function WalletPage() {
                   height={15}
                   className="rounded-full shrink-0"
                 />
-                {totalControlled !== null ? formatUsdcExact(totalControlled) : "—"}
+                {totalControlled !== null ? formatUsdc3(totalControlled) : "—"}
               </p>
             </div>
           </div>
@@ -206,24 +216,24 @@ export default async function WalletPage() {
               ) : fundsMissing ? (
                 <>
                   Your buckets are ahead of Arc by{" "}
-                  <strong>{formatUsdcExact(driftUsdc!.replace(/^-/, ""))} USDC</strong>, and that
+                  <strong>{formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC</strong>, and that
                   amount isn&apos;t in Unified Balance or on any connected chain. Our team has been
                   notified — please don&apos;t move more funds until this is resolved.
                 </>
               ) : fundsOutsideSettlement ? (
                 <>
                   Your buckets differ from Arc by{" "}
-                  <strong>{formatUsdcExact(driftUsdc!.replace(/^-/, ""))} USDC</strong>. The money is
+                  <strong>{formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC</strong>. The money is
                   safely in {reconciliation.unifiedConfirmed !== null && reconciliation.unifiedConfirmed > 0n
                     ? "Unified Balance / another connected chain"
                     : "another connected chain"}
                   ; the reconciliation job will align the buckets automatically within a few
-                  minutes. Total controlled: <strong>{totalControlled !== null ? formatUsdcExact(totalControlled) : "—"} USDC</strong>.
+                  minutes. Total controlled: <strong>{totalControlled !== null ? formatUsdc3(totalControlled) : "—"} USDC</strong>.
                 </>
               ) : (
                 <>
                   Arc holds{" "}
-                  <strong>{formatUsdcExact(driftUsdc!.replace(/^-/, ""))} USDC</strong> more than your
+                  <strong>{formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC</strong> more than your
                   buckets. The reconciliation job is booking the difference now.
                 </>
               )}
