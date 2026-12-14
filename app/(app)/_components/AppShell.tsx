@@ -140,6 +140,10 @@ export default function AppShell({
     return { displayName: name, greeting: g };
   }, [rawUserName, now]);
 
+  // The chat runs without the top header, but keeps the sidebar for
+  // navigation.
+  const isChat = pathname === "/wallet/chat";
+
   return (
     <div className="min-h-screen flex bg-[#F7F8FB]">
       {/* Desktop sidebar */}
@@ -226,6 +230,7 @@ export default function AppShell({
 
       {/* Main column */}
       <div className="flex-1 md:pl-64 flex flex-col min-w-0">
+        {!isChat && (
         <header className="h-16 shrink-0 border-b border-[#E5E9F2] bg-white flex items-center justify-between px-4 sm:px-6 gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -299,6 +304,7 @@ export default function AppShell({
             />
           </div>
         </header>
+        )}
 
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
@@ -309,13 +315,27 @@ export default function AppShell({
           onClose={() => setThemeOpen(false)}
         />
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-6xl">
-            <div className="sm:hidden mb-4">
-              {/* <KybPill status={kybStatus} /> */}
+        {isChat && (
+          <button
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open menu"
+            className="fixed left-3 top-3 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 shadow-sm ring-1 ring-[#E5E9F2] md:hidden"
+          >
+            <MenuIcon className="h-4 w-4 text-[#0B1E3F]" />
+          </button>
+        )}
+
+        <main className={isChat ? "flex-1 min-w-0 bg-white" : "flex-1 px-4 py-6 sm:px-6 lg:px-8"}>
+          {isChat ? (
+            children
+          ) : (
+            <div className="mx-auto max-w-6xl">
+              <div className="sm:hidden mb-4">
+                {/* <KybPill status={kybStatus} /> */}
+              </div>
+              {children}
             </div>
-            {children}
-          </div>
+          )}
         </main>
       </div>
     </div>

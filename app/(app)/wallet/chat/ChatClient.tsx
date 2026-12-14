@@ -253,7 +253,6 @@ export default function ChatClient({ contacts }: Props) {
       }}
       className="overflow-hidden rounded-2xl border border-[#E6E8ED] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_30px_-20px_rgba(15,23,42,0.25)] transition-colors focus-within:border-[#C7D6F5]"
     >
-      
       <textarea
         ref={inputRef}
         rows={1}
@@ -266,112 +265,93 @@ export default function ChatClient({ contacts }: Props) {
           }
         }}
         placeholder={pending ? "Confirm, cancel, or ask something else…" : "Ask Comparta anything"}
-        className="block max-h-[180px] min-h-[76px] w-full resize-none bg-transparent px-4 pb-2 pt-4 text-[15px] leading-6 text-[#0B1E3F] outline-none placeholder:text-[#A0AEC0]"
+        className="block max-h-[180px] min-h-[68px] w-full resize-none bg-transparent px-3.5 pb-1.5 pt-3.5 text-[13.5px] leading-5 text-[#0B1E3F] outline-none placeholder:text-[#A0AEC0]"
       />
-      <div className="flex items-center justify-end gap-2 px-3 pb-3">
+      <div className="flex items-center justify-end gap-2 px-2.5 pb-2.5">
         <div className="flex items-center gap-1">
           <button
             type="button"
             aria-label="Options"
             onClick={() => inputRef.current?.focus()}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#8A93A2] transition-colors hover:bg-[#F3F4F7] hover:text-[#5A6373]"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8A93A2] transition-colors hover:bg-[#F3F4F7] hover:text-[#5A6373]"
           >
-            <SlidersHorizontal size={16} />
+            <SlidersHorizontal size={15} />
           </button>
           <button
             type="submit"
             disabled={busy || !text.trim()}
             aria-label="Send message"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1F2430] text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-[#C6CAD2]"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#1F2430] text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-[#C6CAD2]"
           >
-            {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowUp size={16} />}
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <ArrowUp size={15} />}
           </button>
         </div>
       </div>
     </form>
   );
 
+  const deleteButton = (
+    <button
+      type="button"
+      onClick={reset}
+      disabled={busy || messages.length === 0}
+      className="absolute right-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[#8A93A2] transition-colors hover:bg-[#F2F4F8] hover:text-[#3E4A6B] disabled:opacity-40 sm:right-5 sm:top-4"
+    >
+      <Trash2 size={13} /> Delete
+    </button>
+  );
+
   if (messages.length === 0) {
     return (
-      <div className="flex min-h-[calc(100vh-9rem)] flex-col items-center justify-center rounded-2xl border border-[#E5E9F2] bg-white px-4 py-12 sm:px-6">
-        <div className="w-full max-w-[620px]">
+      <div className="relative flex min-h-dvh flex-col items-center justify-center bg-white px-4 py-12 sm:px-6">
+        {deleteButton}
+        <div className="w-full max-w-[640px]">
           <div className="text-center">
-           
-            <h1 className="mt-3 font-serif text-[28px] leading-[1.15] text-[#1A1A1E] sm:text-[34px]">
+            <h1 className="font-serif text-[24px] leading-[1.15] text-[#1A1A1E] sm:text-[28px]">
               What are we working on?
             </h1>
           </div>
 
-          <div className="mt-8">{composer}</div>
+          <div className="mt-7">{composer}</div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
             {suggestions.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
                 disabled={busy}
                 onClick={() => void sendText(suggestion)}
-                className="inline-flex max-w-[220px] items-center gap-1.5 rounded-lg border border-[#E6E8ED] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#5A6373] transition-colors hover:border-[#D5DAE2] hover:bg-[#FAFAFB] disabled:opacity-50"
+                className="inline-flex max-w-[220px] items-center gap-1.5 rounded-lg border border-[#E6E8ED] bg-white px-2 py-1 text-[11px] font-medium text-[#5A6373] transition-colors hover:border-[#D5DAE2] hover:bg-[#FAFAFB] disabled:opacity-50"
               >
-                <SuggestionIcon text={suggestion} size={13} />
+                <SuggestionIcon text={suggestion} size={12} />
                 <span className="truncate">{suggestion}</span>
               </button>
             ))}
           </div>
-
-       
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex h-[calc(100vh-9rem)] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5E9F2] px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#2A5CE6]">
-            <Sparkles size={18} />
-          </span>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold text-[#0B1E3F]">Wallet assistant</h1>
-            <p className="truncate text-[11px] text-[#7C8CA6]">
-              Send money, invoice, analyse transfers — with confirmation.
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Link
-            href="/wallet"
-            className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#3E4A6B] transition-colors hover:bg-[#F2F4F8] sm:inline-flex"
-          >
-            <Wallet size={14} /> Wallet
-          </Link>
-          <button
-            type="button"
-            onClick={reset}
-            disabled={busy || messages.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#3E4A6B] transition-colors hover:bg-[#F2F4F8] disabled:opacity-40"
-          >
-            <Trash2 size={14} /> New
-          </button>
-        </div>
-      </header>
+    <div className="relative flex h-dvh min-h-[480px] flex-col bg-white">
+      {deleteButton}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-        <ol className="mx-auto max-w-3xl space-y-7">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-12 sm:px-6">
+        <ol className="mx-auto max-w-4xl space-y-6">
           {messages.map((message) => (
             <li
               key={message.id}
-              className={message.role === "user" ? "flex justify-end" : "flex gap-3"}
+              className={message.role === "user" ? "flex justify-end" : "flex gap-2.5"}
             >
               {message.role === "assistant" && (
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F2F4F8] text-[#3E4A6B]">
-                  <Sparkles size={14} />
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F2F4F8] text-[#3E4A6B]">
+                  <Sparkles size={13} />
                 </span>
               )}
               <div className={message.role === "user" ? "max-w-[85%]" : "min-w-0 flex-1"}>
                 {message.role === "user" ? (
-                  <div className="rounded-2xl rounded-tr-md bg-[#0B1E3F] px-3.5 py-2.5 text-sm leading-6 text-white">
+                  <div className="rounded-2xl rounded-tr-md bg-[#0B1E3F] px-3 py-2 text-[13px] leading-5 text-white">
                     <p className="whitespace-pre-wrap break-words">{message.content}</p>
                   </div>
                 ) : (
@@ -385,11 +365,11 @@ export default function ChatClient({ contacts }: Props) {
                         ))}
                       </div>
                     )}
-                    <p className="mt-1.5 text-[10px] text-[#A0AEC0]">{timeOf(message.ts)}</p>
+                    <p className="mt-1 text-[9.5px] text-[#A0AEC0]">{timeOf(message.ts)}</p>
                   </div>
                 )}
                 {message.role === "user" && (
-                  <p className="mt-1 text-right text-[10px] text-[#A0AEC0]">{timeOf(message.ts)}</p>
+                  <p className="mt-1 text-right text-[9.5px] text-[#A0AEC0]">{timeOf(message.ts)}</p>
                 )}
               </div>
             </li>
@@ -399,15 +379,15 @@ export default function ChatClient({ contacts }: Props) {
         {pending && <PendingCard pending={pending} busy={busy} onConfirm={confirmPending} onCancel={cancelPending} />}
 
         {busy && (
-          <div className="mx-auto mt-5 flex max-w-3xl items-center gap-2 text-xs text-[#7C8CA6]">
-            <Loader2 size={14} className="animate-spin" />
+          <div className="mx-auto mt-4 flex max-w-4xl items-center gap-2 text-[11px] text-[#7C8CA6]">
+            <Loader2 size={13} className="animate-spin" />
             {pending ? "Carrying out your confirmed actions…" : "Thinking…"}
           </div>
         )}
 
         {error && (
-          <div className="mx-auto mt-4 flex max-w-3xl items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-xs leading-relaxed text-red-700">
-            <CircleAlert size={14} className="mt-0.5 shrink-0" />
+          <div className="mx-auto mt-3 flex max-w-4xl items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-[11px] leading-relaxed text-red-700">
+            <CircleAlert size={13} className="mt-0.5 shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -415,7 +395,7 @@ export default function ChatClient({ contacts }: Props) {
         <div ref={bottomRef} className="h-2" />
       </div>
 
-      <div className="shrink-0 border-t border-[#EEF0F3] bg-white px-3 py-3 sm:px-6">
+      <div className="shrink-0 border-t border-[#EEF0F3] bg-white px-3 py-2.5 sm:px-6">
         <div className="mx-auto max-w-[720px]">{composer}</div>
       </div>
     </div>
@@ -485,7 +465,7 @@ function MarkdownText({ text }: { text: string }) {
   });
   flushList(lines.length);
 
-  return <div className="text-sm leading-6 text-[#0B1E3F]">{nodes}</div>;
+  return <div className="text-[13px] leading-5 text-[#0B1E3F]">{nodes}</div>;
 }
 
 function inline(text: string): ReactNode[] {
@@ -552,16 +532,16 @@ function CardShell({
 }) {
   return (
     <div className="overflow-hidden rounded-xl border border-[#E5E9F2] bg-white">
-      <div className="flex items-start gap-3 px-3.5 py-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF2FF] text-[#2A5CE6]">
+      <div className="flex items-start gap-2.5 px-3 py-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#EEF2FF] text-[#2A5CE6]">
           {icon}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="min-w-0 truncate text-sm font-semibold text-[#0B1E3F]">{title}</p>
+            <p className="min-w-0 truncate text-[13px] font-semibold text-[#0B1E3F]">{title}</p>
             {badge}
           </div>
-          {subtitle && <p className="mt-0.5 truncate text-xs text-[#7C8CA6]">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 truncate text-[11px] text-[#7C8CA6]">{subtitle}</p>}
         </div>
         {href && (
           <Link
@@ -603,7 +583,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
           badge={<StatusPill status="CONFIRMED" />}
           href={block.link}
         >
-          <div className="grid grid-cols-2 gap-3 border-t border-[#F2F4F8] px-3.5 py-3 text-xs">
+          <div className="grid grid-cols-2 gap-3 border-t border-[#F2F4F8] px-3.5 py-3 text-[11px]">
             <Meta label="Network" value={prettyChain(block.chain)} />
             <Meta label="Time" value={formatDate(block.createdAt)} />
             {block.txHash && <Meta label="Transaction" value={truncate(block.txHash)} mono />}
@@ -630,7 +610,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
           badge={<StatusPill status={block.status} />}
           href={block.link}
         >
-          <div className="grid grid-cols-2 gap-3 border-t border-[#F2F4F8] px-3.5 py-3 text-xs">
+          <div className="grid grid-cols-2 gap-3 border-t border-[#F2F4F8] px-3.5 py-3 text-[11px]">
             <Meta label="Payout" value={block.fiatAmount ? `₦${formatNumber(block.fiatAmount)}` : "—"} />
             <Meta label="Rate" value={block.rate ? `₦${formatNumber(block.rate)} / USDC` : "—"} />
             <Meta label="Order" value={block.orderId.slice(0, 10)} mono />
@@ -648,7 +628,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
           badge={<StatusPill status={block.status} />}
           href={block.link}
         >
-          <div className="grid grid-cols-2 gap-3 border-t border-[#F2F4F8] px-3.5 py-3 text-xs">
+          <div className="grid grid-cols-2 gap-3 border-t border-[#F2F4F8] px-3.5 py-3 text-[11px]">
             <Meta label="Due" value={formatDate(block.dueDate)} />
             <Meta label="Description" value={block.description ?? "—"} />
             {block.publicUrl && (
@@ -675,7 +655,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
           href={block.link}
         >
           <div className="border-t border-[#F2F4F8] px-3.5 py-3">
-            <p className="break-all text-xs font-medium text-[#2A5CE6]">{block.url}</p>
+            <p className="break-all text-[11px] font-medium text-[#2A5CE6]">{block.url}</p>
             <Link
               href={block.link}
               className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#3E4A6B] hover:underline"
@@ -694,7 +674,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
         <CardShell icon={<Wallet size={16} />} title={`${block.total} USDC total`} subtitle={`${block.buckets.length} buckets`} href={block.link}>
           <div className="divide-y divide-[#F2F4F8] border-t border-[#F2F4F8]">
             {block.buckets.map((bucket) => (
-              <div key={bucket.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+              <div key={bucket.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[11px]">
                 <span className="truncate font-medium text-[#3E4A6B]">{bucket.name}</span>
                 <span className="shrink-0 font-semibold tabular-nums text-[#0B1E3F]">{bucket.balance} USDC</span>
               </div>
@@ -708,7 +688,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
         <CardShell icon={<Send size={16} />} title="Contacts" subtitle={`${block.contacts.length} shown`} href={block.link}>
           <div className="divide-y divide-[#F2F4F8] border-t border-[#F2F4F8]">
             {block.contacts.map((contact) => (
-              <div key={contact.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+              <div key={contact.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[11px]">
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-[#0B1E3F]">{contact.displayName}</span>
                   <span className="block truncate font-mono text-[10px] text-[#7C8CA6]">{contact.identifier}</span>
@@ -730,7 +710,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
               <Link
                 key={invoice.id}
                 href={`/invoices/${invoice.id}`}
-                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs transition-colors hover:bg-[#FAFBFE]"
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[11px] transition-colors hover:bg-[#FAFBFE]"
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-[#0B1E3F]">{invoice.recipientIdentifier}</span>
@@ -756,7 +736,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
               <Link
                 key={link.id}
                 href={`/payment-links/${link.id}`}
-                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs transition-colors hover:bg-[#FAFBFE]"
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[11px] transition-colors hover:bg-[#FAFBFE]"
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-[#0B1E3F]">
@@ -779,7 +759,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
         <CardShell icon={<Landmark size={16} />} title="Bank beneficiaries" subtitle={`${block.accounts.length} saved`} href={block.link}>
           <div className="divide-y divide-[#F2F4F8] border-t border-[#F2F4F8]">
             {block.accounts.map((account) => (
-              <div key={account.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+              <div key={account.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[11px]">
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-[#0B1E3F]">{account.accountName}</span>
                   <span className="block text-[10px] text-[#7C8CA6]">{account.bankName}</span>
@@ -793,7 +773,7 @@ function BlockCard({ block }: { block: ChatBlock }) {
 
     case "error":
       return (
-        <div className="flex items-start gap-2.5 rounded-xl border border-red-100 bg-red-50 px-3.5 py-3 text-xs text-red-700">
+        <div className="flex items-start gap-2.5 rounded-xl border border-red-100 bg-red-50 px-3.5 py-3 text-[11px] text-red-700">
           <CircleAlert size={15} className="mt-0.5 shrink-0" />
           <span className="min-w-0">
             <span className="block font-semibold">{block.title}</span>
@@ -849,7 +829,7 @@ function TransferHistoryCard({ block }: { block: Extract<ChatBlock, { kind: "tra
           </table>
         </div>
       ) : (
-        <p className="border-t border-[#F2F4F8] px-3.5 py-3 text-xs text-[#7C8CA6]">
+        <p className="border-t border-[#F2F4F8] px-3.5 py-3 text-[11px] text-[#7C8CA6]">
           No individual rows to show — see the chart above or open the full history.
         </p>
       )}
@@ -860,8 +840,8 @@ function TransferHistoryCard({ block }: { block: Extract<ChatBlock, { kind: "tra
 function Meta({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="min-w-0">
-      <p className="text-[10px] font-medium uppercase tracking-wide text-[#A0AEC0]">{label}</p>
-      <p className={`mt-0.5 truncate text-[#3E4A6B] ${mono ? "font-mono text-[10px]" : "text-xs"}`} title={value}>
+      <p className="text-[9px] font-medium uppercase tracking-wide text-[#A0AEC0]">{label}</p>
+      <p className={`mt-0.5 truncate text-[#3E4A6B] ${mono ? "font-mono text-[9.5px]" : "text-[11px]"}`} title={value}>
         {value}
       </p>
     </div>
@@ -880,19 +860,19 @@ function PendingCard({
   onCancel: () => void;
 }) {
   return (
-    <div className="mx-auto mt-6 max-w-3xl rounded-2xl border border-[#C7D6F5] bg-[#F7FAFF] p-4">
+    <div className="mx-auto mt-5 max-w-4xl rounded-2xl border border-[#C7D6F5] bg-[#F7FAFF] p-3.5">
       <div className="flex items-start gap-2.5">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF2FF] text-[#2A5CE6]">
           <Check size={15} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-[#0B1E3F]">Confirm these actions</p>
+          <p className="text-[13px] font-semibold text-[#0B1E3F]">Confirm these actions</p>
           <p className="mt-0.5 text-[11px] text-[#7C8CA6]">
             Nothing runs until you confirm. You can cancel or rephrase first.
           </p>
           <ol className="mt-3 space-y-1.5">
             {pending.actions.map((action, index) => (
-              <li key={`${action.tool}:${index}`} className="flex items-start gap-2 text-xs text-[#3E4A6B]">
+              <li key={`${action.tool}:${index}`} className="flex items-start gap-2 text-[11px] text-[#3E4A6B]">
                 <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white text-[9px] font-semibold text-[#2A5CE6]">
                   {index + 1}
                 </span>
@@ -907,7 +887,7 @@ function PendingCard({
           type="button"
           onClick={onCancel}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#3E4A6B] transition-colors hover:bg-white disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-medium text-[#3E4A6B] transition-colors hover:bg-white disabled:opacity-40"
         >
           <X size={13} /> Cancel
         </button>
@@ -915,7 +895,7 @@ function PendingCard({
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#2A5CE6] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2450d1] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#2A5CE6] px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#2450d1] disabled:opacity-50"
         >
           {busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Confirm
         </button>
@@ -927,7 +907,7 @@ function PendingCard({
 function ChartCard({ chart }: { chart: ChartSpec }) {
   if (chart.labels.length === 0) {
     return (
-      <div className="mt-3 rounded-xl border border-[#E5E9F2] bg-white px-3.5 py-3 text-xs text-[#7C8CA6]">
+      <div className="mt-3 rounded-xl border border-[#E5E9F2] bg-white px-3.5 py-3 text-[11px] text-[#7C8CA6]">
         {chart.title}: no confirmed transfers in that period.
       </div>
     );
@@ -951,7 +931,7 @@ function ChartCard({ chart }: { chart: ChartSpec }) {
   return (
     <div className="mt-3 overflow-hidden rounded-xl border border-[#E5E9F2] bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pt-3">
-        <p className="text-xs font-semibold text-[#0B1E3F]">{chart.title}</p>
+        <p className="text-[11px] font-semibold text-[#0B1E3F]">{chart.title}</p>
         <div className="flex items-center gap-3">
           {chart.series.map((series, index) => (
             <span key={series.name} className="inline-flex items-center gap-1 text-[10px] text-[#7C8CA6]">
