@@ -12,14 +12,17 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleAlert,
   Landmark,
   Link2,
   Loader2,
+  Plus,
   ReceiptText,
   RefreshCw,
   Send,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Wallet,
@@ -244,8 +247,106 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
     );
   }
 
+  const composer = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void sendText(text);
+      }}
+      className="overflow-hidden rounded-2xl border border-[#E6E8ED] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_30px_-20px_rgba(15,23,42,0.25)] transition-colors focus-within:border-[#C7D6F5]"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-[#EDEFF3] bg-[#FAFAFB] px-3.5 py-2.5">
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5A6373]">
+          <Wallet size={14} className="text-[#8A93A2]" />
+          All accounts
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5A6373]">
+          <Sparkles size={14} className="text-[#8A93A2]" />
+          Auto routing
+          <ChevronDown size={13} className="text-[#8A93A2]" />
+        </span>
+      </div>
+      <textarea
+        ref={inputRef}
+        rows={1}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void sendText(text);
+          }
+        }}
+        placeholder={pending ? "Confirm, cancel, or ask something else…" : "Ask Comparta anything"}
+        className="block max-h-[180px] min-h-[76px] w-full resize-none bg-transparent px-4 pb-2 pt-4 text-[15px] leading-6 text-[#0B1E3F] outline-none placeholder:text-[#A0AEC0]"
+      />
+      <div className="flex items-center justify-between gap-2 px-3 pb-3">
+        <span className="inline-flex items-center gap-1 pl-1 text-[11.5px] text-[#8A93A2]">
+          <Plus size={13} /> 1 source
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Options"
+            onClick={() => inputRef.current?.focus()}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#8A93A2] transition-colors hover:bg-[#F3F4F7] hover:text-[#5A6373]"
+          >
+            <SlidersHorizontal size={16} />
+          </button>
+          <button
+            type="submit"
+            disabled={busy || !text.trim()}
+            aria-label="Send message"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1F2430] text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-[#C6CAD2]"
+          >
+            {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowUp size={16} />}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+
+  if (messages.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-9rem)] flex-col items-center justify-center rounded-2xl border border-[#E5E9F2] bg-white px-4 py-12 sm:px-6">
+        <div className="w-full max-w-[620px]">
+          <div className="text-center">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#A2A9B6]">
+              New thread
+            </p>
+            <h1 className="mt-3 font-serif text-[28px] leading-[1.15] text-[#1A1A1E] sm:text-[34px]">
+              What are we working on?
+            </h1>
+          </div>
+
+          <div className="mt-8">{composer}</div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {suggestions.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                disabled={busy}
+                onClick={() => void sendText(suggestion)}
+                className="inline-flex max-w-[220px] items-center gap-1.5 rounded-lg border border-[#E6E8ED] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#5A6373] transition-colors hover:border-[#D5DAE2] hover:bg-[#FAFAFB] disabled:opacity-50"
+              >
+                <SuggestionIcon text={suggestion} size={13} />
+                <span className="truncate">{suggestion}</span>
+              </button>
+            ))}
+          </div>
+
+          <p className="mt-7 text-center text-[11px] leading-relaxed text-[#A2A9B6]">
+            Answers are grounded in your workspace data. You remain responsible for verifying
+            every result.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-[calc(100vh-9rem)] flex-col overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
+    <div className="flex h-[calc(100vh-9rem)] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5E9F2] px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#2A5CE6]">
@@ -277,74 +378,43 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-        {messages.length === 0 ? (
-          <div className="mx-auto flex max-w-2xl flex-col items-center justify-center py-8 text-center sm:py-16">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEF2FF] text-[#2A5CE6]">
-              <Sparkles size={26} />
-            </span>
-            <h2 className="mt-5 text-xl font-semibold text-[#0B1E3F]">What should I handle?</h2>
-           
-
-            <div className="mt-7 grid w-full gap-2 sm:grid-cols-2">
-              {suggestions.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  onClick={() => void sendText(suggestion)}
-                  className="group flex items-center gap-3 rounded-xl border border-[#E5E9F2] bg-white px-3.5 py-3 text-left transition-colors hover:border-[#C7D6F5] hover:bg-[#FAFBFE]"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F2F4F8] text-[#3E4A6B] transition-colors group-hover:bg-[#EEF2FF] group-hover:text-[#2A5CE6]">
-                    <SuggestionIcon text={suggestion} />
-                  </span>
-                  <span className="min-w-0 flex-1 text-xs font-medium text-[#3E4A6B]">
-                    {suggestion}
-                  </span>
-                  <ChevronRight size={14} className="shrink-0 text-[#C4CDDB]" />
-                </button>
-              ))}
-            </div>
-
-          
-          </div>
-        ) : (
-          <ol className="mx-auto max-w-3xl space-y-7">
-            {messages.map((message) => (
-              <li
-                key={message.id}
-                className={message.role === "user" ? "flex justify-end" : "flex gap-3"}
-              >
-                {message.role === "assistant" && (
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F2F4F8] text-[#3E4A6B]">
-                    <Sparkles size={14} />
-                  </span>
+        <ol className="mx-auto max-w-3xl space-y-7">
+          {messages.map((message) => (
+            <li
+              key={message.id}
+              className={message.role === "user" ? "flex justify-end" : "flex gap-3"}
+            >
+              {message.role === "assistant" && (
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F2F4F8] text-[#3E4A6B]">
+                  <Sparkles size={14} />
+                </span>
+              )}
+              <div className={message.role === "user" ? "max-w-[85%]" : "min-w-0 flex-1"}>
+                {message.role === "user" ? (
+                  <div className="rounded-2xl rounded-tr-md bg-[#0B1E3F] px-3.5 py-2.5 text-sm leading-6 text-white">
+                    <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                  </div>
+                ) : (
+                  <div className="min-w-0">
+                    {message.content && <MarkdownText text={message.content} />}
+                    {message.chart && <ChartCard chart={message.chart} />}
+                    {message.blocks && message.blocks.length > 0 && (
+                      <div className="mt-3 space-y-2.5">
+                        {message.blocks.map((block, index) => (
+                          <BlockCard key={`${message.id}:${index}`} block={block} />
+                        ))}
+                      </div>
+                    )}
+                    <p className="mt-1.5 text-[10px] text-[#A0AEC0]">{timeOf(message.ts)}</p>
+                  </div>
                 )}
-                <div className={message.role === "user" ? "max-w-[85%]" : "min-w-0 flex-1"}>
-                  {message.role === "user" ? (
-                    <div className="rounded-2xl rounded-tr-md bg-[#0B1E3F] px-3.5 py-2.5 text-sm leading-6 text-white">
-                      <p className="whitespace-pre-wrap break-words">{message.content}</p>
-                    </div>
-                  ) : (
-                    <div className="min-w-0">
-                      {message.content && <MarkdownText text={message.content} />}
-                      {message.chart && <ChartCard chart={message.chart} />}
-                      {message.blocks && message.blocks.length > 0 && (
-                        <div className="mt-3 space-y-2.5">
-                          {message.blocks.map((block, index) => (
-                            <BlockCard key={`${message.id}:${index}`} block={block} />
-                          ))}
-                        </div>
-                      )}
-                      <p className="mt-1.5 text-[10px] text-[#A0AEC0]">{timeOf(message.ts)}</p>
-                    </div>
-                  )}
-                  {message.role === "user" && (
-                    <p className="mt-1 text-right text-[10px] text-[#A0AEC0]">{timeOf(message.ts)}</p>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
+                {message.role === "user" && (
+                  <p className="mt-1 text-right text-[10px] text-[#A0AEC0]">{timeOf(message.ts)}</p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
 
         {pending && <PendingCard pending={pending} busy={busy} onConfirm={confirmPending} onCancel={cancelPending} />}
 
@@ -365,47 +435,8 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
         <div ref={bottomRef} className="h-2" />
       </div>
 
-      <div className="shrink-0 border-t border-[#E5E9F2] bg-[#FBFBFD] px-3 py-3 sm:px-6">
-        <div className="mx-auto max-w-3xl">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void sendText(text);
-            }}
-            className="overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white shadow-[0_1px_0_rgba(11,30,63,0.03)] focus-within:border-[#C7D6F5]"
-          >
-            <textarea
-              ref={inputRef}
-              rows={1}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void sendText(text);
-                }
-              }}
-              placeholder={
-                pending ? "Confirm, cancel, or ask something else…" : "Send $10 to David, invoice someone, or plot my spending…"
-              }
-              className="block max-h-[180px] w-full resize-none bg-transparent px-3.5 py-3 text-sm leading-6 text-[#0B1E3F] outline-none placeholder:text-[#A0AEC0]"
-            />
-            <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
-              <span className="hidden items-center gap-1.5 pl-1 text-[10.5px] text-[#A0AEC0] sm:flex">
-                <LockIcon /> Review before confirming
-              </span>
-              <button
-                type="submit"
-                disabled={busy || !text.trim()}
-                aria-label="Send message"
-                className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#2A5CE6] text-white transition-colors hover:bg-[#2450d1] disabled:opacity-40"
-              >
-                {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowUp size={16} />}
-              </button>
-            </div>
-          </form>
-        
-        </div>
+      <div className="shrink-0 border-t border-[#EEF0F3] bg-white px-3 py-3 sm:px-6">
+        <div className="mx-auto max-w-[720px]">{composer}</div>
       </div>
     </div>
   );
@@ -426,21 +457,12 @@ function buildSuggestions(
   return suggestions.slice(0, 4);
 }
 
-function SuggestionIcon({ text }: { text: string }) {
-  if (/plot|chart|spending/i.test(text)) return <Sparkles size={15} />;
-  if (/invoice/i.test(text)) return <ReceiptText size={15} />;
-  if (/balance|wallet/i.test(text)) return <Wallet size={15} />;
-  if (/bank|opay|transfer/i.test(text)) return <Landmark size={15} />;
-  return <Send size={15} />;
-}
-
-function LockIcon() {
-  return (
-    <svg aria-hidden className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-      <rect x="4" y="10" width="16" height="10" rx="2" />
-      <path strokeLinecap="round" d="M8 10V7a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
+function SuggestionIcon({ text, size = 15 }: { text: string; size?: number }) {
+  if (/plot|chart|spending/i.test(text)) return <Sparkles size={size} />;
+  if (/invoice/i.test(text)) return <ReceiptText size={size} />;
+  if (/balance|wallet/i.test(text)) return <Wallet size={size} />;
+  if (/bank|opay|transfer/i.test(text)) return <Landmark size={size} />;
+  return <Send size={size} />;
 }
 
 function timeOf(iso: string): string {
