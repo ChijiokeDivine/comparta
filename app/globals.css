@@ -582,3 +582,336 @@ body {
 [data-theme="dark"] [class~="hover:text-[#0B1E3F]"]:hover {
   color: #e8edf7 !important;
 }
+
+/* Accent text used across dark surfaces */
+[data-theme="dark"] [class~="text-[#2A5CE6]"],
+[data-theme="dark"] [class~="hover:text-[#2A5CE6]"]:hover {
+  color: #7ea2ff !important;
+}
+[data-theme="dark"] [class~="bg-white/90"] {
+  background-color: rgba(17, 26, 44, 0.92) !important;
+}
+[data-theme="dark"] [class~="ring-[#E5E9F2]"] {
+  --tw-ring-color: #243049 !important;
+}
+
+/* Status pills and alerts */
+[data-theme="dark"] [class~="bg-emerald-50"] {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+[data-theme="dark"] [class~="text-emerald-700"],
+[data-theme="dark"] [class~="text-emerald-800"] {
+  color: #6ee7b7 !important;
+}
+[data-theme="dark"] [class~="bg-red-50"] {
+  background-color: rgba(239, 68, 68, 0.14) !important;
+}
+[data-theme="dark"] [class~="text-red-700"] {
+  color: #fca5a5 !important;
+}
+[data-theme="dark"] [class~="border-red-100"] {
+  border-color: rgba(239, 68, 68, 0.32) !important;
+}
+[data-theme="dark"] [class~="border-emerald-100"] {
+  border-color: rgba(16, 185, 129, 0.32) !important;
+}
+[data-theme="dark"] [class~="bg-amber-50"] {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+[data-theme="dark"] [class~="text-amber-700"] {
+  color: #fcd34d !important;
+}
+
+/* ==========================================================
+   EXTENDED DARK SURFACES — dashboard & shared cards
+   ========================================================== */
+[data-theme="dark"] [class~="bg-[#FAFBFD]"],
+[data-theme="dark"] [class~="bg-[#F2F5FA]"],
+[data-theme="dark"] [class~="bg-[#F7F9FC]"],
+[data-theme="dark"] [class~="bg-[#f7f8f9]"],
+[data-theme="dark"] [class~="bg-[#FAF9F6]"] {
+  background-color: #1a2337 !important;
+}
+[data-theme="dark"] [class~="bg-[#F7FAFF]"] {
+  background-color: #14203a !important;
+}
+[data-theme="dark"] [class~="hover:bg-[#F7F9FC]"]:hover,
+[data-theme="dark"] [class~="hover:bg-[#F7F8FB]"]:hover,
+[data-theme="dark"] [class~="hover:bg-[#FAF9F6]"]:hover,
+[data-theme="dark"] [class~="hover:bg-white"]:hover {
+  background-color: #1a2337 !important;
+}
+[data-theme="dark"] [class~="bg-[#EEF4FF]"] {
+  background-color: #1b2a4a !important;
+}
+[data-theme="dark"] [class~="hover:bg-[#E3ECFF]"]:hover {
+  background-color: #22345c !important;
+}
+[data-theme="dark"] [class~="bg-[#0B1E3F]"] {
+  background-color: #24469e !important;
+}
+[data-theme="dark"] [class~="bg-[#0B1E3F]/50"] {
+  background-color: rgba(36, 70, 158, 0.5) !important;
+}
+[data-theme="dark"] [class~="bg-[#FFF7D9]"] {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+}
+[data-theme="dark"] [class~="bg-violet-50"] {
+  background-color: rgba(139, 92, 246, 0.14) !important;
+}
+[data-theme="dark"] [class~="bg-sky-50"] {
+  background-color: rgba(14, 165, 233, 0.14) !important;
+}
+[data-theme="dark"] [class~="border-[#EEF2F7]"],
+[data-theme="dark"] [class~="border-[#DCE3F0]"],
+[data-theme="dark"] [class~="border-[#E5EEFF]"] {
+  border-color: #243049 !important;
+}
+[data-theme="dark"] [class~="border-[#0B1E3F]"] {
+  border-color: #2f4a7a !important;
+}
+[data-theme="dark"] [class~="border-emerald-200"] {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+[data-theme="dark"] [class~="divide-[#F2F4F8]"] > :not(:last-child),
+[data-theme="dark"] [class~="divide-[#F2F4F8]"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1a2337 !important;
+}
+[data-theme="dark"] [class~="text-[#A0AEC0]"],
+[data-theme="dark"] [class~="text-[#8A93A2]"],
+[data-theme="dark"] [class~="text-[#5A6373]"],
+[data-theme="dark"] [class~="text-[#5F6B7A]"] {
+  color: #8b99b3 !important;
+}
+[data-theme="dark"] [class~="text-[#535353]"],
+[data-theme="dark"] [class~="text-[#686868]"],
+[data-theme="dark"] [class~="text-[#0D0D0D]"] {
+  color: #c3ccde !important;
+}
+[data-theme="dark"] [class~="placeholder:text-[#686868]"]::placeholder {
+  color: #7f8ca6 !important;
+}
+[data-theme="dark"] [class~="text-[#B08800]"] {
+  color: #fbbf24 !important;
+}
+[data-theme="dark"] [class~="text-emerald-600"] {
+  color: #34d399 !important;
+}
+[data-theme="dark"] [class~="text-red-500"],
+[data-theme="dark"] [class~="text-red-600"] {
+  color: #f87171 !important;
+}
+[data-theme="dark"] [class~="text-violet-600"] {
+  color: #a78bfa !important;
+}
+[data-theme="dark"] [class~="text-amber-600"] {
+  color: #fbbf24 !important;
+}
+[data-theme="dark"] [class~="text-sky-600"] {
+  color: #38bdf8 !important;
+}
+
+/* ==========================================================
+   EXTENDED DARK SURFACES — wallet & shared UI
+   ========================================================== */
+[data-theme="dark"] [class~="bg-[#FBFBFD]"],
+[data-theme="dark"] [class~="bg-[#FAFAFB]"] {
+  background-color: #1a2337 !important;
+}
+[data-theme="dark"] [class~="hover:bg-[#FAFBFE]"]:hover,
+[data-theme="dark"] [class~="hover:bg-[#FAFAFB]"]:hover,
+[data-theme="dark"] [class~="hover:bg-[#F3F4F7]"]:hover {
+  background-color: #1a2337 !important;
+}
+[data-theme="dark"] [class~="bg-[#EEF3FF]"] {
+  background-color: #1b2a4a !important;
+}
+[data-theme="dark"] [class~="hover:bg-[#E1E9FF]"]:hover,
+[data-theme="dark"] [class~="hover:bg-[#E5EBF7]"]:hover {
+  background-color: #22345c !important;
+}
+[data-theme="dark"] [class~="bg-[#F2F7FF]"] {
+  background-color: #14203a !important;
+}
+[data-theme="dark"] [class~="bg-[#FFF8EC]"] {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+}
+[data-theme="dark"] [class~="bg-[#E5E9F2]"],
+[data-theme="dark"] [class~="bg-[#D8DEE9]"] {
+  background-color: #2b3652 !important;
+}
+
+/* Wallet borders */
+[data-theme="dark"] [class~="border-[#E6E8ED]"],
+[data-theme="dark"] [class~="border-[#EEF0F3]"],
+[data-theme="dark"] [class~="border-[#D5DAE2]"],
+[data-theme="dark"] [class~="hover:border-[#E5E9F2]"]:hover,
+[data-theme="dark"] [class~="hover:border-[#0B1E3F]"]:hover {
+  border-color: #243049 !important;
+}
+[data-theme="dark"] [class~="border-[#C7D6F5]"],
+[data-theme="dark"] [class~="focus-within:border-[#C7D6F5]"]:focus-within,
+[data-theme="dark"] [class~="hover:border-[#C7D6F5]"]:hover {
+  border-color: #2f4a7a !important;
+}
+[data-theme="dark"] [class~="hover:border-[#D5DAE2]"]:hover {
+  border-color: #2f3b54 !important;
+}
+
+/* Wallet text */
+[data-theme="dark"] [class~="text-[#C4CDDB]"],
+[data-theme="dark"] [class~="text-[#B7C2D6]"],
+[data-theme="dark"] [class~="text-[#D8DEE9]"] {
+  color: #7f8ca6 !important;
+}
+[data-theme="dark"] [class~="text-[#1A1A1E]"] {
+  color: #e8edf7 !important;
+}
+[data-theme="dark"] [class~="text-[#000]"] {
+  color: #c3ccde !important;
+}
+[data-theme="dark"] [class~="border-[#fff]"] {
+  border-color: #243049 !important;
+}
+[data-theme="dark"] [class~="text-[#8A5A00]"] {
+  color: #fbbf24 !important;
+}
+[data-theme="dark"] [class~="placeholder:text-[#B7C2D6]"]::placeholder,
+[data-theme="dark"] [class~="placeholder:text-[#A0AEC0]"]::placeholder,
+[data-theme="dark"] [class~="placeholder:text-[#D8DEE9]"]::placeholder {
+  color: #7f8ca6 !important;
+}
+[data-theme="dark"] [class~="hover:text-[#3E4A6B]"]:hover,
+[data-theme="dark"] [class~="hover:text-[#5A6373]"]:hover {
+  color: #e8edf7 !important;
+}
+
+/* Wallet status tones (also used by shared StatusPill) */
+[data-theme="dark"] [class~="bg-green-50"] {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+[data-theme="dark"] [class~="bg-blue-50"] {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+}
+[data-theme="dark"] [class~="text-green-800"],
+[data-theme="dark"] [class~="text-emerald-900"] {
+  color: #6ee7b7 !important;
+}
+[data-theme="dark"] [class~="text-emerald-500"] {
+  color: #34d399 !important;
+}
+[data-theme="dark"] [class~="text-amber-800"],
+[data-theme="dark"] [class~="text-amber-900"] {
+  color: #fcd34d !important;
+}
+[data-theme="dark"] [class~="text-blue-700"],
+[data-theme="dark"] [class~="text-blue-800"],
+[data-theme="dark"] [class~="text-blue-900"] {
+  color: #93c5fd !important;
+}
+[data-theme="dark"] [class~="text-sky-800"] {
+  color: #7dd3fc !important;
+}
+[data-theme="dark"] [class~="hover:text-red-600"]:hover {
+  color: #f87171 !important;
+}
+[data-theme="dark"] [class~="border-green-100"] {
+  border-color: rgba(16, 185, 129, 0.32) !important;
+}
+[data-theme="dark"] [class~="border-amber-100"],
+[data-theme="dark"] [class~="border-amber-200"] {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+[data-theme="dark"] [class~="border-blue-100"],
+[data-theme="dark"] [class~="border-blue-200"] {
+  border-color: rgba(59, 130, 246, 0.32) !important;
+}
+[data-theme="dark"] [class~="border-sky-200"] {
+  border-color: rgba(14, 165, 233, 0.35) !important;
+}
+[data-theme="dark"] [class~="border-red-200"] {
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+
+/* Secondary / neutral wallet buttons (inline light styles stay in light mode) */
+[data-theme="dark"] .btn-3d--secondary {
+  background: #1a2337 !important;
+  color: #e8edf7 !important;
+  border-color: #243049 !important;
+}
+[data-theme="dark"] .btn-3d--secondary:hover {
+  background: #22304a !important;
+}
+[data-theme="dark"] .btn-3d--neutral {
+  --btn-bg: #1f2a44;
+  --btn-bg-hover: #27344f;
+  color: #e8edf7;
+}
+
+/* ==========================================================
+   CHAT — dark mode palette
+   ========================================================== */
+[data-theme="dark"] .chat-theme [class~="bg-[#0B1E3F]"] {
+  background-color: #24469e !important;
+}
+[data-theme="dark"] .chat-theme [class~="bg-[#1F2430]"] {
+  background-color: #2a5ce6 !important;
+}
+[data-theme="dark"] .chat-theme [class~="disabled:bg-[#C6CAD2]"]:disabled {
+  background-color: #2b3652 !important;
+}
+[data-theme="dark"] .chat-theme [class~="bg-[#FAFAFB]"],
+[data-theme="dark"] .chat-theme [class~="bg-[#FBFBFD]"] {
+  background-color: #1a2337 !important;
+}
+[data-theme="dark"] .chat-theme [class~="bg-[#F7FAFF]"] {
+  background-color: #14203a !important;
+}
+[data-theme="dark"] .chat-theme [class~="hover:bg-[#FAFAFB]"]:hover,
+[data-theme="dark"] .chat-theme [class~="hover:bg-[#FAFBFE]"]:hover,
+[data-theme="dark"] .chat-theme [class~="hover:bg-[#F3F4F7]"]:hover,
+[data-theme="dark"] .chat-theme [class~="hover:bg-white"]:hover {
+  background-color: #1a2337 !important;
+}
+[data-theme="dark"] .chat-theme [class~="border-[#E6E8ED]"],
+[data-theme="dark"] .chat-theme [class~="border-[#EEF0F3]"],
+[data-theme="dark"] .chat-theme [class~="border-[#D5DAE2]"] {
+  border-color: #243049 !important;
+}
+[data-theme="dark"] .chat-theme [class~="border-[#C7D6F5]"],
+[data-theme="dark"] .chat-theme [class~="focus-within:border-[#C7D6F5]"]:focus-within {
+  border-color: #2f4a7a !important;
+}
+[data-theme="dark"] .chat-theme [class~="hover:border-[#D5DAE2]"]:hover {
+  border-color: #2f3b54 !important;
+}
+[data-theme="dark"] .chat-theme [class~="text-[#1A1A1E]"] {
+  color: #e8edf7 !important;
+}
+[data-theme="dark"] .chat-theme [class~="text-[#5A6373]"] {
+  color: #c3ccde !important;
+}
+[data-theme="dark"] .chat-theme [class~="text-[#8A93A2]"],
+[data-theme="dark"] .chat-theme [class~="text-[#A0AEC0]"] {
+  color: #8b99b3 !important;
+}
+[data-theme="dark"] .chat-theme [class~="hover:text-[#5A6373]"]:hover,
+[data-theme="dark"] .chat-theme [class~="hover:text-[#3E4A6B]"]:hover {
+  color: #e8edf7 !important;
+}
+[data-theme="dark"] .chat-theme [class~="placeholder:text-[#A0AEC0]"]::placeholder {
+  color: #7f8ca6 !important;
+}
+[data-theme="dark"] .chat-theme .chat-chart line {
+  stroke: #243049 !important;
+}
+
+/* Chat scrollbar */
+[data-theme="dark"] .chat-theme::-webkit-scrollbar-thumb {
+  background: #2b3652;
+}
+
+/* Keep the wordmark legible on dark surfaces */
+[data-theme="dark"] img[src="/logo.png"] {
+  filter: brightness(1.55) saturate(1.1);
+}

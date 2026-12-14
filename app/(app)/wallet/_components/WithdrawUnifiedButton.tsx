@@ -28,7 +28,7 @@ export default function WithdrawUnifiedButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="btn-3d btn-3d--sm"
+        className="btn-3d btn-3d--sm btn-3d--secondary"
         style={
           {
             "--btn-bg": "#ffffff",

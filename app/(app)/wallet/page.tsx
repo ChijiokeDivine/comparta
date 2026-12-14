@@ -86,7 +86,7 @@ export default async function WalletPage() {
            
               <Link
                 href="/wallet/unified-balance/deposit"
-                className="btn-3d btn-3d--sm"
+                className="btn-3d btn-3d--sm btn-3d--secondary"
                 style={secondaryBtnStyle}
               >
                 Fund Unified Balance

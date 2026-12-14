@@ -303,7 +303,7 @@ export default function ChatClient({ contacts }: Props) {
 
   if (messages.length === 0) {
     return (
-      <div className="relative flex min-h-dvh flex-col items-center justify-center bg-white px-4 py-12 sm:px-6">
+      <div className="chat-theme relative flex min-h-dvh flex-col items-center justify-center bg-white px-4 py-12 sm:px-6">
         {deleteButton}
         <div className="w-full max-w-[640px]">
           <div className="text-center">
@@ -334,7 +334,7 @@ export default function ChatClient({ contacts }: Props) {
   }
 
   return (
-    <div className="relative flex h-dvh min-h-[480px] flex-col bg-white">
+    <div className="chat-theme relative flex h-dvh min-h-[480px] flex-col bg-white">
       {deleteButton}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-12 sm:px-6">
@@ -942,7 +942,7 @@ function ChartCard({ chart }: { chart: ChartSpec }) {
         </div>
       </div>
       <div className="overflow-x-auto px-2 pb-2">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full min-w-[420px]" role="img" aria-label={chart.title}>
+        <svg viewBox={`0 0 ${width} ${height}`} className="chat-chart h-auto w-full min-w-[420px]" role="img" aria-label={chart.title}>
           {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
             const value = roundedMax * fraction;
             const yPos = y(value);
