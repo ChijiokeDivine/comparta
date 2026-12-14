@@ -33,6 +33,9 @@ __snapshots__
 *.swp
 *.swo
 
+# Nested Remotion video project (local marketing asset)
+/video
+
 # debug
 npm-debug.log*
 yarn-debug.log*
