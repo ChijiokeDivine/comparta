@@ -12,13 +12,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
   Check,
-  ChevronDown,
   ChevronRight,
   CircleAlert,
   Landmark,
   Link2,
   Loader2,
-  Plus,
   ReceiptText,
   RefreshCw,
   Send,
@@ -54,7 +52,7 @@ type ApiPayload =
   | { mode: "plan"; messages: { role: "user" | "assistant"; content: string }[] }
   | { mode: "execute"; confirmationId: string; confirmationToken: string };
 
-export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props) {
+export default function ChatClient({ contacts }: Props) {
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
   const [pending, setPending] = useState<PendingState | null>(null);
   const [text, setText] = useState("");
@@ -237,7 +235,7 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
     inputRef.current?.focus();
   }
 
-  const suggestions = buildSuggestions(buckets, contacts, hasBankAccounts);
+  const suggestions = buildSuggestions(contacts);
 
   if (!hydrated) {
     return (
@@ -255,17 +253,7 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
       }}
       className="overflow-hidden rounded-2xl border border-[#E6E8ED] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_30px_-20px_rgba(15,23,42,0.25)] transition-colors focus-within:border-[#C7D6F5]"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[#EDEFF3] bg-[#FAFAFB] px-3.5 py-2.5">
-        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5A6373]">
-          <Wallet size={14} className="text-[#8A93A2]" />
-          All accounts
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5A6373]">
-          <Sparkles size={14} className="text-[#8A93A2]" />
-          Auto routing
-          <ChevronDown size={13} className="text-[#8A93A2]" />
-        </span>
-      </div>
+      
       <textarea
         ref={inputRef}
         rows={1}
@@ -280,10 +268,7 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
         placeholder={pending ? "Confirm, cancel, or ask something else…" : "Ask Comparta anything"}
         className="block max-h-[180px] min-h-[76px] w-full resize-none bg-transparent px-4 pb-2 pt-4 text-[15px] leading-6 text-[#0B1E3F] outline-none placeholder:text-[#A0AEC0]"
       />
-      <div className="flex items-center justify-between gap-2 px-3 pb-3">
-        <span className="inline-flex items-center gap-1 pl-1 text-[11.5px] text-[#8A93A2]">
-          <Plus size={13} /> 1 source
-        </span>
+      <div className="flex items-center justify-end gap-2 px-3 pb-3">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -311,9 +296,7 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
       <div className="flex min-h-[calc(100vh-9rem)] flex-col items-center justify-center rounded-2xl border border-[#E5E9F2] bg-white px-4 py-12 sm:px-6">
         <div className="w-full max-w-[620px]">
           <div className="text-center">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#A2A9B6]">
-              New thread
-            </p>
+           
             <h1 className="mt-3 font-serif text-[28px] leading-[1.15] text-[#1A1A1E] sm:text-[34px]">
               What are we working on?
             </h1>
@@ -336,10 +319,7 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
             ))}
           </div>
 
-          <p className="mt-7 text-center text-[11px] leading-relaxed text-[#A2A9B6]">
-            Answers are grounded in your workspace data. You remain responsible for verifying
-            every result.
-          </p>
+       
         </div>
       </div>
     );
@@ -442,19 +422,19 @@ export default function ChatClient({ buckets, contacts, hasBankAccounts }: Props
   );
 }
 
-function buildSuggestions(
-  buckets: { name: string; balance: string }[],
-  contacts: string[],
-  hasBankAccounts: boolean
-): string[] {
-  const suggestions: string[] = [];
-  if (contacts.length > 0) suggestions.push(`Send $10 to ${contacts[0]}`);
-  suggestions.push("Plot my spending this month");
-  suggestions.push("Show my last 5 transfers");
-  if (buckets.length > 1) suggestions.push(`Show my ${buckets[0].name} balance`);
-  else suggestions.push("Create a $50 invoice due in 7 days");
-  if (hasBankAccounts) suggestions.push("Send $2 to 9037283906 Opay");
-  return suggestions.slice(0, 4);
+function buildSuggestions(contacts: string[]): string[] {
+  if (contacts.length > 0) {
+    return [
+      `Send $10 to ${contacts[0]}`,
+      "Plot my spending this month",
+      "Show my last 5 transfers",
+    ];
+  }
+  return [
+    "Plot my spending this month",
+    "Show my last 5 transfers",
+    "Create a $50 invoice due in 7 days",
+  ];
 }
 
 function SuggestionIcon({ text, size = 15 }: { text: string; size?: number }) {
