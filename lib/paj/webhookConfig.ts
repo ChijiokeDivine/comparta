@@ -148,6 +148,7 @@ export async function registerPajWebhook(): Promise<PajWebhookRegistration> {
     config = await updatePajWebhooks({
       rampWebhookURL: target.url,
       paymentWebhookURL: target.url,
+      kycWebhookURL: target.url,
     });
   } catch (err) {
     throw new PajWebhookConfigError(
@@ -175,6 +176,7 @@ export async function registerPajWebhook(): Promise<PajWebhookRegistration> {
       id: CONFIG_ID,
       rampWebhookUrl: target.url,
       paymentWebhookUrl: target.url,
+      kycWebhookUrl: target.url,
       secretCipher: sealed,
       secretHint: secret ? secret.slice(-4) : null,
       registeredAt,
@@ -182,6 +184,7 @@ export async function registerPajWebhook(): Promise<PajWebhookRegistration> {
     update: {
       rampWebhookUrl: target.url,
       paymentWebhookUrl: target.url,
+      kycWebhookUrl: target.url,
       registeredAt,
       ...(sealed
         ? { secretCipher: sealed, secretHint: secret ? secret.slice(-4) : null }
@@ -217,7 +220,12 @@ export async function ensurePajWebhookRegistered(): Promise<void> {
 
     const row = await prisma.pajWebhookConfig.findUnique({
       where: { id: CONFIG_ID },
-      select: { rampWebhookUrl: true, paymentWebhookUrl: true, secretCipher: true },
+      select: {
+        rampWebhookUrl: true,
+        paymentWebhookUrl: true,
+        kycWebhookUrl: true,
+        secretCipher: true,
+      },
     });
     const hasUsableSecret = row?.secretCipher
       ? Boolean(openPajWebhookSecret(row.secretCipher))
@@ -226,13 +234,14 @@ export async function ensurePajWebhookRegistered(): Promise<void> {
     if (
       row?.rampWebhookUrl === target.url &&
       row?.paymentWebhookUrl === target.url &&
+      row?.kycWebhookUrl === target.url &&
       hasUsableSecret
     ) {
       return;
     }
 
     const result = await registerPajWebhook();
-    console.info("[paj] ramp webhook registered", {
+    console.info("[paj] ramp/payment/kyc webhooks registered", {
       url: result.url,
       secretHint: result.secretHint,
     });
@@ -302,6 +311,7 @@ export async function getPajWebhookDiagnostics(): Promise<PajWebhookDiagnostics>
       select: {
         rampWebhookUrl: true,
         paymentWebhookUrl: true,
+        kycWebhookUrl: true,
         secretCipher: true,
         secretHint: true,
         registeredAt: true,
@@ -340,12 +350,14 @@ export async function getPajWebhookDiagnostics(): Promise<PajWebhookDiagnostics>
     registration: {
       url: row?.rampWebhookUrl ?? null,
       registeredAt: row?.registeredAt?.toISOString() ?? null,
-      // Both URLs are registered by ensurePajWebhookRegistered; only treat
-      // the key as "connected" when ramp *and* payment deliveries land here.
+      // All three URLs are registered by ensurePajWebhookRegistered; only
+      // treat the key as "connected" when ramp, payment and KYC deliveries
+      // land here.
       matchesTarget: Boolean(
         target.url &&
           row?.rampWebhookUrl === target.url &&
-          row?.paymentWebhookUrl === target.url
+          row?.paymentWebhookUrl === target.url &&
+          row?.kycWebhookUrl === target.url
       ),
     },
     events: {

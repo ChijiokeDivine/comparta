@@ -14,8 +14,16 @@ import {
   Copy,
   Landmark,
   Loader2,
+  ShieldCheck,
 } from "lucide-react";
-import { formatNaira } from "@/lib/config/pajChains";
+import PajKycPanel from "@/app/components/PajKycPanel";
+import { formatNaira, PAJ_NGN_BANK_NAME } from "@/lib/config/pajChains";
+import {
+  PAJ_ONRAMP_MAX_PER_ORDER_NGN,
+  PAJ_ONRAMP_VERIFY_ABOVE_NGN,
+  type PajOnrampLimits,
+} from "@/lib/config/pajLimits";
+import type { PajKycView } from "@/lib/paj/kycTypes";
 
 interface Availability {
   available: boolean;
@@ -23,6 +31,7 @@ interface Availability {
   currency: string;
   chain: { id: string; label: string; tokenSymbol: string } | null;
   chains: Array<{ id: string; label: string; enabled: boolean }>;
+  limits?: PajOnrampLimits;
 }
 
 interface Order {
@@ -134,6 +143,28 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
   const [copied, setCopied] = useState<string | null>(null);
   const refreshed = useRef(false);
 
+  const [verification, setVerification] = useState<PajKycView | null>(null);
+  const [showKyc, setShowKyc] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/paj/kyc", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = await res.json();
+        return (data?.verification ?? null) as PajKycView | null;
+      })
+      .then((next) => {
+        if (!cancelled && next) setVerification(next);
+      })
+      .catch(() => {
+        // Status is re-checked by the server on submit.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -210,6 +241,33 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
     return fiat / rate;
   }, [fiat, rate]);
 
+  const maxPerOrderNgn = availability?.limits?.maxPerOrderNgn ?? PAJ_ONRAMP_MAX_PER_ORDER_NGN;
+  const verifyAboveNgn = availability?.limits?.verifyAboveNgn ?? PAJ_ONRAMP_VERIFY_ABOVE_NGN;
+  const hasCustomLimit = availability?.limits?.customLimit ?? false;
+
+  const isVerified = verification?.status === "VERIFIED";
+  const exceedsVerifyThreshold =
+    Number.isFinite(fiat) && fiat > verifyAboveNgn;
+
+  function handleKycVerified() {
+    setVerification((prev) => {
+      if (!prev) {
+        return {
+          status: "VERIFIED",
+          tier: null,
+          verifiedAt: new Date().toISOString(),
+          declineCode: null,
+          maskedPhone: null,
+          sessionExpiresAt: null,
+          sessionActive: false,
+        };
+      }
+      return { ...prev, status: "VERIFIED" };
+    });
+    setShowKyc(false);
+    setError(null);
+  }
+
   const enabledChains = availability?.chains.filter((chain) => chain.enabled) ?? [];
 
   async function handleCopy(key: string, value: string) {
@@ -229,6 +287,13 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
       setError("Enter an amount to continue.");
       return;
     }
+    if (exceedsVerifyThreshold && !isVerified) {
+      setShowKyc(true);
+      setError(
+        `Verify your identity to deposit more than ${formatNaira(verifyAboveNgn)}.`
+      );
+      return;
+    }
     setCreating(true);
     try {
       const res = await fetch("/api/paj/onramp", {
@@ -238,6 +303,15 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.code === "KYC_REQUIRED") {
+          // Paj can require a verified customer for any onramp order; let
+          // the user verify inline without leaving the deposit flow.
+          setShowKyc(true);
+          setError(
+            data.error ?? "Verify your identity before making a bank-transfer deposit."
+          );
+          return;
+        }
         setError(data.error ?? "Couldn't start that deposit.");
         return;
       }
@@ -289,7 +363,7 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[#0B1E3F]">
-                  {order.bankName ?? "Paj"}
+                  {order.bankName || PAJ_NGN_BANK_NAME}
                 </p>
                 <p className="truncate text-[11px] text-[#7C8CA6]">
                   {order.accountName}
@@ -410,7 +484,55 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-[#7C8CA6]">
+          {hasCustomLimit ? (
+            <>
+              Your Paj Cash limit is {formatNaira(maxPerOrderNgn)} per deposit.
+              {maxPerOrderNgn > verifyAboveNgn
+                ? ` Identity verification is required above ${formatNaira(verifyAboveNgn)}.`
+                : ""}
+            </>
+          ) : (
+            <>
+              Paj Cash&apos;s standard limit is {formatNaira(maxPerOrderNgn)} per
+              deposit. Deposits above {formatNaira(verifyAboveNgn)} require
+              identity verification and a custom limit from Paj Cash.
+            </>
+          )}
+        </p>
       </div>
+
+      {isVerified && !showKyc && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+          <ShieldCheck size={15} className="shrink-0 text-emerald-600" />
+          Identity verified — you can continue with your deposit.
+        </div>
+      )}
+
+      {!isVerified && exceedsVerifyThreshold && !showKyc && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-2.5">
+          <p className="text-xs leading-relaxed text-amber-800">
+            Deposits above {formatNaira(verifyAboveNgn)} need a quick identity
+            check.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowKyc(true)}
+            className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-900 shadow-sm hover:bg-amber-100"
+          >
+            Verify
+          </button>
+        </div>
+      )}
+
+      {showKyc && !isVerified && (
+        <div className="rounded-xl border border-[#E5E9F2] bg-white p-4">
+          <p className="mb-3 text-xs font-semibold text-[#0B1E3F]">
+            Verify your identity to continue
+          </p>
+          <PajKycPanel embedded onVerified={handleKycVerified} />
+        </div>
+      )}
 
       <div className="flex items-center justify-between rounded-xl border border-[#E5E9F2] px-4 py-3">
         <div className="flex items-center gap-2.5">

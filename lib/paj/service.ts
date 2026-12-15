@@ -23,8 +23,10 @@ import { getNetworkProfile, resolveAppNetwork } from "@/lib/config/network";
 import {
   PAJ_CHAINS,
   PAJ_CURRENCY,
+  PAJ_NGN_BANK_NAME,
   type PajChainOption,
 } from "@/lib/config/pajChains";
+import type { PajOnrampLimits } from "@/lib/config/pajLimits";
 import { toDecimalString, toSmallestUnit } from "@/lib/circle/amount";
 import { sendPayment, SendPaymentError } from "@/lib/transfers/send";
 import { confirmFiatPaymentLinkPayment } from "@/lib/paymentLinks/completion";
@@ -38,15 +40,31 @@ import {
 import { PajApiError } from "./client";
 import {
   getPajChainForWallet,
+  getPajOnrampLimits,
   getPajUnavailableReason,
   getPajWebhookUrl,
 } from "./config";
+import {
+  isPajAmountLimitMessage,
+  pajOnrampLimitMessage,
+} from "./errors";
 import { ensurePajWebhookRegistered } from "./webhookConfig";
 import {
   pajTransactionTypeMatchesOrder,
   resolveStatusTransition,
 } from "./webhookState";
-import type { PajOrderWebhookPayload, PajPayment, PajTransaction } from "./types";
+import {
+  applyPajKycWebhook,
+  getVerifiedPajExternalUserId,
+  syncPajKycFromPaj,
+  type PajKycWebhookApplyResult,
+} from "./kyc";
+import type {
+  PajKycWebhookPayload,
+  PajOrderWebhookPayload,
+  PajPayment,
+  PajTransaction,
+} from "./types";
 
 export class PajServiceError extends Error {
   constructor(
@@ -65,6 +83,7 @@ export interface PajAvailabilityView {
   currency: string;
   chain: { id: string; label: string; tokenSymbol: string } | null;
   chains: Array<{ id: string; label: string; enabled: boolean }>;
+  limits: PajOnrampLimits;
 }
 
 export interface PajOrderView {
@@ -202,6 +221,7 @@ export async function getPajAvailability(orgId: string): Promise<PajAvailability
       label: c.label,
       enabled: c.enabled,
     })),
+    limits: getPajOnrampLimits(),
   };
 }
 
@@ -252,6 +272,7 @@ function orderDataFromPaj(
  */
 export async function createOnrampOrder(input: {
   orgId: string;
+  userId: string;
   fiatAmount: number;
   chainId?: string;
 }): Promise<PajOrderView> {
@@ -263,22 +284,93 @@ export async function createOnrampOrder(input: {
   }
   const fiatAmount = Math.round(input.fiatAmount * 100) / 100;
 
+  // Paj requires a verified customer on every onramp order. If our local row
+  // is stale (e.g. a missed webhook), reconcile once before rejecting.
+  let externalUserId = await getVerifiedPajExternalUserId(input.userId);
+  if (!externalUserId) {
+    try {
+      await syncPajKycFromPaj(input.userId);
+    } catch {
+      // Best effort; still reject below if not verified locally.
+    }
+    externalUserId = await getVerifiedPajExternalUserId(input.userId);
+  }
+  if (!externalUserId) {
+    throw new PajServiceError(
+      "Verify your identity before making a bank-transfer deposit.",
+      403,
+      "KYC_REQUIRED"
+    );
+  }
+
   // Point the key's ramp webhook at this deployment (and store its signing
   // secret) before the order exists, so every transition is signed.
   await ensurePajWebhookRegistered();
   const webhookUrl = getPajWebhookUrl();
 
-  const remote = await createPajOnrampOrder({
-    fiatAmount,
-    currency: PAJ_CURRENCY,
-    recipient: wallet.arcAddress,
-    mint: chain.tokenMint,
-    chain: chain.id,
-    // Set only when this deployment has a public URL; otherwise Paj uses
-    // the key's rampWebhookURL that ensurePajWebhookRegistered() just set.
-    ...(webhookUrl ? { webhookURL: webhookUrl } : {}),
-    userExternalId: input.orgId,
-  });
+  let remote: PajTransaction;
+  try {
+    remote = await createPajOnrampOrder({
+      fiatAmount,
+      currency: PAJ_CURRENCY,
+      recipient: wallet.arcAddress,
+      mint: chain.tokenMint,
+      chain: chain.id,
+      // Set only when this deployment has a public URL; otherwise Paj uses
+      // the key's rampWebhookURL that ensurePajWebhookRegistered() just set.
+      ...(webhookUrl ? { webhookURL: webhookUrl } : {}),
+      externalUserId,
+    });
+  } catch (err) {
+    if (err instanceof PajApiError) {
+      if (
+        (err.status === 400 || err.status === 422 || err.status === 429) &&
+        isPajAmountLimitMessage(err.message)
+      ) {
+        throw new PajServiceError(pajOnrampLimitMessage(), 422, "PAJ_LIMIT_EXCEEDED");
+      }
+      if (err.status === 403 || err.status === 404) {
+        try {
+          await syncPajKycFromPaj(input.userId);
+        } catch {
+          // Best effort status refresh.
+        }
+        throw new PajServiceError(
+          "Verify your identity before making a bank-transfer deposit.",
+          403,
+          "KYC_REQUIRED"
+        );
+      }
+      if (err.status === 400) {
+        // Older/alternate Paj error shape: the business KYC gate rejects an
+        // onramp with 400 "needs a verified customer" when our local row is
+        // stale. Reconcile and map back to KYC_REQUIRED when still unverified.
+        if (/verified customer|externalUserId/i.test(err.message)) {
+          try {
+            await syncPajKycFromPaj(input.userId);
+          } catch {
+            // Best effort status refresh.
+          }
+          if (!(await getVerifiedPajExternalUserId(input.userId))) {
+            throw new PajServiceError(
+              "Verify your identity before making a bank-transfer deposit.",
+              403,
+              "KYC_REQUIRED"
+            );
+          }
+        }
+        throw new PajServiceError(err.message, 422, "PAJ_REJECTED");
+      }
+      if (err.status === 429) {
+        throw new PajServiceError(
+          "Too many deposit requests right now. Please try again later.",
+          429,
+          "RATE_LIMITED"
+        );
+      }
+    }
+    throw err;
+  }
 
   const created = await prisma.pajOrder.create({
     data: {
@@ -288,7 +380,7 @@ export async function createOnrampOrder(input: {
       recipientAddress: wallet.arcAddress,
       accountNumber: remote.accountNumber ?? null,
       accountName: remote.accountName ?? null,
-      bankName: remote.bank ?? null,
+      bankName: remote.bank?.trim() || PAJ_NGN_BANK_NAME,
       webhookUrl,
       ...orderDataFromPaj(remote, {
         tokenMint: chain.tokenMint,
@@ -875,7 +967,7 @@ export async function applyPajPaymentWebhook(
  */
 export async function reprocessPajWebhookEvent(
   eventId: string
-): Promise<PajWebhookApplyResult | PajPaymentWebhookApplyResult> {
+): Promise<PajWebhookApplyResult | PajPaymentWebhookApplyResult | PajKycWebhookApplyResult> {
   const event = await prisma.webhookEvent.findUnique({ where: { id: eventId } });
   if (!event || event.source !== "paj") {
     throw new PajServiceError("Not a Paj webhook event.", 404, "NOT_FOUND");
@@ -888,20 +980,25 @@ export async function reprocessPajWebhookEvent(
     );
   }
 
-  const payload = event.rawPayload as unknown as PajOrderWebhookPayload;
-  if (!payload || typeof payload !== "object" || !payload.id) {
+  const raw = event.rawPayload as Record<string, unknown> | null;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new PajServiceError("Stored payload is invalid.", 422, "INVALID_PAYLOAD");
+  }
+
+  const isKyc = typeof raw.event === "string" && raw.event.startsWith("kyc.");
+  if (!isKyc && (typeof raw.id !== "string" || !raw.id)) {
     throw new PajServiceError("Stored payload has no order id.", 422, "INVALID_PAYLOAD");
   }
 
-  // Same split as app/api/webhooks/paj/route.ts: payments carry `method`,
-  // ramp orders carry `transactionType`.
-  const raw = event.rawPayload as Record<string, unknown> | null;
-  const isPayment =
-    typeof raw?.method === "string" && typeof raw?.transactionType !== "string";
+  // Same split as app/api/webhooks/paj/route.ts: KYC decisions carry `event`,
+  // payments carry `method`, ramp orders carry `transactionType`.
+  const isPayment = typeof raw.method === "string" && typeof raw.transactionType !== "string";
 
-  const result = isPayment
-    ? await applyPajPaymentWebhook(event.rawPayload as unknown as PajPayment)
-    : await applyPajOrderWebhook(payload);
+  const result = isKyc
+    ? await applyPajKycWebhook(event.rawPayload as unknown as PajKycWebhookPayload)
+    : isPayment
+      ? await applyPajPaymentWebhook(event.rawPayload as unknown as PajPayment)
+      : await applyPajOrderWebhook(event.rawPayload as unknown as PajOrderWebhookPayload);
 
   await prisma.webhookEvent.update({
     where: { id: event.id },
@@ -910,7 +1007,7 @@ export async function reprocessPajWebhookEvent(
       processedAt: new Date(),
       processError:
         result.ignoredReason ??
-        (result.matched ? null : "No local record matches this id."),
+        (result.matched ? null : "No local record matches this delivery."),
     },
   });
 

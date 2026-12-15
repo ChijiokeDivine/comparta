@@ -103,6 +103,11 @@ export function getPajChain(id: string | null | undefined): PajChainOption | nul
 
 export const PAJ_CURRENCY = "NGN" as const;
 export const PAJ_CURRENCY_SYMBOL = "₦";
+/**
+ * Paj's Nigerian virtual-account partner bank. Paj sometimes omits `fiat.bank`
+ * from payment responses; the account is still held at this bank.
+ */
+export const PAJ_NGN_BANK_NAME = "Nombank MfB";
 
 /**
  * Formats a naira amount without floats creeping into the UI. Accepts the

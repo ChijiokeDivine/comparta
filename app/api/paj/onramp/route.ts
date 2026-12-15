@@ -14,7 +14,7 @@ const schema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const { orgId } = await requireApprovedOrg();
+    const { orgId, userId } = await requireApprovedOrg();
     const body = await req.json().catch(() => null);
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
@@ -26,6 +26,7 @@ export async function POST(req: Request) {
 
     const order = await createOnrampOrder({
       orgId,
+      userId,
       fiatAmount: parsed.data.fiatAmount,
       chainId: parsed.data.chain,
     });

@@ -23,8 +23,12 @@ import { createWalletForPaymentLinkPayment } from "@/lib/circle/wallets";
 import { createPajPayment, getPajRates } from "@/lib/paj/api";
 import { PajApiError } from "@/lib/paj/client";
 import { isPajConfigured } from "@/lib/paj/config";
+import {
+  isPajAmountLimitMessage,
+  pajPaymentLimitMessage,
+} from "@/lib/paj/errors";
 import { ensurePajWebhookRegistered } from "@/lib/paj/webhookConfig";
-import { PAJ_CURRENCY } from "@/lib/config/pajChains";
+import { PAJ_CURRENCY, PAJ_NGN_BANK_NAME } from "@/lib/config/pajChains";
 import type { PaymentLink, Prisma } from "@/app/generated/prisma/client";
 
 export class PaymentLinkNotPayableError extends Error {
@@ -486,21 +490,35 @@ export async function startTransferCheckout(
       paymentLinkPaymentId: session.id,
       accountNumber: payment.fiat.accountNumber,
       accountName: payment.fiat.accountName ?? null,
-      bankName: payment.fiat.bank?.name ?? null,
+      bankName: payment.fiat.bank?.name?.trim() || PAJ_NGN_BANK_NAME,
       amountNgn: String(payment.totalAmount),
       amountExpected: toDecimalString(amountExpected),
       expiresAt,
     };
   } catch (err) {
+    const limitExceeded =
+      err instanceof PajApiError &&
+      (err.status === 400 || err.status === 422 || err.status === 429) &&
+      isPajAmountLimitMessage(err.message);
+
     await prisma.paymentLinkPayment.update({
       where: { id: session.id },
       data: {
         status: "FAILED",
-        failureReason: "Failed to start bank transfer with Paj.",
+        failureReason: limitExceeded
+          ? "Payment exceeded Paj's limit."
+          : "Failed to start bank transfer with Paj.",
       },
     });
     console.error(`[paymentLinks] Paj payment creation failed for ${session.id}`, err);
     if (err instanceof PajApiError) {
+      if (limitExceeded) {
+        throw new TransferCheckoutError(
+          pajPaymentLimitMessage(),
+          422,
+          "PAJ_LIMIT_EXCEEDED"
+        );
+      }
       throw new TransferCheckoutError(
         err.status === 401
           ? "Paj rejected our API credentials."

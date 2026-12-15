@@ -14,6 +14,11 @@ import {
   type PajChainId,
   type PajChainOption,
 } from "@/lib/config/pajChains";
+import {
+  PAJ_ONRAMP_MAX_PER_ORDER_NGN,
+  PAJ_ONRAMP_VERIFY_ABOVE_NGN,
+  type PajOnrampLimits,
+} from "@/lib/config/pajLimits";
 
 /**
  * Paj environment → Comparta network pairing. Kept deliberately strict:
@@ -28,6 +33,26 @@ export function getPajEnvironment(): "production" | "staging" {
 
 export function isPajConfigured(): boolean {
   return Boolean(getEnv().PAJ_CASH_API_KEY);
+}
+
+/**
+ * Effective onramp limits. Paj has no public endpoint that returns a business's
+ * custom per-order cap, so an operator records an agreed higher (or custom)
+ * cap via PAJ_ONRAMP_MAX_PER_ORDER_NGN. When unset we use Paj's published
+ * ₦50,000 standard limit.
+ */
+export function getPajOnrampLimits(): PajOnrampLimits {
+  const raw = getEnv().PAJ_ONRAMP_MAX_PER_ORDER_NGN?.trim();
+  const parsed = raw ? Number(raw) : NaN;
+  const maxPerOrderNgn =
+    Number.isFinite(parsed) && parsed > 0
+      ? Math.floor(parsed)
+      : PAJ_ONRAMP_MAX_PER_ORDER_NGN;
+  return {
+    maxPerOrderNgn,
+    verifyAboveNgn: PAJ_ONRAMP_VERIFY_ABOVE_NGN,
+    customLimit: maxPerOrderNgn !== PAJ_ONRAMP_MAX_PER_ORDER_NGN,
+  };
 }
 
 export function getPajApiBaseUrl(): string {

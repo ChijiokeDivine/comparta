@@ -20,6 +20,16 @@ enum KybStatus {
   REJECTED
 }
 
+// Per-user Paj Cash identity verification state. Mirrors the Paj KYC session
+// statuses, plus UNVERIFIED for users who haven't started yet.
+enum PajKycStatus {
+  UNVERIFIED
+  OTP_SENT
+  IN_REVIEW
+  VERIFIED
+  DECLINED
+}
+
 enum UserRole {
   OWNER
   ADMIN
@@ -451,6 +461,7 @@ model User {
   accounts Account[]
   sessions Session[]
   legalConsents UserLegalConsent[]
+  pajKycVerification PajKycVerification?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -973,6 +984,7 @@ model PajWebhookConfig {
 
   rampWebhookUrl    String?
   paymentWebhookUrl String?
+  kycWebhookUrl     String?
   secretCipher      String?
   // Last 4 characters, for diagnostics only.
   secretHint        String?
@@ -981,6 +993,44 @@ model PajWebhookConfig {
   updatedAt DateTime @updatedAt
 
   @@map("paj_webhook_configs")
+}
+
+// Per-user identity verification with Paj Cash (BVN/NIN -> WhatsApp OTP).
+//
+// Privacy invariants:
+//   - BVN/NIN and OTP codes are NEVER stored or logged. The ID number is sent
+//     from the API route straight to Paj and discarded.
+//   - Only Paj's opaque session id and the masked phone are persisted while an
+//     OTP is pending, sealed with AES-256-GCM (lib/security/fieldCipher.ts)
+//     and bound to externalUserId via AAD.
+//   - `externalUserId` is Comparta's stable user id, stored here and reused on
+//     every onramp order. It is never derived from email or phone.
+//   - Paj's `GET /customers/{id}` bio (name, DOB, phone) is never stored.
+model PajKycVerification {
+  id             String       @id @default(cuid())
+  userId         String       @unique
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  externalUserId String       @unique
+
+  status      PajKycStatus @default(UNVERIFIED)
+  tier        Int?
+  verifiedAt  DateTime?
+  declineCode String?
+
+  // Encrypted JSON: { sessionId, maskedPhone }. Never holds ID numbers/codes.
+  sessionCipher    String?   @db.Text
+  sessionExpiresAt DateTime?
+
+  // Consent proof for sharing the ID number with Paj.
+  consentVersion    String?
+  consentAcceptedAt DateTime?
+
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status])
+  @@map("paj_kyc_verifications")
 }
 
 // ─────────────────────────────────────────────────────────────────────────

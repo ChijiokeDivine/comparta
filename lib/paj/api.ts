@@ -6,11 +6,14 @@
 
 import { pajRequest } from "./client";
 import type {
+  CreateKycSessionInput,
   CreateOfframpOrderInput,
   CreateOnrampOrderInput,
   CreatePaymentInput,
   PajBank,
   PajBankAccount,
+  PajKycCustomer,
+  PajKycSession,
   PajPayment,
   PajRates,
   PajTransaction,
@@ -95,6 +98,53 @@ export async function getPajTransaction(id: string): Promise<PajTransaction | nu
   });
 }
 
+// ── Per-user KYC ─────────────────────────────────────────────────────────
+// Every call here must originate from a server route. Never log or persist
+// the request body of createPajKycSession (contains BVN/NIN) or
+// verifyPajKycOtp (contains the OTP code).
+
+export async function createPajKycSession(
+  input: CreateKycSessionInput
+): Promise<PajKycSession> {
+  return pajRequest<PajKycSession>("/pub/v2/kyc/sessions", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function verifyPajKycOtp(
+  sessionId: string,
+  otp: string
+): Promise<PajKycSession> {
+  return pajRequest<PajKycSession>(
+    `/pub/v2/kyc/sessions/${encodeURIComponent(sessionId)}/verify-otp`,
+    { method: "POST", body: { otp } }
+  );
+}
+
+export async function resendPajKycOtp(sessionId: string): Promise<PajKycSession> {
+  return pajRequest<PajKycSession>(
+    `/pub/v2/kyc/sessions/${encodeURIComponent(sessionId)}/resend-otp`,
+    { method: "POST" }
+  );
+}
+
+export async function getPajKycSession(sessionId: string): Promise<PajKycSession | null> {
+  return pajRequest<PajKycSession>(
+    `/pub/v2/kyc/sessions/${encodeURIComponent(sessionId)}`,
+    { allowNotFound: true }
+  );
+}
+
+export async function getPajKycCustomer(
+  externalUserId: string
+): Promise<PajKycCustomer | null> {
+  return pajRequest<PajKycCustomer>(
+    `/pub/v2/customers/${encodeURIComponent(externalUserId)}`,
+    { allowNotFound: true }
+  );
+}
+
 /**
  * Points the API key's ramp webhook at `rampWebhookURL` and returns the full
  * configuration, including the key's `webhookSecret`. Paj only exposes the
@@ -105,6 +155,7 @@ export async function getPajTransaction(id: string): Promise<PajTransaction | nu
 export async function updatePajWebhooks(input: {
   rampWebhookURL?: string;
   paymentWebhookURL?: string;
+  kycWebhookURL?: string;
 }): Promise<PajWebhookConfig> {
   return pajRequest<PajWebhookConfig>("/pub/v2/webhook", {
     method: "PATCH",

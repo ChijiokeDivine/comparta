@@ -242,12 +242,14 @@ comparta/
 │           ├── _components/SettingsSubNav.tsx
 │           ├── page.tsx (redirects to /settings/account)
 │           ├── account/page.tsx   ← Update profile name · Change password (current → new → confirm)
+│           ├── limits/page.tsx    ← Account limits · Paj KYC identity verification (BVN/NIN → WhatsApp OTP)
 │           └── webhooks/page.tsx  ← OWNER-only: WebhookEvent log · signature ok/fail · reprocess failed events
 │   └── api/                      ← 70+ route handler files (see API Overview below)
 │
 ├── lib/                          ← Pure business logic (no React imports)
 │   ├── auth/                     ← NextAuth config · kyb-gate · canManageBucket · **canManageOrg** (OWNER-only for teammate role changes/removals, OWNER/ADMIN for org profile)
 │   ├── db/prisma.ts              ← PrismaClient singleton (HMR-safe, PrismaPg adapter)
+│   ├── security/fieldCipher.ts   ← AES-256-GCM + HKDF for transient Paj KYC session fields (never BVN/NIN/OTP)
 │   ├── env.ts                    ← Zod-schema validated env vars (the only place that reads process.env)
 │   ├── rateLimit.ts              ← Redis-backed sliding-window rate limiter
 │   ├── ledger/engine.ts          ← THE ledger: recordEntry / transferBetweenLedgerAccounts (row-locked, append-only)
@@ -262,7 +264,6 @@ comparta/
 │   ├── identity/                 ← Username system · Address validation · Universal resolver
 │   ├── contacts/service.ts       ← **touches `lastPaidAt` on successful send** (recent-paid-first ordering in UI)
 │   ├── transfers/                ← send (generic outbound primitive · **re-resolves recipient identifiers server-side**) · receive (webhook inbound handler) · idempotency
-│   ├── config/demoMode.ts        ← Demo mode guard
 │   ├── org/provisioning.ts       ← Org → Circle wallet → 4 default buckets orchestration (called from KYB approve)
 │   ├── notifications/            ← notify.ts · dcaNotify.ts (email/in-app delivery stubs)
 │   ├── buckets/                  ← CRUD + archive · default set creation · dependency graph

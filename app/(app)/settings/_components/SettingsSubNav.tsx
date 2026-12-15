@@ -1,10 +1,15 @@
 // app/(app)/settings/_components/SettingsSubNav.tsx
 import Link from "next/link";
 
-export default function SettingsSubNav({ active }: { active: "organization" | "team" | "account" }) {
+export default function SettingsSubNav({
+  active,
+}: {
+  active: "organization" | "team" | "account" | "limits";
+}) {
   const items = [
     { key: "organization" as const, href: "/settings", label: "Organization" },
     { key: "account" as const, href: "/settings/account", label: "My account" },
+    { key: "limits" as const, href: "/settings/limits", label: "Account limits" },
   ];
 
   return (

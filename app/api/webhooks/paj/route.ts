@@ -26,8 +26,16 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { applyPajOrderWebhook, applyPajPaymentWebhook } from "@/lib/paj/service";
-import type { PajOrderWebhookPayload, PajPayment } from "@/lib/paj/types";
+import { applyPajKycWebhook } from "@/lib/paj/kyc";
+import {
+  applyPajOrderWebhook,
+  applyPajPaymentWebhook,
+} from "@/lib/paj/service";
+import type {
+  PajKycWebhookPayload,
+  PajOrderWebhookPayload,
+  PajPayment,
+} from "@/lib/paj/types";
 import {
   pajDeliveryFingerprint,
   verifyPajWebhookSignature,
@@ -80,18 +88,37 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  if (!isRecord(parsed) || typeof parsed.id !== "string" || !parsed.id) {
+  if (!isRecord(parsed)) {
+    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  }
+
+  // Three delivery families share this endpoint:
+  //   - KYC decisions:  { event: "kyc.status_changed", externalUserId, status }
+  //   - Ramp orders:    { id, transactionType, status, ... }
+  //   - FIAT payments:  { id, method, status, ... }
+  const isKyc =
+    typeof parsed.event === "string" && parsed.event.startsWith("kyc.");
+  if (isKyc) {
+    if (
+      typeof parsed.externalUserId !== "string" ||
+      !parsed.externalUserId ||
+      typeof parsed.status !== "string"
+    ) {
+      return NextResponse.json({ error: "Invalid KYC payload" }, { status: 400 });
+    }
+  } else if (typeof parsed.id !== "string" || !parsed.id) {
     return NextResponse.json({ error: "Missing order id" }, { status: 400 });
   }
 
-  // Ramp orders carry transactionType; settled payments carry method.
-  // Anything without a payment `method` keeps the previous ramp handling.
-  const isPayment = typeof parsed.method === "string" && typeof parsed.transactionType !== "string";
+  const isPayment =
+    !isKyc &&
+    typeof parsed.method === "string" &&
+    typeof parsed.transactionType !== "string";
 
   const payload = parsed as unknown as PajOrderWebhookPayload;
   const dedupeKey = pajDeliveryFingerprint(rawBody);
   const eventType = [
-    isPayment ? "PAYMENT" : String(payload.transactionType ?? "RAMP"),
+    isKyc ? "KYC" : isPayment ? "PAYMENT" : String(payload.transactionType ?? "RAMP"),
     typeof parsed.status === "string" ? parsed.status : "UNKNOWN",
   ].join(" ");
 
@@ -167,9 +194,11 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = isPayment
-      ? await applyPajPaymentWebhook(parsed as unknown as PajPayment)
-      : await applyPajOrderWebhook(payload);
+    const result = isKyc
+      ? await applyPajKycWebhook(parsed as unknown as PajKycWebhookPayload)
+      : isPayment
+        ? await applyPajPaymentWebhook(parsed as unknown as PajPayment)
+        : await applyPajOrderWebhook(payload);
     await prisma.webhookEvent.update({
       where: { id: event.id },
       data: {
@@ -177,7 +206,7 @@ export async function POST(req: Request) {
         processedAt: new Date(),
         processError:
           result.ignoredReason ??
-          (result.matched ? null : "No local record matches this id."),
+          (result.matched ? null : "No local record matches this delivery."),
       },
     });
     const body: Record<string, unknown> = { ok: true, applied: result.changed };

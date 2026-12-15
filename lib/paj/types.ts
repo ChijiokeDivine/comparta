@@ -133,7 +133,8 @@ export interface CreateOnrampOrderInput {
   mint: string;
   chain: PajChainCode;
   webhookURL?: string;
-  userExternalId?: string;
+  /** Stable per-user ID verified through Paj KYC. Required when KYC is on. */
+  externalUserId?: string;
   businessUSDCFee?: number;
   customerId?: string;
 }
@@ -165,6 +166,48 @@ export interface PajWebhookTestResult {
   delivered: boolean;
   durationMs: number;
   error?: string;
+}
+
+// ── Per-user KYC (https://docs.paj.cash/concepts/kyc) ────────────────────
+
+export type PajKycWireStatus = "OTP_SENT" | "VERIFIED" | "IN_REVIEW" | "DECLINED";
+export type PajKycWireDeclineCode =
+  | "ID_NOT_VERIFIED"
+  | "ATTEMPTS_EXCEEDED"
+  | "ALREADY_LINKED";
+
+export interface CreateKycSessionInput {
+  externalUserId: string;
+  /** BVN or NIN. Sent straight to Paj; never stored or logged. */
+  idNumber: string;
+  idType: "BVN" | "NIN";
+  country: "NG";
+}
+
+export interface PajKycSession {
+  sessionId?: string;
+  status: PajKycWireStatus;
+  externalUserId: string;
+  tier?: number;
+  declineCode?: PajKycWireDeclineCode;
+  expiresAt?: string;
+  maskedPhone?: string;
+}
+
+export interface PajKycCustomer {
+  externalUserId: string;
+  status: PajKycWireStatus;
+  tier?: number;
+  declineCode?: PajKycWireDeclineCode;
+  /** Present on VERIFIED; intentionally ignored so we never store PII. */
+  bio?: unknown;
+}
+
+export interface PajKycWebhookPayload {
+  event: "kyc.status_changed";
+  externalUserId: string;
+  status: PajKycWireStatus;
+  tier?: number;
 }
 
 export interface PajOrderWebhookPayload {

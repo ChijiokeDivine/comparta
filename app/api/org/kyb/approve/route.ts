@@ -77,8 +77,8 @@ export async function POST(req: Request) {
   }
 
   // APPROVED path: provision wallet + default buckets (idempotent — a
-  // no-op if demo mode already provisioned this org at signup, see
-  // lib/config/demoMode.ts), then flip status. These are two separate
+  // no-op if a wallet was already provisioned for this org), then flip
+  // status. These are two separate
   // writes rather than one shared transaction now that provisioning is
   // extracted into lib/org/provisioning.ts; if the status update below
   // fails after a successful provision, the org is left with a wallet

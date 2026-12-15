@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { ChevronRight, ShieldCheck } from "lucide-react";
 import SettingsSubNav from "./_components/SettingsSubNav";
 import { KybPill } from "../_components/Kyb";
 import { formatDate } from "@/app/invoices/_components/format";
@@ -174,6 +175,27 @@ export default function OrganizationSettingsPage() {
           <p className="text-xs text-[#7C8CA6]">Approved {formatDate(org.kybApprovedAt)}</p>
         )}
       </div>
+
+      <Link
+        href="/settings/limits"
+        className="group flex items-center justify-between gap-4 rounded-2xl border border-[#E5E9F2] bg-white p-5 transition-colors hover:border-[#2A5CE6]"
+      >
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF3FF] text-[#2A5CE6]">
+            <ShieldCheck size={17} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[#0B1E3F]">Account limits</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#7C8CA6]">
+              Bank-transfer deposit limits and identity verification.
+            </p>
+          </div>
+        </div>
+        <ChevronRight
+          size={17}
+          className="shrink-0 text-[#7C8CA6] transition-transform group-hover:translate-x-0.5 group-hover:text-[#2A5CE6]"
+        />
+      </Link>
 
       <form onSubmit={handleSaveName} className="rounded-2xl border border-[#E5E9F2] bg-white p-5 space-y-4">
         <div>

@@ -99,6 +99,25 @@ const envSchema = z.object({
   // whenever PAJ_WEBHOOK_URL is explicitly set; also available as a manual
   // action in Settings → Webhooks. Set to "false" to disable.
   PAJ_CASH_WEBHOOK_AUTO_REGISTER: z.enum(["true", "false"]).default("true"),
+  // Optional custom per-onramp-order naira limit agreed with Paj Cash (whole
+  // naira). Leave unset to use Paj's published standard ₦50,000 cap. Drives
+  // the deposit-limit hint and the friendly limit-rejection message.
+  PAJ_ONRAMP_MAX_PER_ORDER_NGN: z
+    .string()
+    .optional()
+    .refine(
+      (value) =>
+        value === undefined ||
+        value.trim() === "" ||
+        (/^\d+$/.test(value.trim()) && Number(value.trim()) > 0),
+      "PAJ_ONRAMP_MAX_PER_ORDER_NGN must be a positive whole naira amount"
+    ),
+
+  // Optional dedicated key for encrypting transient Paj KYC session data
+  // (Paj's opaque session id + masked phone) at rest. When unset, an
+  // HKDF-derived key from NEXTAUTH_SECRET is used. Never used to store
+  // BVN/NIN or OTP codes — those are never persisted at all.
+  KYC_ENCRYPTION_KEY: z.string().min(32).optional(),
 
   // Shared secret gating the manual KYB-approval stub endpoint
   // (/api/org/kyb/approve). Replace this whole flow once a real KYB

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { formatUSDC } from "@/app/invoices/_components/format";
-import { formatNaira } from "@/lib/config/pajChains";
+import { formatNaira, PAJ_NGN_BANK_NAME } from "@/lib/config/pajChains";
 import Image from "next/image";
 
 type UnavailableReason = "NOT_FOUND" | "PAUSED" | "EXPIRED" | "USED_UP";
@@ -467,7 +467,7 @@ export default function PayLinkPage() {
                   <div className="flex justify-between text-sm gap-4">
                     <span className="text-[#7C8CA6]">Bank</span>
                     <span className="font-semibold text-[#0B1E3F] text-right">
-                      {transferSession.bankName ?? "Paj"}
+                      {transferSession.bankName || PAJ_NGN_BANK_NAME}
                     </span>
                   </div>
                   {transferSession.accountName && (
