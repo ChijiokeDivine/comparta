@@ -2,21 +2,39 @@
 
 // app/components/DepositModal.tsx
 //
-// The single "Add funds" surface. Two ways in:
-//   • Crypto   — transfer USDC to the org's address (QR + copy).
+// The single "Add funds" surface. Three ways in:
+//   • Crypto   — transfer USDC to the org's Arc address (QR + copy).
+//   • Bridge   — pay with USDC on Base/Ethereum/Arbitrum and let CCTP v2
+//                mint native USDC straight to the org's Arc address.
 //   • Bank     — pay naira from a Nigerian bank; Paj delivers USDC on Arc.
 // The bank tab is rendered by BankOnrampPanel and hides itself when Paj
 // isn't configured or the wallet chain isn't supported.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { X, Copy, Check } from "lucide-react";
 import QRCodeStyling from "qr-code-styling";
 import {
   DEPOSIT_CHAINS,
   SETTLEMENT_CHAIN,
+  SETTLEMENT_CHAIN_LABEL,
 } from "@/lib/config/clientChains";
 import BankOnrampPanel from "@/app/components/BankOnrampPanel";
+
+// The bridge panel pulls in App Kit + the viem adapter, so load it only when
+// the "Bridge" tab is opened. Everything else in this modal stays lightweight.
+const BridgeDepositPanel = dynamic(
+  () => import("@/app/components/BridgeDepositPanel"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-64 items-center justify-center text-[#7C8CA6]">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#E5E9F2] border-t-[#2A5CE6]" />
+      </div>
+    ),
+  }
+);
 
 // The wallet's address is the same across every one of these chains (see
 // lib/circle/unifiedBalance.ts's module docstring) - only the label
@@ -48,7 +66,7 @@ function chainLogo(chain: string) {
   return CHAIN_LOGOS.find(({ prefix }) => chain.startsWith(prefix)) ?? null;
 }
 
-type DepositTab = "crypto" | "bank";
+type DepositTab = "crypto" | "bridge" | "bank";
 
 interface DepositModalProps {
   open: boolean;
@@ -66,19 +84,22 @@ export default function DepositModal({
   const qrRef = useRef<HTMLDivElement | null>(null);
   const qrInstance = useRef<QRCodeStyling | null>(null);
   const [copied, setCopied] = useState(false);
-  const [pickedChain, setPickedChain] = useState<string | null>(null);
   const [tab, setTab] = useState<DepositTab>("crypto");
+  const [bridgeBusy, setBridgeBusy] = useState(false);
 
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
-  const selectedChain = pickedChain ?? chain;
+  const selectedChain = chain;
 
   // Reset to the crypto tab when closing so the next open starts on the
-  // familiar address/QR view.
+  // familiar address/QR view. While a bridge is running, closing is blocked:
+  // the wallet has already been asked to sign, and losing the progress view
+  // would be more confusing than making the user wait it out.
   const handleClose = useCallback(() => {
+    if (bridgeBusy) return;
     setTab("crypto");
     onClose();
-  }, [onClose]);
+  }, [onClose, bridgeBusy]);
 
   useEffect(() => {
     if (!open) return;
@@ -162,7 +183,6 @@ export default function DepositModal({
   const displayChain =
     DEPOSIT_CHAINS.find((c) => c.value === selectedChain)?.label ??
     selectedChain;
-  const isArc = selectedChain === SETTLEMENT_CHAIN;
 
   return createPortal(
     <div
@@ -190,13 +210,17 @@ export default function DepositModal({
             <p className="mt-1 text-xs text-[#7C8CA6]">
               {tab === "bank"
                 ? "Pay naira from your bank, receive USDC."
-                : "Transfer USDC to your address onchain."}
+                : tab === "bridge"
+                  ? `Move USDC from another chain to ${SETTLEMENT_CHAIN_LABEL}.`
+                  : `Send USDC to your ${SETTLEMENT_CHAIN_LABEL} address.`}
             </p>
           </div>
           <button
             onClick={handleClose}
             aria-label="Close"
-            className="rounded-full p-2 text-[#7C8CA6] hover:bg-[#FAF9F6] hover:text-[#0B1E3F] transition-colors"
+            title={bridgeBusy ? "Deposit in progress" : "Close"}
+            disabled={bridgeBusy}
+            className="rounded-full p-2 text-[#7C8CA6] transition-colors enabled:hover:bg-[#FAF9F6] enabled:hover:text-[#0B1E3F] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <X size={18} />
           </button>
@@ -207,7 +231,9 @@ export default function DepositModal({
             <button
               type="button"
               onClick={() => setTab("crypto")}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+              disabled={bridgeBusy}
+              aria-pressed={tab === "crypto"}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                 tab === "crypto"
                   ? "bg-[#2A5CE6] text-white"
                   : "text-[#3E4A6B] hover:bg-white"
@@ -217,8 +243,23 @@ export default function DepositModal({
             </button>
             <button
               type="button"
+              onClick={() => setTab("bridge")}
+              disabled={bridgeBusy}
+              aria-pressed={tab === "bridge"}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                tab === "bridge"
+                  ? "bg-[#2A5CE6] text-white"
+                  : "text-[#3E4A6B] hover:bg-white"
+              }`}
+            >
+              Bridge
+            </button>
+            <button
+              type="button"
               onClick={() => setTab("bank")}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+              disabled={bridgeBusy}
+              aria-pressed={tab === "bank"}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                 tab === "bank"
                   ? "bg-[#2A5CE6] text-white"
                   : "text-[#3E4A6B] hover:bg-white"
@@ -230,6 +271,12 @@ export default function DepositModal({
 
           {tab === "bank" ? (
             <BankOnrampPanel onClose={handleClose} />
+          ) : tab === "bridge" ? (
+            <BridgeDepositPanel
+              address={address}
+              onClose={handleClose}
+              onBusyChange={setBridgeBusy}
+            />
           ) : (
             <>
               {/* Only the settlement chain (Arc) is offered as a deposit
@@ -272,18 +319,21 @@ export default function DepositModal({
                 </div>
               </div>
 
-              <div className="mt-1 rounded-xl border border-[#E5EEFF] p-3.5 flex gap-3 md:block hidden">
-                <div className="space-y-1">
+              <div className="mt-1 rounded-xl border border-[#E5EEFF] p-3.5 md:block hidden">
+                <div className="space-y-1.5">
                   <p className="text-xs font-semibold text-[#0B1E3F]">
-                    Send only USDC on the {displayChain} network
+                    Send only USDC on {displayChain}
                   </p>
                   <p className="text-[11px] leading-relaxed text-[#3E4A6B]">
-                    Deposits of other assets or on unsupported chains will be
-                    irretrievable. Confirm the network in your sending wallet
-                    before confirming.
-                    {!isArc &&
-                      " Balances on this network are picked up and added automatically, usually within a few minutes."}
+                    Other assets or networks can&apos;t be recovered.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab("bridge")}
+                    className="text-[11px] font-semibold text-[#2A5CE6] hover:underline"
+                  >
+                    Have USDC on Base or another chain? Bridge it →
+                  </button>
                 </div>
               </div>
             </>
