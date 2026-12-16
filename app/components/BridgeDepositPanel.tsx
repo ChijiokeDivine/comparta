@@ -850,7 +850,7 @@ export default function BridgeDepositPanel({
                   setSourceChain(option);
                   setError(null);
                 }}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors ${
+                className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-2.5 text-xs font-semibold transition-colors ${
                   selected
                     ? "border-[#2A5CE6] bg-[#F2F6FF] text-[#0B1E3F]"
                     : "border-[#E5E9F2] bg-white text-[#3E4A6B] hover:border-[#C9D4E8]"
