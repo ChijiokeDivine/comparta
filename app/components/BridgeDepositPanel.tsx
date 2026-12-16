@@ -999,7 +999,7 @@ export default function BridgeDepositPanel({
           type="button"
           onClick={() => void handleConnect()}
           disabled={connecting || !hasWallet}
-          className="w-full rounded-xl bg-[#2A5CE6] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(42,92,230,0.9)] transition hover:bg-[#2450d1] disabled:cursor-not-allowed disabled:bg-[#C9D4E8] disabled:shadow-none"
+          className="w-full rounded-lg bg-[#2A5CE6] px-5 py-3.5 text-sm font-semibold text-white  transition hover:bg-[#2450d1] disabled:cursor-not-allowed disabled:bg-[#C9D4E8] disabled:shadow-none"
         >
           <span className="inline-flex items-center justify-center gap-2">
             {connecting ? (
