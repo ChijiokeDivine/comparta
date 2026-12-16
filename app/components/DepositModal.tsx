@@ -4,8 +4,8 @@
 //
 // The single "Add funds" surface. Three ways in:
 //   • Crypto   — transfer USDC to the org's Arc address (QR + copy).
-//   • Bridge   — pay with USDC on Base/Ethereum/Arbitrum and let CCTP v2
-//                mint native USDC straight to the org's Arc address.
+//   • Bridge   — pay with USDC on Base or another supported chain and let
+//                CCTP v2 mint native USDC straight to the org's Arc address.
 //   • Bank     — pay naira from a Nigerian bank; Paj delivers USDC on Arc.
 // The bank tab is rendered by BankOnrampPanel and hides itself when Paj
 // isn't configured or the wallet chain isn't supported.

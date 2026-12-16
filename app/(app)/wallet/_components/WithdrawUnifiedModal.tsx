@@ -259,7 +259,7 @@ export default function WithdrawUnifiedModal({
                   {buckets.length === 0 && <option value="">No buckets</option>}
                   {buckets.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.name} — {b.balance} USDC
+                      {b.name} - {b.balance} USDC
                     </option>
                   ))}
                 </select>

@@ -113,7 +113,7 @@ export default async function WalletPage() {
                 Deposit address
                 <InfoTooltip>
                   Also accepts USDC directly on Ethereum Sepolia, Base Sepolia, and Arbitrum
-                  Sepolia — deposits on any of these are detected and added to your balance
+                  Sepolia - deposits on any of these are detected and added to your balance
                   automatically, usually within a few minutes.
                 </InfoTooltip>
               </div>
@@ -218,7 +218,7 @@ export default async function WalletPage() {
                   Your buckets are ahead of Arc by{" "}
                   <strong>{formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC</strong>, and that
                   amount isn&apos;t in Unified Balance or on any connected chain. Our team has been
-                  notified — please don&apos;t move more funds until this is resolved.
+                  notified - please don&apos;t move more funds until this is resolved.
                 </>
               ) : fundsOutsideSettlement ? (
                 <>

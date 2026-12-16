@@ -291,7 +291,7 @@ export default function AccountSettingsPage() {
         <div className="space-y-1">
           <p className="text-sm font-semibold text-[#0B1E3F]">Display currency</p>
           <p className="text-xs text-[#7C8CA6]">
-            Choose your country — your dashboard balance will show an approximate
+            Choose your country - your dashboard balance will show an approximate
             local-currency value in {selectedCountry?.currencySymbol ?? "your currency's symbol"}.
           </p>
         </div>
@@ -326,7 +326,7 @@ export default function AccountSettingsPage() {
               </option>
               {sortedCountries.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.flag} {c.name} — {c.currencyCode} {c.currencySymbol}
+                  {c.flag} {c.name} - {c.currencyCode} {c.currencySymbol}
                 </option>
               ))}
             </select>

@@ -15,10 +15,26 @@ import {
   ArbitrumSepolia,
   Arc,
   ArcTestnet,
+  Avalanche,
+  AvalancheFuji,
   Base,
   BaseSepolia,
   Ethereum,
   EthereumSepolia,
+  HyperEVM,
+  HyperEVMTestnet,
+  Optimism,
+  OptimismSepolia,
+  Polygon,
+  PolygonAmoy,
+  Sei,
+  SeiTestnet,
+  Sonic,
+  SonicTestnet,
+  Unichain,
+  UnichainSepolia,
+  WorldChain,
+  WorldChainSepolia,
 } from "@circle-fin/app-kit/chains";
 import { CLIENT_NETWORK_PROFILE } from "./clientChains";
 import type { AppKitChainCode } from "./networkProfiles";
@@ -57,7 +73,8 @@ interface AppKitChainDefinition {
 
 function toSourceChain(
   definition: AppKitChainDefinition,
-  logo: string
+  logo: string,
+  overrides?: Partial<Pick<BridgeSourceChain, "nativeCurrency">>
 ): BridgeSourceChain {
   return {
     chain: definition.chain as AppKitChainCode,
@@ -66,7 +83,7 @@ function toSourceChain(
     usdcAddress: definition.usdcAddress as `0x${string}`,
     rpcUrl: definition.rpcEndpoints[0] ?? "",
     explorerBaseUrl: definition.explorerUrl.replace(/\/tx\/\{hash\}$/, ""),
-    nativeCurrency: {
+    nativeCurrency: overrides?.nativeCurrency ?? {
       name: definition.nativeCurrency.name,
       symbol: definition.nativeCurrency.symbol,
       decimals: definition.nativeCurrency.decimals,
@@ -75,21 +92,51 @@ function toSourceChain(
   };
 }
 
+// Unichain is an OP Stack L2 and pays gas in ETH, but the installed App Kit
+// chain definition lists UNI. Override it so wallet_addEthereumChain and the
+// fee tooltip show the right gas token.
+const ETH_NATIVE_CURRENCY = {
+  name: "Ether",
+  symbol: "ETH",
+  decimals: 18,
+} as const;
+
 /**
  * Ordered by usefulness for Comparta's customers: Base first (where most
- * inbound USDC already sits), then Arbitrum, then Ethereum. L2s lead because
- * their gas is dramatically cheaper for the source-chain burn.
+ * inbound USDC already sits), then the other major L2s, then Ethereum and
+ * newer chains. L2s lead because their gas is dramatically cheaper for the
+ * source-chain burn.
  */
 export const BRIDGE_SOURCE_CHAINS: readonly BridgeSourceChain[] =
   CLIENT_NETWORK_PROFILE.isMainnet
     ? [
         toSourceChain(Base, "/chain-logos/base.png"),
         toSourceChain(Arbitrum, "/chain-logos/arbitrum.png"),
+        toSourceChain(Optimism, "/chain-logos/optimism.png"),
+        toSourceChain(Polygon, "/chain-logos/polygon.png"),
+        toSourceChain(Avalanche, "/chain-logos/avalanche.png"),
+        toSourceChain(Unichain, "/chain-logos/unichain.webp", {
+          nativeCurrency: ETH_NATIVE_CURRENCY,
+        }),
+        toSourceChain(WorldChain, "/chain-logos/worldchain.png"),
+        toSourceChain(HyperEVM, "/chain-logos/hyperevm.png"),
+        toSourceChain(Sei, "/chain-logos/sei.png"),
+        toSourceChain(Sonic, "/chain-logos/sonic.png"),
         toSourceChain(Ethereum, "/chain-logos/ethereum.png"),
       ]
     : [
         toSourceChain(BaseSepolia, "/chain-logos/base.png"),
         toSourceChain(ArbitrumSepolia, "/chain-logos/arbitrum.png"),
+        toSourceChain(OptimismSepolia, "/chain-logos/optimism.png"),
+        toSourceChain(PolygonAmoy, "/chain-logos/polygon.png"),
+        toSourceChain(AvalancheFuji, "/chain-logos/avalanche.png"),
+        toSourceChain(UnichainSepolia, "/chain-logos/unichain.webp", {
+          nativeCurrency: ETH_NATIVE_CURRENCY,
+        }),
+        toSourceChain(WorldChainSepolia, "/chain-logos/worldchain.png"),
+        toSourceChain(HyperEVMTestnet, "/chain-logos/hyperevm.png"),
+        toSourceChain(SeiTestnet, "/chain-logos/sei.png"),
+        toSourceChain(SonicTestnet, "/chain-logos/sonic.png"),
         toSourceChain(EthereumSepolia, "/chain-logos/ethereum.png"),
       ];
 

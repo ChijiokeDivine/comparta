@@ -505,7 +505,7 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
       {isVerified && !showKyc && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
           <ShieldCheck size={15} className="shrink-0 text-emerald-600" />
-          Identity verified — you can continue with your deposit.
+          Identity verified - you can continue with your deposit.
         </div>
       )}
 

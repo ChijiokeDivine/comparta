@@ -267,14 +267,14 @@ async function executeActions(
       blocks.push({
         kind: "error",
         title: "Action failed",
-        message: `${action.summary ?? action.tool} — ${message}`,
+        message: `${action.summary ?? action.tool} - ${message}`,
       });
     }
   }
 
   const content = [
     done.length > 0
-      ? `Done — here's what I carried out:\n${done
+      ? `Done - here's what I carried out:\n${done
           .map((item, i) => `${i + 1}. ${item.summary}${item.link ? ` — [Open](${item.link})` : ""}`)
           .join("\n")}`
       : "",

@@ -46,7 +46,7 @@ export default async function AdminLoginPage() {
             C
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Comparta Admin</h1>
-          <p className="mt-1 text-sm text-neutral-500">Operator console — authorised access only.</p>
+          <p className="mt-1 text-sm text-neutral-500">Operator console - authorised access only.</p>
         </div>
         <div className="rounded-[0.35rem] border border-neutral-200 bg-white p-6 shadow-sm">
           <AdminLoginForm />

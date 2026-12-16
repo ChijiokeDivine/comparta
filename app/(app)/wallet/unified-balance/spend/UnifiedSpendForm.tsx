@@ -152,7 +152,7 @@ export default function UnifiedSpendForm({
           className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] text-[#0B1E3F] focus:border-[#2A5CE6] text-sm md:text-base font-mono disabled:opacity-50"
         />
         <p className="mt-1.5 text-xs text-[#7C8CA6]">
-          A raw address on the destination chain — not a Comparta username.
+          A raw address on the destination chain - not a Comparta username.
         </p>
       </div>
 

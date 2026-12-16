@@ -198,7 +198,7 @@ export default function ChatClient({ contacts }: Props) {
     append({
       id: crypto.randomUUID(),
       role: "assistant",
-      content: "Cancelled — nothing was carried out.",
+      content: "Cancelled - nothing was carried out.",
       ts: new Date().toISOString(),
     });
     setPending(null);
@@ -830,7 +830,7 @@ function TransferHistoryCard({ block }: { block: Extract<ChatBlock, { kind: "tra
         </div>
       ) : (
         <p className="border-t border-[#F2F4F8] px-3.5 py-3 text-[11px] text-[#7C8CA6]">
-          No individual rows to show — see the chart above or open the full history.
+          No individual rows to show - see the chart above or open the full history.
         </p>
       )}
     </CardShell>

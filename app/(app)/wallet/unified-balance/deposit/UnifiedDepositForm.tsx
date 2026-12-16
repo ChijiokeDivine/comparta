@@ -294,7 +294,7 @@ export default function UnifiedDepositForm({
 
       {result && (
         <div className="rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800 space-y-1">
-          <p className="font-semibold">Deposit submitted — buckets debited.</p>
+          <p className="font-semibold">Deposit submitted - buckets debited.</p>
           <p className="font-mono text-xs break-all">{result.txHash}</p>
           {result.explorerUrl && (
             <a href={result.explorerUrl} target="_blank" rel="noreferrer" className="underline">

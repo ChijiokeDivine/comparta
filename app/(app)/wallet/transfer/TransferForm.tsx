@@ -496,11 +496,11 @@ export default function TransferForm({
     if (isCrossChain) {
       const have = Number(ubConfirmed ?? "0");
       const pending = Number(ubPending ?? "0");
-      if (ubLoading) return "Still reading Unified Balance — one moment.";
+      if (ubLoading) return "Still reading Unified Balance - one moment.";
       if (ubError) return `Could not read Unified Balance: ${ubError}`;
       const total = have + pending;
       if (n > total) {
-        return `Fund Unified Balance first — you have ${ubConfirmed ?? "0"} USDC confirmed.`;
+        return `Fund Unified Balance first - you have ${ubConfirmed ?? "0"} USDC confirmed.`;
       }
     }
     return null;
@@ -722,7 +722,7 @@ export default function TransferForm({
               What are you moving?
             </h2>
             <p className="mt-0.5 text-sm text-[#7C8CA6]">
-              Pick one — we&apos;ll keep the rest out of the way.
+              Pick one - we&apos;ll keep the rest out of the way.
             </p>
           </div>
 
@@ -1012,7 +1012,7 @@ export default function TransferForm({
           {type === "bucket" && (
             <p className="flex items-start gap-2 rounded-xl bg-[#F2F7FF] px-3.5 py-2.5 text-xs leading-relaxed text-[#3E4A6B]">
               <ArrowRightLeft size={14} className="mt-0.5 shrink-0 text-[#2A5CE6]" />
-              Internal move — instant and free. Nothing leaves Comparta.
+              Internal move - instant and free. Nothing leaves Comparta.
             </p>
           )}
 

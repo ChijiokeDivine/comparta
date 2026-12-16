@@ -277,7 +277,7 @@ export default function AgentWalletForm({
           )}
           {fundResult && (
             <div className="space-y-1 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800">
-              <p className="font-semibold">Funded {fundResult.amount} USDC — bucket debited.</p>
+              <p className="font-semibold">Funded {fundResult.amount} USDC - bucket debited.</p>
               <a
                 href={fundResult.explorerUrl}
                 target="_blank"
@@ -304,7 +304,7 @@ export default function AgentWalletForm({
                 {buckets.length === 0 && <option value="">No buckets</option>}
                 {buckets.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name} — {b.balance} USDC
+                    {b.name} - {b.balance} USDC
                   </option>
                 ))}
               </select>
@@ -502,7 +502,7 @@ export default function AgentWalletForm({
             <p className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
               Only the contract owner can change a policy. The owner is{" "}
               <span className="font-mono">{agentWallet.owner}</span>
-              {walletAddress ? ` — this organization's wallet is ${walletAddress}.` : "."}
+              {walletAddress ? ` - this organization's wallet is ${walletAddress}.` : "."}
             </p>
           )}
 

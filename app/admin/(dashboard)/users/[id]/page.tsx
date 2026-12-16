@@ -92,7 +92,7 @@ export default async function AdminUserDetailPage({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="p-4 lg:col-span-2">
-          <SectionHeader title="Activity — last 6 months" description="This organization's confirmed money flow" />
+          <SectionHeader title="Activity - last 6 months" description="This organization's confirmed money flow" />
           <div className="mt-4">
             <FlowChart data={data.monthly} height={170} />
           </div>

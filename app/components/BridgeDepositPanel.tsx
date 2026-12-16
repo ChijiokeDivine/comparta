@@ -3,8 +3,8 @@
 // app/components/BridgeDepositPanel.tsx
 //
 // "Deposit from another chain" for the Add funds modal. A payer with USDC on
-// Base / Ethereum / Arbitrum signs one CCTP v2 burn in their own wallet and
-// Circle's Forwarding Service mints native USDC straight to the org's Arc
+// Base or another supported chain signs one CCTP v2 burn in their own wallet
+// and Circle's Forwarding Service mints native USDC straight to the org's Arc
 // address. Comparta's existing inbound webhook then credits the ledger, so
 // this panel deliberately stops at "USDC landed on Arc".
 //
@@ -19,6 +19,7 @@ import {
   ArrowDown,
   Check,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   Loader2,
   ShieldCheck,
@@ -300,6 +301,7 @@ export default function BridgeDepositPanel({
   const router = useRouter();
   const adapterRef = useRef<AppKitAdapter | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chainMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [sourceChain, setSourceChain] = useState<BridgeSourceChain>(
     BRIDGE_SOURCE_CHAINS[0]
@@ -307,6 +309,7 @@ export default function BridgeDepositPanel({
   const [account, setAccount] = useState<string | null>(null);
   const [hasWallet] = useState(() => Boolean(getProvider()));
   const [connecting, setConnecting] = useState(false);
+  const [chainMenuOpen, setChainMenuOpen] = useState(false);
 
   // Balance and quotes are stored together with the key they were fetched for,
   // so a chain/account/amount change hides stale data without needing an
@@ -367,6 +370,17 @@ export default function BridgeDepositPanel({
       if (refreshTimer.current) clearTimeout(refreshTimer.current);
     };
   }, [onBusyChange]);
+
+  useEffect(() => {
+    if (!chainMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!chainMenuRef.current?.contains(event.target as Node)) {
+        setChainMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [chainMenuOpen]);
 
   const getAdapter = useCallback(
     async (provider: Eip1193Provider): Promise<AppKitAdapter> => {
@@ -553,6 +567,7 @@ export default function BridgeDepositPanel({
     }
 
     setError(null);
+    setChainMenuOpen(false);
     setPhase("running");
     setResult(null);
     setSteps({ ...EMPTY_STEPS, approve: "active" });
@@ -839,35 +854,86 @@ export default function BridgeDepositPanel({
             </span>
           )}
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          {BRIDGE_SOURCE_CHAINS.map((option) => {
-            const selected = option.chain === sourceChain.chain;
-            return (
-              <button
-                key={option.chain}
-                type="button"
-                onClick={() => {
-                  setSourceChain(option);
-                  setError(null);
-                }}
-                className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-2.5 text-xs font-semibold transition-colors ${
-                  selected
-                    ? "border-[#2A5CE6] bg-[#F2F6FF] text-[#0B1E3F]"
-                    : "border-[#E5E9F2] bg-white text-[#3E4A6B] hover:border-[#C9D4E8]"
-                }`}
-              >
-                <Image
-                  src={option.logo}
-                  alt=""
-                  width={18}
-                  height={18}
-                  unoptimized
-                  className="h-[18px] w-[18px] object-contain"
-                />
-                <span className="truncate">{option.label}</span>
-              </button>
-            );
-          })}
+        <div ref={chainMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setChainMenuOpen((open) => !open)}
+            aria-haspopup="listbox"
+            aria-expanded={chainMenuOpen}
+            className={`flex w-full items-center justify-between rounded-xl border bg-white px-3 py-2.5 text-sm font-semibold text-[#0B1E3F] transition-colors ${
+              chainMenuOpen
+                ? "border-[#2A5CE6] ring-2 ring-[#EEF3FF]"
+                : "border-[#E5E9F2] hover:border-[#C9D4E8]"
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <Image
+                src={sourceChain.logo}
+                alt=""
+                width={20}
+                height={20}
+                unoptimized
+                className="h-5 w-5 object-contain"
+              />
+              {sourceChain.label}
+            </span>
+            <ChevronDown
+              size={16}
+              className={`text-[#7C8CA6] transition-transform ${
+                chainMenuOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+          {chainMenuOpen && (
+            <div
+              role="listbox"
+              aria-label="Source chain"
+              className="absolute left-0 right-0 top-full z-20 mt-2 max-h-56 overflow-y-auto rounded-xl border border-[#E5E9F2] bg-white p-1.5 shadow-[0_16px_36px_-14px_rgba(11,30,63,0.28)]"
+            >
+              <div className="grid grid-cols-2 gap-1">
+                {BRIDGE_SOURCE_CHAINS.map((option) => {
+                  const selected = option.chain === sourceChain.chain;
+                  return (
+                    <button
+                      key={option.chain}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setSourceChain(option);
+                        setError(null);
+                        setChainMenuOpen(false);
+                      }}
+                      className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                        selected
+                          ? "bg-[#EEF3FF] text-[#0B1E3F]"
+                          : "text-[#3E4A6B] hover:bg-[#F7F8FB]"
+                      }`}
+                    >
+                      <Image
+                        src={option.logo}
+                        alt=""
+                        width={18}
+                        height={18}
+                        unoptimized
+                        className="h-[18px] w-[18px] shrink-0 object-contain"
+                      />
+                      <span className="min-w-0 flex-1 truncate">
+                        {option.label}
+                      </span>
+                      {selected && (
+                        <Check
+                          size={13}
+                          strokeWidth={3}
+                          className="shrink-0 text-[#2A5CE6]"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -935,7 +1001,8 @@ export default function BridgeDepositPanel({
               You receive on {SETTLEMENT_CHAIN_LABEL}
               <InfoTooltip>
                 Native USDC minted on {SETTLEMENT_CHAIN_LABEL}. Bridge fee comes
-                out of the amount; network gas is paid separately in ETH.
+                out of the amount; network gas is paid separately in{" "}
+                {sourceChain.nativeCurrency.symbol}.
               </InfoTooltip>
             </span>
             <Image

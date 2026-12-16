@@ -433,7 +433,7 @@ export default function NewPaymentLinkForm({
                   onChange={(e) => setDescription(e.target.value)}
                   disabled={disabled}
                   maxLength={500}
-                  placeholder="e.g. Design retainer — May"
+                  placeholder="e.g. Design retainer - May"
                   className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] transition-shadow focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10 disabled:opacity-50"
                 />
               </div>

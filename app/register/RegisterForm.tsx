@@ -46,12 +46,12 @@ function stepsFor(kind: AccountKind | "") {
       ? {
           label: "About you",
           title: "Tell us about you",
-          hint: "Just the essentials — you can add more later.",
+          hint: "Just the essentials - you can add more later.",
         }
       : {
           label: "Business",
           title: "Tell us about your business",
-          hint: "Just the essentials — you can add more later.",
+          hint: "Just the essentials - you can add more later.",
         };
 
   return [

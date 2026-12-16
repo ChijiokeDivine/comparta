@@ -76,7 +76,7 @@ export default async function AdminOverviewPage() {
 
       <Card className="p-4">
         <SectionHeader
-          title="Money flow — last 12 months"
+          title="Money flow - last 12 months"
           description="Confirmed on-chain sent and received, plus completed offramps"
           action={
             <div className="flex items-center gap-3 text-[11px] text-neutral-500">

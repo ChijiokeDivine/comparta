@@ -105,20 +105,14 @@ export default function AccountLimitsPage() {
 
         <p className="rounded-xl bg-[#FAF9F6] px-4 py-3 text-[11px] leading-relaxed text-[#3E4A6B]">
           {customLimit
-            ? `Your business has a custom Paj Cash limit of ${formatNaira(maxPerOrderNgn)} per deposit.`
-            : `Paj Cash's standard limit is ${formatNaira(maxPerOrderNgn)} per deposit. A higher limit must be agreed with Paj Cash.`}{" "}
-          Paj Cash may require a verified customer for any bank-transfer deposit.
-          The exchange rate and fees are shown before you pay.
+            ? `Your business has a custom Onramp limit of ${formatNaira(maxPerOrderNgn)} per deposit.`
+            : `Onramp standard limit is ${formatNaira(maxPerOrderNgn)} per deposit.`}{" "}
+          Verify your identity to increase your limit.
+    
         </p>
       </div>
 
-      <p className="text-xs text-[#7C8CA6]">
-        Need to send an invoice instead?{" "}
-        <Link href="/invoices/new" className="font-semibold text-[#2A5CE6] hover:underline">
-          Invoices and payment links
-        </Link>{" "}
-        don&apos;t require identity verification.
-      </p>
+      
     </div>
   );
 }

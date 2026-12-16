@@ -99,13 +99,13 @@ function StatusBadge({ status }: { status: PajKycView["status"] }) {
   }
   if (status === "OTP_SENT") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF3FF] px-3 py-1 text-xs font-semibold text-[#2A5CE6]">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF3FF] px-3 py-1 text-[10px] font-semibold text-[#2A5CE6]">
         <Lock size={13} /> Code sent
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F4F8] px-3 py-1 text-xs font-semibold text-[#7C8CA6]">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F4F8] px-3 py-1 text-[10px] font-semibold text-[#7C8CA6]">
       Not started
     </span>
   );
