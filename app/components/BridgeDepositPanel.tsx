@@ -812,7 +812,7 @@ export default function BridgeDepositPanel({
             <button
               type="button"
               onClick={onClose}
-              className="w-full rounded-xl bg-[#2A5CE6] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(42,92,230,0.9)] transition hover:bg-[#2450d1]"
+              className="w-full rounded-xl bg-[#2A5CE6] px-5 py-3.5 text-sm font-semibold text-white  transition hover:bg-[#2450d1]"
             >
               Done
             </button>
@@ -821,7 +821,7 @@ export default function BridgeDepositPanel({
               <button
                 type="button"
                 onClick={() => void execute(Boolean(result))}
-                className="w-full rounded-xl bg-[#2A5CE6] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(42,92,230,0.9)] transition hover:bg-[#2450d1]"
+                className="w-full rounded-xl bg-[#2A5CE6] px-5 py-3.5 text-sm font-semibold text-white  transition hover:bg-[#2450d1]"
               >
                 {result ? "Resume deposit" : "Try again"}
               </button>
