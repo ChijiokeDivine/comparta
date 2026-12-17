@@ -1054,7 +1054,7 @@ export default function BridgeDepositPanel({
           type="button"
           onClick={() => void execute(false)}
           disabled={!canDeposit}
-          className="w-full rounded-xl bg-[#2A5CE6] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2450d1] disabled:cursor-not-allowed disabled:bg-[#C9D4E8] disabled:shadow-none"
+          className="w-full rounded-lg bg-[#2A5CE6] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2450d1] disabled:cursor-not-allowed disabled:bg-[#C9D4E8] disabled:shadow-none"
         >
           <span className="inline-flex items-center justify-center gap-2">
             <ShieldCheck size={16} />
