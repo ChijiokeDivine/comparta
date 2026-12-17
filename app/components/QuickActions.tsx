@@ -37,7 +37,7 @@ export default function QuickActions({ disabled }: { disabled: boolean }) {
           <Link
             key={action.href}
             href={action.href}
-            className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[#E5E9F2] bg-white px-3 py-4 text-center hover:border-[#2A5CE6] hover:shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2A5CE6]"
+            className="flex flex-col items-center justify-center gap-2 rounded-[12px] border border-[#E5E9F2] bg-white px-3 py-4 text-center hover:border-[#2A5CE6] hover:shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2A5CE6]"
           >
             <span className="w-9 h-9 rounded-full bg-[#EEF2FF] flex items-center justify-center">
               <Icon className="w-4 h-4 text-[#2A5CE6]" />
