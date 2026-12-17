@@ -90,7 +90,7 @@ export default function QuickActions({
 
           const inner = (
             <>
-              <span className="w-9 h-9 rounded-full flex items-center justify-center">
+              <span className="w-9 h-9 rounded-md flex items-center justify-center">
                 <Icon
                   className={`w-3 h-3 ${isHighlighted ? "text-white" : "text-[#333333]"}`}
                 />
@@ -103,7 +103,7 @@ export default function QuickActions({
             </>
           );
 
-          const baseClass = `flex flex-row items-center justify-center rounded-3xl border pl-1 pr-5 py-0 md:py-0 text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2A5CE6] w-fit shrink-0 snap-start ${
+          const baseClass = `flex flex-row items-center justify-center rounded-md border pl-1 pr-5 py-0 md:py-0 text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2A5CE6] w-fit shrink-0 snap-start ${
             action.hideOnMobile ? "hidden md:flex" : ""
           } ${
             isHighlighted
@@ -117,7 +117,7 @@ export default function QuickActions({
                 key={action.label}
                 title="Temporarily unavailable"
                 aria-disabled="true"
-                className={`flex flex-row items-center justify-start gap-3 rounded-2xl border border-[#E5E9F2] bg-white px-4 py-3 text-left opacity-50 cursor-not-allowed w-fit shrink-0 snap-start ${
+                className={`flex flex-row items-center justify-start gap-3 rounded-md border border-[#E5E9F2] bg-white px-4 py-3 text-left opacity-50 cursor-not-allowed w-fit shrink-0 snap-start ${
                   action.hideOnMobile ? "hidden md:flex" : ""
                 }`}
               >
