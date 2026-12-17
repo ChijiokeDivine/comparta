@@ -328,14 +328,14 @@ export default function Home() {
       <div className="relative overflow-hidden">
         {/* Shared background video */}
         <video
-          src="/9056440-hd_1280_720_50fps.mp4"
+          src="/hero-bgr.mp4"
           autoPlay
           loop
           muted
           playsInline
           preload="auto"
           className="absolute inset-0 h-full w-full object-cover"
-          poster="/9056440-hd_1280_720_50fps.webp"
+          poster="/hero-bag.jpg"
         />
         {/* Overlay */}
         <div className="absolute inset-0 bg-black/50" />
@@ -345,25 +345,21 @@ export default function Home() {
         {/* Hero section with background image */}
         <section className="relative"  >
 
-          <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-end px-4 pt-20 md:pb-20 pb-36  text-center sm:px-6 md:h-[90vh] h-[80vh]">
-            <h1 className="text-[40px] anim-h1 font-normal leading-[1.05] text-[#FFFFFF] sm:text-[60px] md:text-[65px] lg:text-[65px] xl:text-[70px] pt-12  md:pt-20">
-              Move money like
-              <span className="inline max-[349px]:inline">&nbsp;</span>
-              <br className="block max-[349px]:hidden" />
-              it&apos;s easy
-
+          <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-center px-4  md:pb-20 pb-36  text-center sm:px-6 md:h-[90vh] h-[80vh]">
+            <h1 className="text-[40px] anim-h1 font-normal leading-[1.05] text-[#FFFFFF] sm:text-[60px] md:text-[80px] lg:text-[80px] xl:text-[80px] pt-12  md:pt-20">
+              Make money move
              
             </h1>
             
 
-            <p className="mt-9 anim-p max-w-[540px] text-[16px] text-[#FFFFFF] md:text-[15px]">
-              Comparta unifies invoicing, payments, payroll, and savings. instant settlement, all from one account. 
+            <p className="mt-5 anim-p max-w-[540px] text-[18px] text-[#FFFFFF] md:text-[24px]">
+             Everything your business needs to move money.
             </p>
             <a
               href="/register"
               className="mt-10 btn-3d  anim-cta"
             >
-              <span className="md:block hidden">Create your account</span><span className="md:hidden block">Get started</span>
+              <span className="md:block hidden">Get started</span><span className="md:hidden block">Get started</span>
              
             </a>
           </div>

@@ -94,7 +94,7 @@ body {
 
   background: var(--btn-bg);
   border: none;
-  border-radius: 3.75rem;
+  border-radius: 12px;
   padding: 12px 30px;
   cursor: pointer;
 
@@ -131,7 +131,7 @@ body {
 .btn-3d--sm {
   padding: 9px 18px;
   font-size: 12px;
-  border-radius: 3.75rem;
+  border-radius: 12px;
   /* box-shadow: 0 3px 0 0 var(--btn-edge); */
 }
 
