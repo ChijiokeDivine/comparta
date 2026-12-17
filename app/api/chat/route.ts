@@ -134,7 +134,7 @@ async function planTurn(
   messages: { role: "user" | "assistant"; content: string }[],
   baseUrl: string
 ) {
-  const plan = await planChat({ orgId: ctx.orgId, messages });
+  const plan = await planChat({ orgId: ctx.orgId, userId: ctx.userId, messages });
 
   const readActions: ChatPendingAction[] = [];
   const writeActions: ChatPendingAction[] = [];
