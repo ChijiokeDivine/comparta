@@ -423,7 +423,7 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
               setAmount("");
               setError(null);
             }}
-            className="flex-1 rounded-md border border-[#E5E9F2] bg-white px-4 py-3 text-sm font-semibold text-[#0B1E3F] hover:bg-[#F7F8FB] transition-colors"
+            className="flex-1 rounded-lg border border-[#E5E9F2] bg-white px-4 py-3 text-sm font-semibold text-[#0B1E3F] hover:bg-[#F7F8FB] transition-colors"
           >
             {done ? "New deposit" : "Start over"}
           </button>
