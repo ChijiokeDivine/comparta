@@ -23,7 +23,7 @@ import MaskedTotalBalance from "./MaskedTotalBalance";
 import QuickActions from "./QuickActions";
 import Link from "next/link";
 import { useHideBalances, maskBalance } from "../../_components/HideBalancesProvider";
-import UpcomingCard from "./UpcomingCard";
+import CashFlowChart from "./CashFlowChart";
 
 
 type Wallet = { arcAddress: string; chain: string | null } | null;
@@ -226,15 +226,7 @@ export default function DashboardRealtimeClient({
           <ActivityFeed items={summary.activity} />
         </div>
 
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-[#0B1E3F]">Upcoming</h2>
-            <Link href="/recurring" className="text-sm font-medium text-[#333333] hover:underline">
-              See all
-            </Link>
-          </div>
-          <UpcomingCard items={summary.upcoming} />
-        </div>
+        <CashFlowChart cashFlow={summary.cashFlow} />
       </div>
     </div>
   );

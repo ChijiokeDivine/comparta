@@ -75,17 +75,38 @@ function freqLabel(f: string): string {
     default: return f;
   }
 }
+export interface CashFlowMonth {
+  month: string; // YYYY-MM
+  label: string; // short month label, e.g. "Jan"
+  inflow: string; // decimal string
+  outflow: string; // decimal string
+}
+
+export interface DashboardCashFlow {
+  months: CashFlowMonth[]; // last 12 months, oldest first
+  totalInflow: string;
+  totalOutflow: string;
+  priorTotalInflow: string;
+  priorTotalOutflow: string;
+}
+
 export interface DashboardSummary {
   kpis: DashboardKpis;
   buckets: BucketSummary[];
   activity: ActivityItem[];
-  upcoming: UpcomingItem[];  // ← add
+  upcoming: UpcomingItem[];
+  cashFlow: DashboardCashFlow;
   fiat: DashboardFiat;
 }
 
 export async function getDashboardSummary(orgId: string): Promise<DashboardSummary> {
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * MS_PER_DAY);
+  // Start of the month 23 months ago: 12 months of current-period history plus
+  // the 12 months before it for the "last period" comparison.
+  const cashFlowWindowStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 23, 1)
+  );
 
   const [
     buckets,
@@ -99,6 +120,7 @@ export async function getDashboardSummary(orgId: string): Promise<DashboardSumma
     recentPaymentLinkPayments,
     activePayrollSchedules,
     activeRecurringTransfers,
+    cashFlowTransactions,
   ] = await Promise.all([
     listBucketsWithBalances(orgId, { includeSparkline: false }),
     prisma.onchainTransaction.aggregate({
@@ -181,6 +203,14 @@ export async function getDashboardSummary(orgId: string): Promise<DashboardSumma
       },
       orderBy: { nextExecutionDate: "asc" },
       take: 10,
+    }),
+    prisma.onchainTransaction.findMany({
+      where: {
+        wallet: { orgId },
+        status: "CONFIRMED",
+        createdAt: { gte: cashFlowWindowStart },
+      },
+      select: { amount: true, direction: true, createdAt: true },
     }),
   ]);
 
@@ -268,6 +298,51 @@ export async function getDashboardSummary(orgId: string): Promise<DashboardSumma
     .sort((a, b) => (a.nextAt < b.nextAt ? -1 : 1))
     .slice(0, 8);
 
+  // ── monthly cash flow (last 12 months + prior 12 months) ────────────
+  const monthlyTotals = new Map<string, { inflow: bigint; outflow: bigint }>();
+  for (const tx of cashFlowTransactions) {
+    const key = tx.createdAt.toISOString().slice(0, 7); // YYYY-MM (UTC)
+    const entry = monthlyTotals.get(key) ?? { inflow: 0n, outflow: 0n };
+    if (tx.direction === "IN") entry.inflow += tx.amount;
+    else entry.outflow += tx.amount;
+    monthlyTotals.set(key, entry);
+  }
+
+  const months: CashFlowMonth[] = [];
+  let totalInflow = 0n;
+  let totalOutflow = 0n;
+  let priorTotalInflow = 0n;
+  let priorTotalOutflow = 0n;
+
+  for (let offset = 23; offset >= 0; offset--) {
+    const d = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1)
+    );
+    const key = d.toISOString().slice(0, 7);
+    const entry = monthlyTotals.get(key) ?? { inflow: 0n, outflow: 0n };
+    if (offset < 12) {
+      totalInflow += entry.inflow;
+      totalOutflow += entry.outflow;
+      months.push({
+        month: key,
+        label: d.toLocaleString("en-US", { month: "short", timeZone: "UTC" }),
+        inflow: toDecimalString(entry.inflow),
+        outflow: toDecimalString(entry.outflow),
+      });
+    } else {
+      priorTotalInflow += entry.inflow;
+      priorTotalOutflow += entry.outflow;
+    }
+  }
+
+  const cashFlow: DashboardCashFlow = {
+    months,
+    totalInflow: toDecimalString(totalInflow),
+    totalOutflow: toDecimalString(totalOutflow),
+    priorTotalInflow: toDecimalString(priorTotalInflow),
+    priorTotalOutflow: toDecimalString(priorTotalOutflow),
+  };
+
   const totalMicroUsdc = liquidBalance;
   const fiatVal = await valueUsdcInPreferredCurrency({
     orgId,
@@ -285,7 +360,7 @@ export async function getDashboardSummary(orgId: string): Promise<DashboardSumma
     currencyName: fiatVal.currencyName,
   };
 
-  return { kpis, buckets, upcoming, activity, fiat};
+  return { kpis, buckets, upcoming, activity, cashFlow, fiat };
 }
 
 function shortenAddress(address: string): string {
