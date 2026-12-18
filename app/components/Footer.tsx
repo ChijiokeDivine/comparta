@@ -54,7 +54,7 @@ export function Footer() {
           </h2>
           <Link
             href="/register"
-            className="group hidden w-fit shrink-0 items-center gap-2 rounded-full bg-[#2A5CE6] px-6 py-3.5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#2450d1]/90 sm:text-base md:inline-flex"
+            className="group hidden w-fit shrink-0 items-center gap-2 rounded-[12px] bg-[#2A5CE6] px-6 py-3.5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#2450d1]/90 sm:text-base md:inline-flex"
           >
             Create your account
           </Link>
