@@ -171,7 +171,7 @@ export default function DepositModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="deposit-title"
@@ -183,9 +183,14 @@ export default function DepositModal({
         tabIndex={-1}
       />
 
-      <div className="relative w-full max-w-[760px] max-h-[92vh] rounded-2xl bg-white shadow-[0_24px_80px_-20px_rgba(11,30,63,0.35)] animate-[popIn_.18s_ease] overflow-y-auto">
-        <div className="flex items-start justify-between px-6 pt-6 pb-2">
-          <div>
+      <div className="relative flex max-h-[92dvh] w-full max-w-[760px] flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_24px_80px_-20px_rgba(11,30,63,0.35)] max-sm:animate-[sheetUp_.22s_cubic-bezier(0.22,1,0.36,1)] sm:max-h-[92vh] sm:rounded-2xl sm:animate-[popIn_.18s_ease]">
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-[#E5E9F2] sm:hidden"
+        />
+
+        <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-4 pb-2 sm:gap-4 sm:px-6 sm:pt-6">
+          <div className="min-w-0">
             <h2
               id="deposit-title"
               className="text-xl font-semibold text-[#0B1E3F]"
@@ -205,14 +210,14 @@ export default function DepositModal({
             aria-label="Close"
             title={bridgeBusy ? "Deposit in progress" : "Close"}
             disabled={bridgeBusy}
-            className="rounded-full p-2 text-[#7C8CA6] transition-colors enabled:hover:bg-[#FAF9F6] enabled:hover:text-[#0B1E3F] disabled:cursor-not-allowed disabled:opacity-40"
+            className="shrink-0 rounded-full p-2 text-[#7C8CA6] transition-colors enabled:hover:bg-[#FAF9F6] enabled:hover:text-[#0B1E3F] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="px-6 pb-6 space-y-5">
-          <div className="flex gap-1.5 rounded-full bg-[#FAF9F6] p-1 w-fit mx-auto">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
+          <div className="mx-auto flex w-fit max-w-full gap-1.5 overflow-x-auto rounded-full bg-[#FAF9F6] p-1 scrollbar-hide">
             <button
               type="button"
               onClick={() => setTab("crypto")}
@@ -290,8 +295,11 @@ export default function DepositModal({
               </div> */}
 
               <div className="flex justify-center pt-2">
-                <div className="relative p-4 rounded-xl border border-[#E5E9F2]">
-                  <div ref={qrRef} className="w-[260px] h-[260px]" />
+                <div className="relative rounded-xl border border-[#E5E9F2] p-4">
+                  <div
+                    ref={qrRef}
+                    className="deposit-qr aspect-square w-[min(260px,calc(100vw-7rem))]"
+                  />
                   <button
                     type="button"
                     onClick={handleCopy}
@@ -337,6 +345,16 @@ export default function DepositModal({
         @keyframes popIn {
           from { opacity: 0; transform: translateY(6px) scale(.98) }
           to   { opacity: 1; transform: translateY(0)   scale(1) }
+        }
+        @keyframes sheetUp {
+          from { opacity: 0; transform: translateY(100%) }
+          to   { opacity: 1; transform: translateY(0) }
+        }
+        .deposit-qr canvas,
+        .deposit-qr svg {
+          display: block;
+          width: 100% !important;
+          height: 100% !important;
         }
       `}</style>
     </div>,

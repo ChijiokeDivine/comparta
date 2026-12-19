@@ -1079,9 +1079,7 @@ export default function BridgeDepositPanel({
         </button>
       )}
 
-      <p className="text-center text-[11px] text-[#7C8CA6]">
-        USDC arrives natively on {SETTLEMENT_CHAIN_LABEL}.
-      </p>
+    
     </div>
   );
 }

@@ -53,10 +53,10 @@ export default function SettingsSubNav() {
   return (
     <>
       {/* Mobile / tablet navigation */}
-      <div className="lg:hidden">
+      <div className="min-w-0 lg:hidden">
         <nav
           aria-label="Settings sections"
-          className="scrollbar-hide -mx-1 flex gap-7 overflow-x-auto border-b border-[#E5E9F2] px-1 pb-4"
+          className="flex w-full flex-wrap items-center gap-x-6 gap-y-1 border-b border-[#E5E9F2] pb-3"
         >
           {allItems.map((item) => {
             const active = isActive(pathname, item.href);
@@ -65,7 +65,7 @@ export default function SettingsSubNav() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`shrink-0 whitespace-nowrap py-1 text-sm transition-colors ${
+                className={`shrink-0 whitespace-nowrap py-1.5 text-sm transition-colors ${
                   active
                     ? "font-semibold text-[#0B1E3F]"
                     : "text-[#7C8CA6] hover:text-[#0B1E3F]"
@@ -79,7 +79,7 @@ export default function SettingsSubNav() {
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="hidden lg:block">
+      <aside className="hidden min-w-0 lg:block">
         <div className="sticky top-10">
           <p className="mb-8 border-b border-[#E5E9F2] pb-5 text-base font-semibold tracking-[-0.01em] text-[#0B1E3F]">
             Settings

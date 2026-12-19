@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
 export const settingsInputClass =
-  "w-full rounded-lg border border-[#E5E9F2] bg-white px-4 py-2.5 text-sm text-[#0B1E3F] outline-none transition-colors placeholder:text-[#A0AEC0] focus:border-[#0B1E3F] disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full min-w-0 rounded-lg border border-[#E5E9F2] bg-white px-4 py-2.5 text-base text-[#0B1E3F] outline-none transition-colors placeholder:text-[#A0AEC0] focus:border-[#0B1E3F] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm";
 
 export const settingsSelectClass = `${settingsInputClass} appearance-none pr-10`;
 
@@ -32,9 +32,9 @@ export function SettingsPageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="mb-11 flex flex-col gap-4 border-b border-[#E5E9F2] pb-7 sm:mb-12 sm:flex-row sm:items-center sm:justify-between">
+    <header className="mb-8 flex flex-col gap-3 border-b border-[#E5E9F2] pb-6 sm:mb-12 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pb-7">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-[-0.01em] text-[#0B1E3F]">
+        <h1 className="text-lg font-semibold tracking-[-0.01em] text-[#0B1E3F] sm:text-xl">
           {title}
         </h1>
         {description ? (
@@ -43,7 +43,11 @@ export function SettingsPageHeader({
           </p>
         ) : null}
       </div>
-      {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
+      {action ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {action}
+        </div>
+      ) : null}
     </header>
   );
 }
@@ -55,7 +59,9 @@ export function SettingsStack({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={`space-y-10 sm:space-y-11 ${className}`}>{children}</div>;
+  return (
+    <div className={`space-y-8 sm:space-y-11 ${className}`}>{children}</div>
+  );
 }
 
 export function SettingsSection({
@@ -73,7 +79,7 @@ export function SettingsSection({
 }) {
   return (
     <section
-      className={`border-b border-[#E5E9F2] pb-10 last:border-b-0 last:pb-0 ${className}`}
+      className={`min-w-0 border-b border-[#E5E9F2] pb-8 last:border-b-0 last:pb-0 sm:pb-10 ${className}`}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0">
@@ -88,7 +94,7 @@ export function SettingsSection({
           <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>
         ) : null}
       </div>
-      {children != null ? <div className="mt-5">{children}</div> : null}
+      {children != null ? <div className="mt-4 min-w-0 sm:mt-5">{children}</div> : null}
     </section>
   );
 }
@@ -193,7 +199,7 @@ export function ToggleRow({
       role="switch"
       aria-checked={checked}
       onClick={onChange}
-      className="flex w-full items-center justify-between gap-6 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1E3F]"
+      className="flex w-full items-center justify-between gap-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1E3F] sm:gap-6"
     >
       <span className="min-w-0">
         <span className="block text-sm text-[#0B1E3F]">{label}</span>

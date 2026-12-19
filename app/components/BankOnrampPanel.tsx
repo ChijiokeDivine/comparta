@@ -14,7 +14,6 @@ import {
   Copy,
   Landmark,
   Loader2,
-  ShieldCheck,
 } from "lucide-react";
 import PajKycPanel from "@/app/components/PajKycPanel";
 import { formatNaira, PAJ_NGN_BANK_NAME } from "@/lib/config/pajChains";
@@ -484,30 +483,15 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-[#7C8CA6]">
-          {hasCustomLimit ? (
-            <>
-              Your Paj Cash limit is {formatNaira(maxPerOrderNgn)} per deposit.
-              {maxPerOrderNgn > verifyAboveNgn
-                ? ` Identity verification is required above ${formatNaira(verifyAboveNgn)}.`
-                : ""}
-            </>
-          ) : (
-            <>
-              Paj Cash&apos;s standard limit is {formatNaira(maxPerOrderNgn)} per
-              deposit. Deposits above {formatNaira(verifyAboveNgn)} require
-              identity verification and a custom limit from Paj Cash.
-            </>
-          )}
-        </p>
+        {hasCustomLimit && (
+          <p className="mt-2 text-[11px] leading-relaxed text-[#7C8CA6]">
+            Your Paj Cash limit is {formatNaira(maxPerOrderNgn)} per deposit.
+            {maxPerOrderNgn > verifyAboveNgn
+              ? ` Identity verification is required above ${formatNaira(verifyAboveNgn)}.`
+              : ""}
+          </p>
+        )}
       </div>
-
-      {isVerified && !showKyc && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-          <ShieldCheck size={15} className="shrink-0 text-emerald-600" />
-          Identity verified - you can continue with your deposit.
-        </div>
-      )}
 
       {!isVerified && exceedsVerifyThreshold && !showKyc && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-2.5">

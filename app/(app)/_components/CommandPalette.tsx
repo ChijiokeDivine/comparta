@@ -1,7 +1,13 @@
 // app/(app)/_components/CommandPalette.tsx
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import {
@@ -273,24 +279,44 @@ function score(query: string, item: SearchItem): number {
   return score;
 }
 
+const MOBILE_QUERY = "(max-width: 767px)";
+
+function subscribeMobile(callback: () => void): () => void {
+  const media = window.matchMedia(MOBILE_QUERY);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function getMobileSnapshot(): boolean {
+  return window.matchMedia(MOBILE_QUERY).matches;
+}
+
+function useIsMobile(): boolean {
+  return useSyncExternalStore(subscribeMobile, getMobileSnapshot, () => false);
+}
+
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
 }
 
 export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
+  if (!open) return null;
+  return <CommandPaletteDialog onClose={onClose} />;
+}
+
+function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const inputRef = useRef<HTMLInputElement>(null);
+  const isMobile = useIsMobile();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
 
   useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    setActive(0);
-    window.setTimeout(() => inputRef.current?.focus(), 0);
-  }, [open]);
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const results = useMemo(() => {
     const q = query.trim();
@@ -300,32 +326,28 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
     }))
       .filter((r) => r.s > 0)
       .sort((a, b) => b.s - a.s)
-      .slice(0, 10)
+      .slice(0, isMobile ? 5 : 10)
       .map((r) => r.item);
 
     return ranked;
-  }, [query]);
+  }, [query, isMobile]);
+
+  const activeIndex = Math.min(active, Math.max(0, results.length - 1));
 
   useEffect(() => {
-    setActive(0);
-  }, [query]);
-
-  useEffect(() => {
-    if (!open) return;
-
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        setActive((v) => Math.min(v + 1, Math.max(0, results.length - 1)));
+        setActive(Math.min(activeIndex + 1, Math.max(0, results.length - 1)));
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setActive((v) => Math.max(0, v - 1));
+        setActive(Math.max(0, activeIndex - 1));
       } else if (e.key === "Enter") {
         e.preventDefault();
-        const target = results[active];
+        const target = results[activeIndex];
         if (target) {
           onClose();
           router.push(target.href);
@@ -335,9 +357,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, results, active, onClose, router]);
-
-  if (!open) return null;
+  }, [results, activeIndex, onClose, router]);
 
   return (
     <div
@@ -359,9 +379,12 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
             placeholder="Search pages, actions, payments…"
-            className="flex-1 h-12 md:h-14 bg-transparent text-[#0D0D0D] placeholder:text-[#686868] text-sm focus:outline-none"
+            className="h-12 flex-1 bg-transparent text-base text-[#0D0D0D] placeholder:text-[#686868] focus:outline-none md:h-14 md:text-sm"
           />
           <button
             type="button"
@@ -373,7 +396,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
           </button>
         </div>
 
-        <div className="max-h-[calc(100dvh-3rem)] overflow-y-auto scrollbar-hide p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:max-h-[50vh] md:pb-2">
+        <div className="max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain scrollbar-hide px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:max-h-[50vh] md:p-2">
           {results.length === 0 ? (
             <div className="px-4 py-10 text-center text-sm text-[#7C8CA6]">
               {query.trim()
@@ -382,14 +405,14 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
             </div>
           ) : (
             grouped(results).map(([group, items]) => (
-              <div key={group} className="mb-3 last:mb-1">
-                <p className="px-3 pt-2 pb-1 text-[10px] font-semibold tracking-wide uppercase text-[#7C8CA6]">
+              <div key={group} className="mb-4 last:mb-0 md:mb-3 md:last:mb-1">
+                <p className="px-3 pt-2 pb-2 text-[10px] font-semibold tracking-wide uppercase text-[#7C8CA6] md:pb-1">
                   {group}
                 </p>
-                <ul className="space-y-0.5 ">
-                  {items.map((it, i) => {
+                <ul className="space-y-1 md:space-y-0.5">
+                  {items.map((it) => {
                     const flatIndex = results.indexOf(it);
-                    const isActive = flatIndex === active;
+                    const isActive = flatIndex === activeIndex;
                     return (
                       <li key={it.id}>
                         <button
@@ -398,31 +421,31 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
                             onClose();
                             router.push(it.href);
                           }}
-                          className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                          className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left transition-colors md:rounded-lg md:py-2.5 ${
                             isActive ? "bg-[#f7f8f9]" : "hover:bg-[#F7F8FB]"
                           } ${pathname === it.href ? "ring-1 ring-inset ring-[#E5E9F2]" : ""}`}
                         >
                           <span
-                            className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl md:h-9 md:w-9 ${
                               isActive ? "bg-white text-[#333333]" : "bg-[#F7F8FB] text-[#3E4A6B]"
                             }`}
                           >
                             <it.Icon className="w-4.5 h-4.5" />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-medium text-[#0B1E3F] truncate">
+                            <p className="truncate text-sm font-medium text-[#0B1E3F] md:text-xs">
                               {it.title}
                               {pathname === it.href && (
                                 <span className="ml-2 text-[9px] font-medium text-[#7C8CA6] uppercase tracking-wide">
-                                 
+                                  
                                 </span>
                               )}
                             </p>
-                            <p className="text-[10px] text-[#7C8CA6] truncate">
+                            <p className="hidden truncate text-[10px] text-[#7C8CA6] md:block">
                               {it.subtitle}
                             </p>
                           </div>
-                          <ArrowUpRightIcon className="w-4 h-4 shrink-0 text-[#7C8CA6]" />
+                          <ArrowUpRightIcon className="hidden h-4 w-4 shrink-0 text-[#7C8CA6] md:block" />
                         </button>
                       </li>
                     );

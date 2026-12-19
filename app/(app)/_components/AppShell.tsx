@@ -22,7 +22,9 @@ import {
   Moon,
   Settings,
   Home,
+  MessageCircle,
   TrendingUp,
+  CircleUserRound,
 } from "lucide-react";
 import { useHideBalances } from "./HideBalancesProvider";
 import ThemeModal, { type ThemeMode } from "./ThemeModal";
@@ -36,8 +38,16 @@ const ROLE_LABEL: Record<UserRole, string> = {
 
 const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: Home },
+  { label: "Chat", href: "/wallet/chat", icon: MessageCircle },
   { label: "Insights", href: "/insights", icon: TrendingUp },
+  { label: "Account", href: "/settings", icon: CircleUserRound },
 ] as const;
+
+// Chat and Settings live in the mobile bottom nav, so the mobile drawer
+// sidebar omits them.
+const MOBILE_DRAWER_NAV_ITEMS = NAV_ITEMS.filter(
+  (item) => item.href !== "/wallet/chat"
+);
 
 // Figures out which top-level nav group should start expanded, based on
 // whichever group's href (or a child's href) matches the current route.
@@ -215,7 +225,7 @@ export default function AppShell({
               </button>
             </div>
             <nav className="flex-1 overflow-y-auto scrollbar-hide px-3 py-2 space-y-0.5">
-              {NAV_ITEMS.map((item) => (
+              {MOBILE_DRAWER_NAV_ITEMS.map((item) => (
                 <NavSection
                   key={item.label}
                   item={item}
@@ -228,18 +238,6 @@ export default function AppShell({
                   openDropdown={openDropdown}
                 />
               ))}
-              <Link
-                href="/settings"
-                onClick={() => setMobileNavOpen(false)}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[12px] font-medium transition-colors ${
-                  isActive(pathname, "/settings")
-                    ? "bg-[#EEF2FF] text-[#2A5CE6]"
-                    : "text-[#3E4A6B] hover:bg-[#F2F4F8]"
-                }`}
-              >
-                <SettingsIcon className="w-5 h-5" />
-                Settings
-              </Link>
             </nav>
           </div>
         </div>
@@ -390,7 +388,7 @@ export default function AppShell({
           className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5E9F2] bg-white/95 backdrop-blur md:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
-          <div className="grid grid-cols-2">
+          <div className="grid grid-cols-4">
             {MOBILE_NAV_ITEMS.map((item) => {
               const active = isActive(pathname, item.href);
               const Icon = item.icon;

@@ -87,9 +87,9 @@ function LimitRow({
   value: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-6 py-4">
-      <dt className="text-sm text-[#7C8CA6]">{label}</dt>
-      <dd className="text-right text-sm font-medium text-[#0B1E3F] tabular-nums">
+    <div className="flex flex-col gap-1 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:py-4">
+      <dt className="min-w-0 text-sm text-[#7C8CA6]">{label}</dt>
+      <dd className="shrink-0 text-left text-sm font-medium text-[#0B1E3F] tabular-nums sm:text-right">
         {value}
       </dd>
     </div>

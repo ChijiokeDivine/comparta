@@ -231,8 +231,8 @@ export default function OrganizationSettingsPage() {
 
       <SettingsStack>
         <SettingsSection title="Verification">
-          <div className="flex items-center justify-between gap-6">
-            <p className="text-sm text-[#3E4A6B]">{verificationDetail}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-6">
+            <p className="min-w-0 text-sm text-[#3E4A6B]">{verificationDetail}</p>
             <span className="shrink-0">
               <KybPill status={org.kybStatus} />
             </span>

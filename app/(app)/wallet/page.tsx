@@ -259,7 +259,7 @@ export default async function WalletPage() {
                         cross-chain sends (Ethereum, Base, Arbitrum, Avalanche,
                         Optimism, Polygon and other supported chains). Plain
                         onchain USDC is not spendable cross-chain until you
-                        fund Unified Balance. It lives outside your buckets.
+                        fund Unified Balance. 
                       </>
                     }
                     note={

@@ -312,7 +312,9 @@ export default function PajKycPanel({
     setView({ ...EMPTY_VIEW, status: "UNVERIFIED" });
   }
 
-  const wrapperClass = embedded ? "" : "rounded-2xl border border-[#E5E9F2] bg-white p-5";
+  const wrapperClass = embedded
+    ? "min-w-0"
+    : "min-w-0 rounded-2xl border border-[#E5E9F2] bg-white p-5";
   const status = view?.status ?? "UNVERIFIED";
   const otpPending = status === "OTP_SENT" && Boolean(view?.sessionActive);
 
@@ -356,7 +358,9 @@ export default function PajKycPanel({
           )}
           <p className="mt-0.5 text-xs text-[#7C8CA6]">Powered by Paj Cash.</p>
         </div>
-        <StatusBadge status={status} />
+        <span className="shrink-0">
+          <StatusBadge status={status} />
+        </span>
       </div>
 
       {status === "VERIFIED" && (
@@ -447,7 +451,7 @@ export default function PajKycPanel({
               onChange={(e) => setOtp(digitsOnly(e.target.value, 8))}
               placeholder="Enter code"
               disabled={verifying}
-              className="w-full rounded-xl border border-[#E5E9F2] px-4 py-2.5 text-sm tracking-[0.25em] text-[#0B1E3F] focus:border-[#0B1E3F] focus:outline-none disabled:opacity-60"
+              className="w-full rounded-xl border border-[#E5E9F2] px-4 py-2.5 text-base tracking-[0.25em] text-[#0B1E3F] focus:border-[#0B1E3F] focus:outline-none disabled:opacity-60 sm:text-sm"
             />
           </div>
 
@@ -515,7 +519,7 @@ export default function PajKycPanel({
                   type="button"
                   onClick={() => setIdType(type)}
                   aria-pressed={idType === type}
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                  className={`min-w-0 rounded-lg px-2 py-2 text-center text-xs font-semibold leading-snug transition-colors sm:px-3 ${
                     idType === type
                       ? "bg-white text-[#0B1E3F] shadow-sm"
                       : "text-[#7C8CA6] hover:text-[#3E4A6B]"
@@ -548,7 +552,7 @@ export default function PajKycPanel({
                 onChange={(e) => setIdNumber(digitsOnly(e.target.value, 11))}
                 placeholder={idType === "BVN" ? "11-digit BVN" : "11-digit NIN"}
                 aria-describedby="paj-kyc-id-help"
-                className="w-full rounded-xl border border-[#E5E9F2] py-2.5 pl-4 pr-11 text-sm tracking-wider text-[#0B1E3F] focus:border-[#0B1E3F] focus:outline-none"
+                className="w-full rounded-xl border border-[#E5E9F2] py-2.5 pl-4 pr-11 text-base tracking-wider text-[#0B1E3F] focus:border-[#0B1E3F] focus:outline-none sm:text-sm"
               />
               <button
                 type="button"
