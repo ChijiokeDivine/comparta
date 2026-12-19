@@ -21,7 +21,6 @@ import BucketCards from "./BucketCards";
 import ActivityFeed from "./ActivityFeed";
 import MaskedTotalBalance from "./MaskedTotalBalance";
 import QuickActions from "./QuickActions";
-import Link from "next/link";
 import { useHideBalances, maskBalance } from "../../_components/HideBalancesProvider";
 import CashFlowChart from "./CashFlowChart";
 
@@ -215,19 +214,9 @@ export default function DashboardRealtimeClient({
         <BucketCards buckets={summary.buckets} />
       </div>
       
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-[#0B1E3F]">Recent activity</h2>
-            <Link href="/wallet/transfers" className="text-sm font-medium text-[#333333] hover:underline">
-              See all
-            </Link>
-          </div>
-          <ActivityFeed items={summary.activity} />
-        </div>
+      <CashFlowChart cashFlow={summary.cashFlow} />
 
-        <CashFlowChart cashFlow={summary.cashFlow} />
-      </div>
+      <ActivityFeed items={summary.activity} />
     </div>
   );
 }

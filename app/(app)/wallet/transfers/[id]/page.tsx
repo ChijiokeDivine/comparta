@@ -9,6 +9,8 @@ import { StatusPill } from "@/app/components/StatusPill";
 import { formatMoney, formatDate } from "@/app/invoices/_components/format";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
+import { listActiveCategories } from "@/lib/insights/categorization/seed";
+import TransactionCategoryTag from "../_components/TransactionCategoryTag";
 
 export const metadata: Metadata = {
   title: "Transfer detail",
@@ -23,8 +25,14 @@ export default async function TransferDetailPage({ params }: { params: Promise<{
   // OnchainTransaction has no direct orgId column, only walletId.
   const tx = await prisma.onchainTransaction.findFirst({
     where: { id, wallet: { orgId: session.user.orgId } },
+    include: {
+      categorization: {
+        include: { category: { select: { id: true, name: true } } },
+      },
+    },
   });
   if (!tx) notFound();
+  const categories = await listActiveCategories(session.user.orgId);
 
   const timeline = [
     { label: "Created", at: tx.createdAt, done: true },
@@ -59,6 +67,16 @@ export default async function TransferDetailPage({ params }: { params: Promise<{
           <div>
             <dt className="text-[#7C8CA6] mb-1">Chain</dt>
             <dd className="text-[#0B1E3F]">{tx.chain.replace(/_/g, " ")}</dd>
+          </div>
+          <div>
+            <dt className="text-[#7C8CA6] mb-1">Category</dt>
+            <dd>
+              <TransactionCategoryTag
+                transactionId={tx.id}
+                category={tx.categorization?.category ?? null}
+                categories={categories}
+              />
+            </dd>
           </div>
           {tx.memo && (
             <div className="sm:col-span-2">

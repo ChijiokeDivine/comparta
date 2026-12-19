@@ -5,14 +5,21 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Wallet as WalletIcon,
-  FileText as InvoicesIcon,
-  Link2 as PaymentLinksIcon,
+  ArrowDownLeft,
+  ArrowUpRight,
   Contact as ContactsIcon,
-  ArrowDownLeft as DepositIcon,
+  FileText as InvoicesIcon,
+  LayoutGrid,
+  Link2 as PaymentLinksIcon,
+  Plus,
   Plus as CreateWalletIcon,
+  ScanLine,
+  TrendingUp,
+  Wallet as WalletIcon,
+  X,
 } from "lucide-react";
 import DepositModal from "@/app/components/DepositModal";
+import { OPEN_SCAN_EVENT } from "@/app/(app)/_components/ScanToPayModal";
 
 interface QuickAction {
   href?: string;
@@ -26,12 +33,73 @@ const BASE_ACTIONS: QuickAction[] = [
   { href: "/wallet/transfer", label: "New transfer", icon: WalletIcon },
   { href: "/invoices/new", label: "New invoice", icon: InvoicesIcon, hideOnMobile: true },
   { href: "/payment-links/new", label: "New payment link", icon: PaymentLinksIcon },
-
 ];
 
 interface QuickActionsProps {
   disabled: boolean;
   wallet?: { arcAddress: string; chain?: string | null } | null;
+}
+
+interface MobileTileProps {
+  label: string;
+  icon: typeof WalletIcon;
+  href?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  tabIndex?: number;
+}
+
+const MOBILE_TILE_CLASS =
+  "flex w-full flex-col items-center justify-center gap-2 rounded-2xl bg-[#FAFAFA] px-1 py-3 text-center transition-transform duration-150 active:scale-[0.97]  ";
+
+function MobileTile({
+  label,
+  icon: Icon,
+  href,
+  onClick,
+  disabled,
+  tabIndex,
+}: MobileTileProps) {
+  const content = (
+    <>
+      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F4F8]">
+        <Icon className="h-[17px] w-[17px] text-[#3E4A6B]" strokeWidth={1.9} />
+      </span>
+      <span className="w-full truncate text-[11px] font-medium leading-none text-[#0B1E3F]">
+        {label}
+      </span>
+    </>
+  );
+
+  if (disabled) {
+    return (
+      <div
+        aria-disabled="true"
+        className={`${MOBILE_TILE_CLASS} cursor-not-allowed opacity-45`}
+      >
+        {content}
+      </div>
+    );
+  }
+
+  if (href) {
+    return (
+      <Link href={href} tabIndex={tabIndex} className={MOBILE_TILE_CLASS}>
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      tabIndex={tabIndex}
+      className={`${MOBILE_TILE_CLASS} cursor-pointer`}
+    >
+      {content}
+    </button>
+  );
 }
 
 export default function QuickActions({
@@ -43,11 +111,12 @@ export default function QuickActions({
   const [depositOpen, setDepositOpen] = useState(false);
   const [creatingWallet, setCreatingWallet] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [mobileExpanded, setMobileExpanded] = useState(false);
 
   // The first action is "New deposit" once a wallet exists, and
   // "Create wallet" before that. Everything else stays the same.
   const actions: QuickAction[] = wallet
-    ? [{ label: "New deposit", icon: DepositIcon, action: "deposit" }, ...BASE_ACTIONS]
+    ? [{ label: "New deposit", icon: ArrowDownLeft, action: "deposit" }, ...BASE_ACTIONS]
     : [
         { label: creatingWallet ? "Creating wallet…" : "Create wallet", icon: CreateWalletIcon, action: "create-wallet" },
         ...BASE_ACTIONS,
@@ -73,9 +142,127 @@ export default function QuickActions({
     }
   }
 
+  function openScan() {
+    window.dispatchEvent(new Event(OPEN_SCAN_EVENT));
+  }
+
+  const mobilePrimary = [
+    {
+      label: "Send",
+      icon: ArrowUpRight,
+      href: "/wallet/transfer",
+      disabled,
+    },
+    {
+      label: "Request",
+      icon: ArrowDownLeft,
+      href: "/payment-links/new",
+      disabled,
+    },
+  ];
+
   return (
     <>
-      <div className="flex flex-nowrap md:flex-wrap gap-3 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-1 md:pb-0 mx-2 md:mx-0 px-4 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none]">
+      {/* Mobile quick actions: 4-up grid with a collapsing "More" reveal */}
+      <div className="md:hidden">
+        <div className="grid grid-cols-4 gap-2.5">
+          {mobilePrimary.map((item) => (
+            <MobileTile
+              key={item.label}
+              label={item.label}
+              icon={item.icon}
+              href={item.href}
+              disabled={item.disabled}
+            />
+          ))}
+
+          <MobileTile
+            label={
+              wallet
+                ? "Add money"
+                : creatingWallet
+                  ? "Creating…"
+                  : "Create wallet"
+            }
+            icon={Plus}
+            onClick={
+              wallet
+                ? () => setDepositOpen(true)
+                : () => void handleCreateWallet()
+            }
+            disabled={
+              disabled || (!wallet && creatingWallet)
+            }
+          />
+
+          <button
+            type="button"
+            onClick={() => setMobileExpanded((v) => !v)}
+            aria-expanded={mobileExpanded}
+            aria-controls="mobile-quick-actions-more"
+            aria-label={mobileExpanded ? "Show fewer quick actions" : "Show more quick actions"}
+            className={`${MOBILE_TILE_CLASS} cursor-pointer`}
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eeeeec]">
+              {mobileExpanded ? (
+                <X className="h-[17px] w-[17px] text-[#3E4A6B]" strokeWidth={1.9} />
+              ) : (
+                <LayoutGrid className="h-[17px] w-[17px] text-[#3E4A6B]" strokeWidth={1.9} />
+              )}
+            </span>
+            <span className="w-full truncate text-[11px] font-medium leading-none text-[#0B1E3F]">
+              {mobileExpanded ? "Less" : "More"}
+            </span>
+          </button>
+        </div>
+
+        <div
+          id="mobile-quick-actions-more"
+          aria-hidden={!mobileExpanded}
+          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+            mobileExpanded
+              ? "grid-rows-[1fr] opacity-100"
+              : "pointer-events-none grid-rows-[0fr] opacity-0"
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div
+              className={`grid grid-cols-4 gap-2.5 pt-2.5 transition-transform duration-300 ease-out ${
+                mobileExpanded ? "translate-y-0" : "-translate-y-1.5"
+              }`}
+            >
+              <MobileTile
+                label="Scan"
+                icon={ScanLine}
+                onClick={openScan}
+                tabIndex={mobileExpanded ? undefined : -1}
+              />
+              <MobileTile
+                label="Invoices"
+                icon={InvoicesIcon}
+                href="/invoices"
+                disabled={disabled}
+                tabIndex={mobileExpanded ? undefined : -1}
+              />
+              <MobileTile
+                label="Insights"
+                icon={TrendingUp}
+                href="/insights"
+                tabIndex={mobileExpanded ? undefined : -1}
+              />
+              <MobileTile
+                label="Contacts"
+                icon={ContactsIcon}
+                href="/contacts"
+                tabIndex={mobileExpanded ? undefined : -1}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop quick actions (unchanged) */}
+      <div className="hidden md:flex md:flex-wrap gap-3">
         {actions.map((action, idx) => {
           const Icon = action.icon;
           const isActive = idx === 0 && hoveredIdx === null;
@@ -167,7 +354,7 @@ export default function QuickActions({
       </div>
 
       {createError && (
-        <p className="mt-2 px-4 text-xs text-red-600">{createError}</p>
+        <p className="mt-2 px-4 md:px-0 text-xs text-red-600">{createError}</p>
       )}
 
       <DepositModal

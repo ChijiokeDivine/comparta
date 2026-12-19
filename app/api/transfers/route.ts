@@ -12,7 +12,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requireAuth, UnauthenticatedError } from "@/lib/auth/kyb-gate";
 import { toDecimalString } from "@/lib/circle/amount";
-import type { Prisma, OnchainDirection, OnchainTransaction } from "@/app/generated/prisma/client";
+import type { Prisma, OnchainDirection } from "@/app/generated/prisma/client";
 
 const querySchema = z.object({
   ledgerAccountId: z.string().optional(),
@@ -77,6 +77,11 @@ export async function GET(req: Request) {
       where,
       orderBy: { createdAt: "desc" },
       take: q.limit + 1,
+      include: {
+        categorization: {
+          include: { category: { select: { id: true, name: true } } },
+        },
+      },
       ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
     });
 
@@ -84,7 +89,7 @@ export async function GET(req: Request) {
     const page = hasMore ? transactions.slice(0, q.limit) : transactions;
 
     return NextResponse.json({
-      transactions: page.map((t: OnchainTransaction) => ({
+      transactions: page.map((t) => ({
         id: t.id,
         direction: t.direction,
         status: t.status,
@@ -96,6 +101,7 @@ export async function GET(req: Request) {
         memo: t.memo,
         referenceType: t.referenceType,
         referenceId: t.referenceId,
+        category: t.categorization?.category ?? null,
         createdAt: t.createdAt,
         confirmedAt: t.confirmedAt,
       })),

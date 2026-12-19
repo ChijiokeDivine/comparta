@@ -118,6 +118,14 @@ export async function confirmTransaction(onchainTransactionId: string): Promise<
     await handlePayrollTransactionResolved(updated).catch((err) =>
       console.error(`[confirmTransaction] payroll completion hook failed for ${onchainTx.id}`, err)
     );
+    // Best-effort: tag the newly confirmed transaction from its memo,
+    // wallet history, or default "Untagged" category.
+    const { categorizeTransaction } = await import(
+      "@/lib/insights/categorization/service"
+    );
+    await categorizeTransaction(updated.id).catch((err) =>
+      console.error(`[confirmTransaction] categorization failed for ${updated.id}`, err)
+    );
     return;
   }
 

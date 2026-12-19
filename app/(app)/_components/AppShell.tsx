@@ -9,17 +9,22 @@ import type { KybStatus, UserRole } from "@/app/generated/prisma/client";
 import { NAV_ITEMS, type NavItem, type NavChild } from "./nav";
 import { KybPill } from "./Kyb";
 import CommandPalette from "./CommandPalette";
+import ScanToPayModal, { OPEN_SCAN_EVENT } from "./ScanToPayModal";
 import { ChevronDownIcon, SettingsIcon } from "./icons";
 import {
-  Menu as MenuIcon,
   X as CloseIcon,
   Search as SearchIcon,
+  ScanLine as ScanLineIcon,
   Eye as EyeIcon,
   EyeOff as EyeOffIcon,
   LogOut,
   Astroid,
   Moon,
-  Settings
+  Settings,
+  Home,
+  MessageCircle,
+  TrendingUp,
+  CircleUserRound,
 } from "lucide-react";
 import { useHideBalances } from "./HideBalancesProvider";
 import ThemeModal, { type ThemeMode } from "./ThemeModal";
@@ -30,6 +35,13 @@ const ROLE_LABEL: Record<UserRole, string> = {
   ADMIN: "Admin",
   MEMBER: "Member",
 };
+
+const MOBILE_NAV_ITEMS = [
+  { label: "Home", href: "/dashboard", icon: Home },
+  { label: "Chat", href: "/wallet/chat", icon: MessageCircle },
+  { label: "Insights", href: "/insights", icon: TrendingUp },
+  { label: "Account", href: "/settings", icon: CircleUserRound },
+] as const;
 
 // Figures out which top-level nav group should start expanded, based on
 // whichever group's href (or a child's href) matches the current route.
@@ -59,6 +71,7 @@ export default function AppShell({
   const { hideBalances, toggleHideBalances } = useHideBalances();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === "undefined") return "system";
@@ -92,6 +105,14 @@ export default function AppShell({
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    function openScanner() {
+      setScanOpen(true);
+    }
+    window.addEventListener(OPEN_SCAN_EVENT, openScanner);
+    return () => window.removeEventListener(OPEN_SCAN_EVENT, openScanner);
   }, []);
 
   useEffect(() => {
@@ -236,9 +257,13 @@ export default function AppShell({
             <button
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open menu"
-              className="md:hidden w-9 h-9 -ml-1 flex items-center justify-center rounded-full hover:bg-[#F2F4F8]"
+              aria-haspopup="dialog"
+              aria-expanded={mobileNavOpen}
+              className="md:hidden w-9 h-9 -ml-1 flex items-center justify-center rounded-full hover:bg-[#F2F4F8] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2A5CE6] cursor-pointer"
             >
-              <MenuIcon className="w-5 h-5 text-[#0B1E3F]" />
+              <span className="w-8 h-8 rounded-full bg-[#0B1E3F] text-white text-[11px] font-semibold flex items-center justify-center">
+                {initials}
+              </span>
             </button>
             <div className="flex flex-col min-w-0">
               <span className="font-semibold text-[#0B1E3F] leading-none mb-1 md:block hidden">
@@ -270,6 +295,15 @@ export default function AppShell({
           <div className="flex items-center gap-2 md:gap-3 shrink-0">
             <button
               type="button"
+              onClick={() => setScanOpen(true)}
+              aria-label="Scan to pay"
+              title="Scan to pay"
+              className="md:hidden w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F2F4F8]"
+            >
+              <ScanLineIcon className="w-5 h-5 text-[#0B1E3F]" />
+            </button>
+            <button
+              type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Search"
               className="md:hidden w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F2F4F8]"
@@ -289,24 +323,28 @@ export default function AppShell({
                 <EyeIcon className="w-5 h-5" />
               )}
             </button>
-            <UserMenu
-              userName={rawUserName}
-              userEmail={userEmail}
-              role={role}
-              initials={initials}
-              isOpen={activeDropdown === "user-menu"}
-              onToggle={() => toggleDropdown("user-menu")}
-              onClose={closeDropdowns}
-              onOpenTheme={() => {
-                closeDropdowns();
-                setThemeOpen(true);
-              }}
-            />
+            <div className="hidden md:block">
+              <UserMenu
+                userName={rawUserName}
+                userEmail={userEmail}
+                role={role}
+                initials={initials}
+                isOpen={activeDropdown === "user-menu"}
+                onToggle={() => toggleDropdown("user-menu")}
+                onClose={closeDropdowns}
+                onOpenTheme={() => {
+                  closeDropdowns();
+                  setThemeOpen(true);
+                }}
+              />
+            </div>
           </div>
         </header>
         )}
 
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+        {scanOpen && <ScanToPayModal onClose={() => setScanOpen(false)} />}
 
         <ThemeModal
           open={themeOpen}
@@ -319,13 +357,23 @@ export default function AppShell({
           <button
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open menu"
-            className="fixed left-3 top-3 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 shadow-sm ring-1 ring-[#E5E9F2] md:hidden"
+            aria-haspopup="dialog"
+            aria-expanded={mobileNavOpen}
+            className="fixed left-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-sm ring-1 ring-[#E5E9F2] md:hidden cursor-pointer"
           >
-            <MenuIcon className="h-4 w-4 text-[#0B1E3F]" />
+            <span className="w-8 h-8 rounded-full bg-[#0B1E3F] text-white text-[11px] font-semibold flex items-center justify-center">
+              {initials}
+            </span>
           </button>
         )}
 
-        <main className={isChat ? "flex-1 min-w-0 bg-white" : "flex-1 px-4 py-6 sm:px-6 lg:px-8"}>
+        <main
+          className={
+            isChat
+              ? "flex-1 min-w-0 bg-white"
+              : "flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 md:pb-6"
+          }
+        >
           {isChat ? (
             children
           ) : (
@@ -338,6 +386,50 @@ export default function AppShell({
           )}
         </main>
       </div>
+
+      {/* Mobile bottom navigation */}
+      {!isChat && (
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5E9F2] bg-white/95 backdrop-blur md:hidden"
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        >
+          <div className="grid grid-cols-4">
+            {MOBILE_NAV_ITEMS.map((item) => {
+              const active = isActive(pathname, item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className="flex flex-col items-center gap-1 pb-2 pt-2.5"
+                >
+                  <span
+                    className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                      active
+                        ? "bg-[#F7F9FC] text-[#0B1E3F]"
+                        : "text-[#A0AEC0]"
+                    }`}
+                  >
+                    <Icon
+                      className="h-[18px] w-[18px]"
+                      strokeWidth={active ? 2.1 : 1.8}
+                    />
+                  </span>
+                  <span
+                    className={`text-[10px] font-medium ${
+                      active ? "text-[#0B1E3F]" : "text-[#A0AEC0]"
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

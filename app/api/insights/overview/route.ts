@@ -12,10 +12,13 @@ import { z } from "zod";
 import { requireAuth, UnauthenticatedError } from "@/lib/auth/kyb-gate";
 import {
   resolveRangePreset,
+  resolveOverviewPeriod,
   getSpendByCategory,
   getInflowOutflowTrend,
+  getSpendOverview,
   type RangePreset,
 } from "@/lib/insights/dashboard/queries";
+import { categorizeUncategorizedForOrg } from "@/lib/insights/categorization/service";
 
 const querySchema = z.object({
   preset: z.enum(["current_month", "trailing_30_days", "trailing_90_days", "custom"]).default("trailing_30_days"),
@@ -46,19 +49,37 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "custom preset requires both from and to" }, { status: 400 });
     }
 
+    const now = new Date();
     let range;
+    let periodPlan;
     try {
-      range = resolveRangePreset(preset as RangePreset, new Date(), from && to ? { from, to } : undefined);
+      range = resolveRangePreset(
+        preset as RangePreset,
+        now,
+        from && to ? { from, to } : undefined
+      );
+      periodPlan = resolveOverviewPeriod(
+        preset as RangePreset,
+        now,
+        from && to ? { from, to } : undefined
+      );
     } catch {
       return NextResponse.json({ error: "Invalid date range" }, { status: 400 });
     }
 
-    const [spendByCategory, trend] = await Promise.all([
+    // Make sure every confirmed transaction has a tag (memo -> rule ->
+    // same-wallet history -> "Untagged") before aggregating.
+    await categorizeUncategorizedForOrg(orgId).catch((err) =>
+      console.error("[insights] categorization backfill failed", err)
+    );
+
+    const [spendByCategory, trend, overview] = await Promise.all([
       getSpendByCategory(orgId, range, direction),
       getInflowOutflowTrend(orgId, range, granularity),
+      getSpendOverview(orgId, periodPlan),
     ]);
 
-    return NextResponse.json({ spendByCategory, trend });
+    return NextResponse.json({ spendByCategory, trend, overview });
   } catch (err) {
     if (err instanceof UnauthenticatedError) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

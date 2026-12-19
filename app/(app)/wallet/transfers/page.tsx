@@ -6,6 +6,9 @@ import { useCallback, useEffect, useState } from "react";
 import { StatusPill } from "@/app/components/StatusPill";
 import { formatMoney, formatDate } from "@/app/invoices/_components/format";
 import Image from "next/image";
+import TransactionCategoryTag, {
+  type CategoryOption,
+} from "./_components/TransactionCategoryTag";
 
 interface Transaction {
   id: string;
@@ -13,6 +16,7 @@ interface Transaction {
   status: "PENDING" | "CONFIRMED" | "FAILED";
   amount: string;
   counterpartyAddress: string;
+  category: CategoryOption | null;
   createdAt: string;
 }
 
@@ -21,9 +25,19 @@ const DIRECTION_OPTIONS = ["ALL", "IN", "OUT"] as const;
 
 export default function TransfersListPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/insights/categories", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (body?.categories) setCategories(body.categories);
+      })
+      .catch(() => {});
+  }, []);
 
   const [direction, setDirection] = useState<(typeof DIRECTION_OPTIONS)[number]>("ALL");
   const [status, setStatus] = useState<(typeof STATUS_OPTIONS)[number]>("ALL");
@@ -137,27 +151,41 @@ export default function TransfersListPage() {
       ) : (
         <div className="rounded-2xl border border-[#E5E9F2] bg-white divide-y divide-[#F2F4F8]">
           {visible.map((tx) => (
-            <Link
+            <div
               key={tx.id}
-              href={`/wallet/transfers/${tx.id}`}
-              className="flex items-center justify-between px-5 py-3.5 hover:bg-[#F7F8FB] transition-colors"
+              className="flex flex-wrap items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[#F7F8FB]"
             >
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-[#0B1E3F] truncate">
-                  {tx.direction === "IN" ? "Received from" : "Sent to"}{" "}
-                  <span className="font-mono text-xs text-[#7C8CA6]">
-                    {tx.counterpartyAddress.slice(0, 8)}…{tx.counterpartyAddress.slice(-4)}
+              <Link
+                href={`/wallet/transfers/${tx.id}`}
+                className="flex min-w-0 flex-1 items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[#0B1E3F] truncate">
+                    {tx.direction === "IN" ? "Received from" : "Sent to"}{" "}
+                    <span className="font-mono text-xs text-[#7C8CA6]">
+                      {tx.counterpartyAddress.slice(0, 8)}…{tx.counterpartyAddress.slice(-4)}
+                    </span>
+                  </p>
+                  <p className="text-xs text-[#7C8CA6]">{formatDate(tx.createdAt)}</p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="text-sm font-semibold text-[#0B1E3F] tabular-nums">
+                    {formatMoney(tx.amount)}
                   </span>
-                </p>
-                <p className="text-xs text-[#7C8CA6]">{formatDate(tx.createdAt)}</p>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className="text-sm font-semibold text-[#0B1E3F] tabular-nums">
-                  {formatMoney(tx.amount)}
-                </span>
-                <StatusPill value={tx.status} />
-              </div>
-            </Link>
+                  <StatusPill value={tx.status} />
+                </div>
+              </Link>
+              <TransactionCategoryTag
+                transactionId={tx.id}
+                category={tx.category}
+                categories={categories}
+                onChanged={(category) =>
+                  setTransactions((prev) =>
+                    prev.map((t) => (t.id === tx.id ? { ...t, category } : t))
+                  )
+                }
+              />
+            </div>
           ))}
         </div>
       )}

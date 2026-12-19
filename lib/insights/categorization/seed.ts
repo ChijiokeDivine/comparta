@@ -17,7 +17,11 @@ export const CURATED_CATEGORY_NAMES = [
   "Savings",
   "Client Refunds",
   "Other",
+  "Untagged",
 ] as const;
+
+/** Default category for any transaction that hasn't been tagged by memo, rule, or manual/manual-history. */
+export const UNTAGGED_CATEGORY_NAME = "Untagged";
 
 export type CuratedCategoryName = (typeof CURATED_CATEGORY_NAMES)[number];
 

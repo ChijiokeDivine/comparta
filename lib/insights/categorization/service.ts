@@ -13,11 +13,12 @@
 // for YieldPosition, etc.).
 
 import { prisma } from "@/lib/db/prisma";
-import { toDecimalString } from "@/lib/circle/amount";
-import { resolveCounterpartyDisplayName } from "@/lib/insights/counterparty";
-import { ensureCuratedCategories, listActiveCategories } from "./seed";
+import {
+  ensureCuratedCategories,
+  listActiveCategories,
+  UNTAGGED_CATEGORY_NAME,
+} from "./seed";
 import { deriveRuleBasedCategory } from "./rules";
-import { suggestCategoryViaLLM } from "./llmCategorize";
 import type { TransactionCategorization, TransactionCategory } from "@/app/generated/prisma/client";
 
 export class InsightsValidationError extends Error {
@@ -66,7 +67,27 @@ export async function categorizeTransaction(
   }
 
   const orgId = tx.wallet.orgId;
+  const categories = await listActiveCategories(orgId);
 
+  // 1. Category from the transaction memo (#tag, category: X, or a known
+  //    category name mentioned in the memo).
+  const memoCategoryName = deriveMemoCategoryName(
+    tx.memo,
+    categories.map((c) => c.name)
+  );
+  if (memoCategoryName) {
+    const category = await getOrCreateNamedCategory(orgId, memoCategoryName);
+    return upsertCategorization(orgId, onchainTransactionId, {
+      categoryId: category.id,
+      source: "RULE",
+      confidenceBps: null,
+      needsConfirmation: false,
+      llmSuggestedCategoryName: null,
+      llmReasoning: null,
+    });
+  }
+
+  // 2. Deterministic rules (e.g. PAYROLL_RUN -> Payroll).
   const ruleCategoryName = deriveRuleBasedCategory({
     referenceType: tx.referenceType,
     direction: tx.direction,
@@ -84,29 +105,140 @@ export async function categorizeTransaction(
     });
   }
 
-  const categories = await listActiveCategories(orgId);
-  const displayName = await resolveCounterpartyDisplayName(orgId, tx.counterpartyAddress);
-
-  const suggestion = await suggestCategoryViaLLM({
-    counterpartyDisplayName: displayName,
-    memo: tx.memo,
-    amount: toDecimalString(tx.amount),
-    direction: tx.direction,
-    date: tx.createdAt.toISOString(),
-    availableCategories: categories.map((c) => c.name),
+  // 3. Forget-to-tag fallback: reuse the tag from a previous transaction
+  //    to the same counterparty wallet (same direction) in this org.
+  const priorTag = await prisma.transactionCategorization.findFirst({
+    where: {
+      orgId,
+      onchainTransactionId: { not: onchainTransactionId },
+      category: { name: { not: UNTAGGED_CATEGORY_NAME } },
+      onchainTransaction: {
+        wallet: { orgId },
+        counterpartyAddress: tx.counterpartyAddress,
+        direction: tx.direction,
+      },
+    },
+    // Use the latest transaction to that wallet, so tagging a newer
+    // transaction overrides an older tag for future ones.
+    orderBy: { onchainTransaction: { createdAt: "desc" } },
+    select: { categoryId: true },
   });
 
-  const category = await getOrCreateNamedCategory(orgId, suggestion.categoryName);
-  const needsConfirmation = suggestion.confidenceBps < CONFIDENCE_THRESHOLD_BPS;
+  if (priorTag) {
+    return upsertCategorization(orgId, onchainTransactionId, {
+      categoryId: priorTag.categoryId,
+      source: "RULE",
+      confidenceBps: null,
+      needsConfirmation: false,
+      llmSuggestedCategoryName: null,
+      llmReasoning: null,
+    });
+  }
 
+  // 4. Default: every untagged transaction is tagged "Untagged".
+  const untagged = await getOrCreateNamedCategory(orgId, UNTAGGED_CATEGORY_NAME);
   return upsertCategorization(orgId, onchainTransactionId, {
-    categoryId: category.id,
-    source: "LLM",
-    confidenceBps: suggestion.confidenceBps,
-    needsConfirmation,
-    llmSuggestedCategoryName: suggestion.categoryName,
-    llmReasoning: suggestion.reasoning,
+    categoryId: untagged.id,
+    source: "RULE",
+    confidenceBps: null,
+    needsConfirmation: false,
+    llmSuggestedCategoryName: null,
+    llmReasoning: null,
   });
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Extracts a category/tag name from a transaction memo. Supports:
+ *   "category: Marketing", "tag=Marketing", "#Marketing",
+ *   or a memo mentioning an existing category name (e.g. "Payroll July").
+ */
+function deriveMemoCategoryName(
+  memo: string | null,
+  categoryNames: string[]
+): string | null {
+  if (!memo) return null;
+  const text = memo.trim();
+  if (!text) return null;
+
+  let raw: string | null = null;
+
+  const explicit = /(?:^|\s)(?:category|tag)\s*[:=]\s*([A-Za-z0-9][A-Za-z0-9 &/_-]{0,59})/i.exec(
+    text
+  );
+  if (explicit) raw = explicit[1] ?? null;
+
+  if (!raw) {
+    const hash = /(?:^|\s)#([A-Za-z0-9][A-Za-z0-9_/-]{0,59})/.exec(text);
+    if (hash) raw = hash[1] ?? null;
+  }
+
+  if (!raw) {
+    const lower = text.toLowerCase();
+    for (const name of categoryNames) {
+      if (name.toLowerCase() === UNTAGGED_CATEGORY_NAME.toLowerCase()) continue;
+      const pattern = new RegExp(
+        `(?:^|[^a-z0-9])${escapeRegExp(name.toLowerCase())}(?:[^a-z0-9]|$)`,
+        "i"
+      );
+      if (pattern.test(lower)) return name;
+    }
+    return null;
+  }
+
+  const cleaned = raw
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[.,;:]+$/, "")
+    .slice(0, 60);
+  if (!cleaned) return null;
+  const existing = categoryNames.find(
+    (n) => n.toLowerCase() === cleaned.toLowerCase()
+  );
+  return existing ?? cleaned;
+}
+
+/**
+ * Categorizes all CONFIRMED transactions for an org that don't have a
+ * categorization row yet, oldest first so memo/wallet-history rules see
+ * earlier tags. Best-effort: never throws for per-row failures.
+ */
+export async function categorizeUncategorizedForOrg(
+  orgId: string
+): Promise<{ categorized: number; failed: number }> {
+  await ensureCuratedCategories(orgId);
+
+  let categorized = 0;
+  let failed = 0;
+
+  for (let batch = 0; batch < 10; batch++) {
+    const candidates = await prisma.onchainTransaction.findMany({
+      where: {
+        wallet: { orgId },
+        status: "CONFIRMED",
+        categorization: null,
+      },
+      orderBy: { createdAt: "asc" },
+      take: 200,
+      select: { id: true },
+    });
+    if (candidates.length === 0) break;
+
+    for (const { id } of candidates) {
+      try {
+        await categorizeTransaction(id);
+        categorized++;
+      } catch (err) {
+        console.error(`[categorization] failed to categorize ${id}`, err);
+        failed++;
+      }
+    }
+  }
+
+  return { categorized, failed };
 }
 
 async function getOrCreateNamedCategory(orgId: string, name: string): Promise<TransactionCategory> {
@@ -220,7 +352,7 @@ export async function setTransactionCategory(
     throw new InsightsValidationError("Transaction not found on this organization.");
   }
 
-  return prisma.transactionCategorization.upsert({
+  const categorization = await prisma.transactionCategorization.upsert({
     where: { onchainTransactionId },
     create: {
       orgId,
@@ -232,6 +364,24 @@ export async function setTransactionCategory(
     },
     update: { categoryId, source: "MANUAL", needsConfirmation: false, confirmedAt: new Date() },
   });
+
+  // Applying a tag to one transaction to a wallet also fixes earlier
+  // (still-Untagged) transactions to that same wallet/direction.
+  await prisma.transactionCategorization.updateMany({
+    where: {
+      orgId,
+      onchainTransactionId: { not: onchainTransactionId },
+      category: { name: UNTAGGED_CATEGORY_NAME },
+      onchainTransaction: {
+        wallet: { orgId },
+        counterpartyAddress: tx.counterpartyAddress,
+        direction: tx.direction,
+      },
+    },
+    data: { categoryId, needsConfirmation: false, confirmedAt: new Date() },
+  });
+
+  return categorization;
 }
 
 async function assertCategoryBelongsToOrg(orgId: string, categoryId: string): Promise<void> {
