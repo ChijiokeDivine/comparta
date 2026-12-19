@@ -698,19 +698,6 @@ export default function TransferForm({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {(["intent", "details", "review"] as Step[]).map((s) => {
-              const active = s === step;
-              return (
-                <span
-                  key={s}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
-                    active ? "w-5 bg-[#2A5CE6]" : "w-1.5 bg-[#D8DEE9]"
-                  }`}
-                />
-              );
-            })}
-          </div>
         </div>
       )}
 
@@ -721,9 +708,7 @@ export default function TransferForm({
             <h2 className="text-lg font-semibold text-[#0B1E3F]">
               What are you moving?
             </h2>
-            <p className="mt-0.5 text-sm text-[#7C8CA6]">
-              Pick one - we&apos;ll keep the rest out of the way.
-            </p>
+            
           </div>
 
           <div className="space-y-2.5">
