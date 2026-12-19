@@ -323,10 +323,6 @@ export async function handleInboundTransfer(notification: InboundNotification): 
  * otherwise falls back to the org's "Operating" bucket by name (the
  * business default), and finally to the org's oldest bucket on this
  * wallet — individual accounts start with "Spending", not "Operating".
- *
- * Exported for lib/circle/autoDeposit.ts, which credits a Unified
- * Balance auto-deposit into the same default bucket a stray Arc inbound
- * transfer would land in - same fallback rule, same reasoning.
  */
 export async function resolveDefaultLedgerAccountId(
   tx: Prisma.TransactionClient,

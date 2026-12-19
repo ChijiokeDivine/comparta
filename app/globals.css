@@ -25,6 +25,14 @@
 .scrollbar-hide::-webkit-scrollbar {
   display: none;               /* Chrome, Safari, new Edge */
 }
+
+@keyframes searchDrawerIn {
+  from { opacity: 0; transform: translateY(-12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.search-drawer {
+  animation: searchDrawerIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
 body {
   background: var(--background);
   color: var(--foreground);

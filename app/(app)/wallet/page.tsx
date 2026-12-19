@@ -97,8 +97,9 @@ export default async function WalletPage() {
   if (!org) redirect("/login");
 
   // Existing wallets may predate one of the newly wired asset chains. Derive
-  // them in the background so Circle can sign on those chains (receive ->
-  // Unified Balance sweep / deposits); new wallets are derived at provision.
+  // them in the background so Circle can sign on those chains (sends and
+  // explicit Fund Unified Balance deposits); new wallets are derived at
+  // provision.
   if (wallet) {
     const registeredChains = new Set(wallet.chainRegistrations.map((r) => r.chain));
     const needsDerivation = networkProfile.depositSourceChains.some(

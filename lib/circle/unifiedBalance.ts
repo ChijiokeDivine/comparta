@@ -77,11 +77,11 @@
 // chain has a confirmed code in the Developer-Controlled Wallets SDK —
 // see DEPOSIT_SOURCE_SUPPORTED_CHAINS's own comment for which don't.
 //
-// WHAT THIS MODULE DOES NOT DO: watch for incoming transfers and decide
-// on its own when to deposit them — that orchestration (detect a plain
-// balance, deposit the delta, credit the ledger) lives in
-// lib/circle/autoDeposit.ts, which calls depositToUnifiedBalance() below
-// as one step. This file only wraps the three raw App Kit calls.
+// WHAT THIS MODULE DOES NOT DO: it only wraps the raw App Kit calls.
+// Unified Balance changes only through explicit user actions — funding via
+// /wallet/unified-balance/deposit (lib/transfers/fundUnifiedBalance.ts) or
+// spending via lib/transfers/sendUnified.ts / withdrawUnifiedBalance.ts.
+// There is no automatic sweep of plain balances into Gateway.
 
 import { getAppKit, getCircleWalletsAdapter } from "./appKit";
 import { toDecimalString, toSmallestUnit } from "./amount";

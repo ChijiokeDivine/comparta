@@ -22,9 +22,7 @@ import {
   Moon,
   Settings,
   Home,
-  MessageCircle,
   TrendingUp,
-  CircleUserRound,
 } from "lucide-react";
 import { useHideBalances } from "./HideBalancesProvider";
 import ThemeModal, { type ThemeMode } from "./ThemeModal";
@@ -38,9 +36,7 @@ const ROLE_LABEL: Record<UserRole, string> = {
 
 const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: Home },
-  { label: "Chat", href: "/wallet/chat", icon: MessageCircle },
   { label: "Insights", href: "/insights", icon: TrendingUp },
-  { label: "Account", href: "/settings", icon: CircleUserRound },
 ] as const;
 
 // Figures out which top-level nav group should start expanded, based on
@@ -394,7 +390,7 @@ export default function AppShell({
           className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5E9F2] bg-white/95 backdrop-blur md:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
-          <div className="grid grid-cols-4">
+          <div className="grid grid-cols-2">
             {MOBILE_NAV_ITEMS.map((item) => {
               const active = isActive(pathname, item.href);
               const Icon = item.icon;

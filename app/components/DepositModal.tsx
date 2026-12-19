@@ -41,8 +41,9 @@ const BridgeDepositPanel = dynamic(
 // lib/circle/unifiedBalance.ts's module docstring) - only the label
 // changes. The settlement chain (Arc on mainnet, Arc Testnet locally) stays
 // first/default since it's the only one that settles instantly with no
-// extra step; the others are detected and folded into the spendable
-// balance automatically within a few minutes (see lib/circle/autoDeposit.ts).
+// extra step. Funds received on another chain stay in that chain's plain
+// balance until explicitly deposited into Unified Balance from Wallet → Fund
+// Unified Balance; there is no automatic sweep.
 // The list itself is network-aware — see lib/config/clientChains.ts.
 
 // Hydration-safe "are we on the client yet?" flag. React renders the portal

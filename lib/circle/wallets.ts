@@ -193,9 +193,9 @@ export async function ensureWalletDerivedOnDepositChains(
     if (chain === wallet.chain) {
       // The wallet's home chain (Arc) is already a Circle-registered
       // wallet by construction (createWalletForOrg) - record it as a
-      // registration too so autoDeposit.ts can treat every deposit
-      // source uniformly, without special-casing "unless it's Arc"
-      // everywhere it reads WalletChainRegistration.
+      // registration too so every deposit source is uniform, without
+      // special-casing "unless it's Arc" wherever it reads
+      // WalletChainRegistration.
       if (!alreadyRegistered.has(chain)) {
         await prisma.walletChainRegistration.upsert({
           where: { walletId_chain: { walletId, chain } },

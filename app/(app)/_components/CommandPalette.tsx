@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import {
   Search as SearchIcon,
   ArrowUpRight as ArrowUpRightIcon,
+  X as CloseIcon,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import {
@@ -340,31 +341,39 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[10vh]"
+      className="fixed inset-0 z-50 flex justify-center md:items-start md:px-4 md:pt-[10vh]"
       onClick={onClose}
     >
-      <div className="absolute inset-0 bg-transparent backdrop-blur-[5px]" />
+      <div className="absolute inset-0 bg-black/20 md:bg-transparent md:backdrop-blur-[5px]" />
 
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-xl rounded-xl border border-[#E5E9F2] bg-white shadow-2xl overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search"
+        className="search-drawer relative w-full max-w-xl self-start overflow-hidden border-b border-[#E5E9F2] bg-white shadow-2xl max-md:rounded-b-2xl md:rounded-xl md:border"
       >
-        <div className="flex items-center gap-3 px-4 border-b border-[#F2F4F8]">
-          <SearchIcon className="w-5 h-5 text-[#7C8CA6] shrink-0" />
+        <div className="flex items-center gap-2.5 px-4 border-b border-[#F2F4F8] md:gap-3">
+          <SearchIcon className="w-4.5 h-4.5 md:w-5 md:h-5 text-[#7C8CA6] shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search pages, actions, payments…"
-            className="flex-1 h-14 bg-transparent text-[#0D0D0D] placeholder:text-[#686868] text-sm focus:outline-none"
+            className="flex-1 h-12 md:h-14 bg-transparent text-[#0D0D0D] placeholder:text-[#686868] text-sm focus:outline-none"
           />
-          <div className="hidden sm:flex items-center gap-1 text-[11px] text-[#7C8CA6]">
-            
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close search"
+            className="md:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#7C8CA6] hover:bg-[#F2F4F8] hover:text-[#0B1E3F] transition-colors"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
         </div>
 
-        <div className="max-h-[50vh] overflow-y-auto scrollbar-hide p-2">
+        <div className="max-h-[calc(100dvh-3rem)] overflow-y-auto scrollbar-hide p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:max-h-[50vh] md:pb-2">
           {results.length === 0 ? (
             <div className="px-4 py-10 text-center text-sm text-[#7C8CA6]">
               {query.trim()
