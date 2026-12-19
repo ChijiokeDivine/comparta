@@ -386,8 +386,8 @@ export default function BankPayoutForm({
 
         <div className="rounded-xl border border-[#E5E9F2] p-4 space-y-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAFBFD] text-[#2A5CE6]">
-              <Landmark size={16} />
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B]">
+              <Landmark size={16} strokeWidth={1.9} />
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-[#0B1E3F]">
@@ -497,14 +497,8 @@ export default function BankPayoutForm({
                       : "border-[#E5E9F2] bg-white hover:bg-[#F7F8FB]"
                   }`}
                 >
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                      active
-                        ? "bg-[#2A5CE6] text-white"
-                        : "bg-[#FAFBFD] text-[#2A5CE6]"
-                    }`}
-                  >
-                    <Landmark size={16} />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B]">
+                    <Landmark size={16} strokeWidth={1.9} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-[#0B1E3F]">
@@ -519,7 +513,7 @@ export default function BankPayoutForm({
                     <Check
                       size={16}
                       strokeWidth={3}
-                      className="shrink-0 text-[#2A5CE6]"
+                      className="shrink-0 text-[#3E4A6B]"
                     />
                   )}
                 </button>

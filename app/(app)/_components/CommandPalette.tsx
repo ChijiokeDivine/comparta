@@ -361,7 +361,7 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-center md:items-start md:px-4 md:pt-[10vh]"
+      className="fixed inset-0 z-50 flex items-end justify-center md:items-start md:px-4 md:pt-[10vh]"
       onClick={onClose}
     >
       <div className="absolute inset-0 bg-black/20 md:bg-transparent md:backdrop-blur-[5px]" />
@@ -371,10 +371,15 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Search"
-        className="search-drawer relative w-full max-w-xl self-start overflow-hidden border-b border-[#E5E9F2] bg-white shadow-2xl max-md:rounded-b-2xl md:rounded-xl md:border"
+        className="search-drawer relative w-full max-w-xl self-end overflow-hidden rounded-t-2xl border-t border-[#E5E9F2] bg-white shadow-[0_-16px_48px_-16px_rgba(11,30,63,0.25)] md:self-start md:rounded-xl md:border md:shadow-2xl"
       >
-        <div className="flex items-center gap-2.5 px-4 border-b border-[#F2F4F8] md:gap-3">
-          <SearchIcon className="w-4.5 h-4.5 md:w-5 md:h-5 text-[#7C8CA6] shrink-0" />
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-[#E5E9F2] md:hidden"
+        />
+
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-[#F2F4F8] px-4 md:gap-3">
+          <SearchIcon className="h-4 w-4 shrink-0 text-[#7C8CA6] md:h-5 md:w-5" />
           <input
             ref={inputRef}
             type="text"
@@ -384,19 +389,19 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
               setActive(0);
             }}
             placeholder="Search pages, actions, payments…"
-            className="h-12 flex-1 bg-transparent text-base text-[#0D0D0D] placeholder:text-[#686868] focus:outline-none md:h-14 md:text-sm"
+            className="h-11 flex-1 bg-transparent text-[13px] text-[#0D0D0D] placeholder:text-[#686868] focus:outline-none md:h-14 md:text-sm"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="md:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#7C8CA6] hover:bg-[#F2F4F8] hover:text-[#0B1E3F] transition-colors"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#7C8CA6] transition-colors hover:bg-[#F2F4F8] hover:text-[#0B1E3F] md:hidden"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain scrollbar-hide px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:max-h-[50vh] md:p-2">
+        <div className="max-h-[calc(85dvh-4.5rem)] overflow-y-auto overscroll-contain scrollbar-hide px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:max-h-[50vh] md:p-2">
           {results.length === 0 ? (
             <div className="px-4 py-10 text-center text-sm text-[#7C8CA6]">
               {query.trim()
@@ -421,19 +426,19 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
                             onClose();
                             router.push(it.href);
                           }}
-                          className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left transition-colors md:rounded-lg md:py-2.5 ${
+                          className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors md:rounded-lg md:py-2.5 ${
                             isActive ? "bg-[#f7f8f9]" : "hover:bg-[#F7F8FB]"
                           } ${pathname === it.href ? "ring-1 ring-inset ring-[#E5E9F2]" : ""}`}
                         >
                           <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl md:h-9 md:w-9 ${
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                               isActive ? "bg-white text-[#333333]" : "bg-[#F7F8FB] text-[#3E4A6B]"
                             }`}
                           >
-                            <it.Icon className="w-4.5 h-4.5" />
+                            <it.Icon className="h-4 w-4 md:h-4.5 md:w-4.5" />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-[#0B1E3F] md:text-xs">
+                            <p className="truncate text-[13px] font-medium text-[#0B1E3F] md:text-xs">
                               {it.title}
                               {pathname === it.href && (
                                 <span className="ml-2 text-[9px] font-medium text-[#7C8CA6] uppercase tracking-wide">

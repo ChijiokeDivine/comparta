@@ -730,13 +730,13 @@ export default function TransferForm({
             <Option
               title="To someone"
               subtitle="@username or wallet address"
-              icon={<Send size={18} />}
+              icon={<Send size={18} strokeWidth={1.9} />}
               onClick={() => chooseType("wallet")}
             />
             <Option
               title="Between buckets"
               subtitle="Instant, free, internal"
-              icon={<ArrowRightLeft size={18} />}
+              icon={<ArrowRightLeft size={18} strokeWidth={1.9} />}
               onClick={() => chooseType("bucket")}
               disabled={disabled || buckets.length < 2}
               hint={buckets.length < 2 ? "Create a second bucket first" : undefined}
@@ -745,7 +745,7 @@ export default function TransferForm({
               <Option
                 title="On a schedule"
                 subtitle="Repeating transfer"
-                icon={<Repeat size={18} />}
+                icon={<Repeat size={18} strokeWidth={1.9} />}
                 onClick={() => chooseType("recurring")}
                 disabled={disabled}
               />
@@ -753,7 +753,7 @@ export default function TransferForm({
             <Option
               title="To a Nigerian bank"
               subtitle="Cash out to naira"
-              icon={<Landmark size={18} />}
+              icon={<Landmark size={18} strokeWidth={1.9} />}
               onClick={() => chooseType("bank")}
               disabled={disabled}
             />
@@ -1011,7 +1011,7 @@ export default function TransferForm({
 
           {type === "bucket" && (
             <p className="flex items-start gap-2 rounded-xl bg-[#F2F7FF] px-3.5 py-2.5 text-xs leading-relaxed text-[#3E4A6B]">
-              <ArrowRightLeft size={14} className="mt-0.5 shrink-0 text-[#2A5CE6]" />
+              <ArrowRightLeft size={14} className="mt-0.5 shrink-0 text-[#3E4A6B]" />
               Internal move - instant and free. Nothing leaves Comparta.
             </p>
           )}
@@ -1304,7 +1304,9 @@ export default function TransferForm({
                       : "border-[#E5E9F2] text-[#3E4A6B] hover:border-[#2A5CE6]"
                   }`}
                 >
-                  {frequency === f.value && <Check size={14} strokeWidth={3} />}
+                  {frequency === f.value && (
+                    <Check size={14} strokeWidth={3} className="text-[#3E4A6B]" />
+                  )}
                   {f.label}
                 </button>
               ))}
@@ -1388,7 +1390,7 @@ function Option({
       disabled={disabled}
       className="flex w-full items-center gap-3 rounded-2xl border border-[#E5E9F2] bg-white p-3.5 text-left transition-all hover:border-[#C7D6F5] hover:bg-[#FAFBFE] active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[#E5E9F2] disabled:hover:bg-white"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[#2A5CE6]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B]">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
@@ -1439,7 +1441,7 @@ function BucketList({
                   {b.balance} USDC
                 </span>
               </span>
-              {active && <Check size={16} strokeWidth={3} className="shrink-0 text-[#2A5CE6]" />}
+              {active && <Check size={16} strokeWidth={3} className="shrink-0 text-[#3E4A6B]" />}
             </button>
           </li>
         );

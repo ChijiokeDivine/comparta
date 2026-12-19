@@ -26,12 +26,21 @@
   display: none;               /* Chrome, Safari, new Edge */
 }
 
-@keyframes searchDrawerIn {
-  from { opacity: 0; transform: translateY(-12px); }
+@keyframes searchDrawerUp {
+  from { opacity: 0; transform: translateY(100%); }
   to   { opacity: 1; transform: translateY(0); }
 }
+@keyframes searchPaletteIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
 .search-drawer {
-  animation: searchDrawerIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: searchDrawerUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 768px) {
+  .search-drawer {
+    animation: searchPaletteIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 body {
   background: var(--background);
