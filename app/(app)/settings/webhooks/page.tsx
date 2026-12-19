@@ -3,9 +3,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import SettingsSubNav from "../_components/SettingsSubNav";
-import { StatusPill } from "@/app/components/StatusPill";
 import { formatDate } from "@/app/invoices/_components/format";
+import {
+  ButtonSpinner,
+  FormMessage,
+  SettingsPageHeader,
+  SettingsSection,
+  SettingsStack,
+  Skeleton,
+  StatusChip,
+  btn3dPrimaryStyle,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "../_components/SettingsUI";
 
 interface WebhookEvent {
   id: string;
@@ -52,12 +62,74 @@ function secretLabel(diagnostics: PajWebhookDiagnostics): string {
   return "Not configured";
 }
 
+function eventTone(
+  status: WebhookEvent["status"]
+): "success" | "danger" | "info" {
+  if (status === "PROCESSED") return "success";
+  if (status === "FAILED") return "danger";
+  return "info";
+}
+
+function EventsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading webhook events"
+      className="divide-y divide-[#F2F4F8]"
+    >
+      {[0, 1, 2].map((i) => (
+        <div
+          key={i}
+          className="flex items-start justify-between gap-4 py-5"
+        >
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-3.5 w-44" />
+            <Skeleton className="mt-2 h-3 w-56 max-w-full" />
+          </div>
+          <Skeleton className="h-5 w-20 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WebhooksSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading webhook settings"
+    >
+      <div className="mb-12 sm:mb-14">
+        <Skeleton className="h-6 w-32" />
+      </div>
+      <div className="space-y-12 sm:space-y-16">
+        <div>
+          <Skeleton className="h-4 w-32" />
+          <div className="mt-6 grid gap-x-8 gap-y-8 sm:grid-cols-2">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+          <Skeleton className="mt-8 h-9 w-32" />
+        </div>
+        <div>
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="mt-6 h-24 w-full" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function WebhookEventsPage() {
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const isOwner = session?.user?.role === "OWNER";
 
   const [events, setEvents] = useState<WebhookEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reprocessingId, setReprocessingId] = useState<string | null>(null);
   const [resultById, setResultById] = useState<Record<string, string>>({});
@@ -67,52 +139,69 @@ export default function WebhookEventsPage() {
   const [pajMessage, setPajMessage] = useState<string | null>(null);
   const [pajError, setPajError] = useState<string | null>(null);
 
-  // Manual re-fetch, used after a reprocess action. Called from an event
-  // handler, not an effect body, so a synchronous setLoading(true) here is
-  // exactly the pattern React expects.
   const refetch = useCallback(() => {
-    setLoading(true);
+    setEventsLoading(true);
     fetch("/api/org/webhook-events")
-      .then((res) => res.json())
-      .then((data) => setEvents(data.events ?? []))
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        return { ok: res.ok, data };
+      })
+      .then(({ ok, data }) => {
+        if (!ok) {
+          setError(data?.error ?? "Failed to load webhook events");
+          return;
+        }
+        setEvents(data?.events ?? []);
+      })
       .catch(() => setError("Failed to load webhook events"))
-      .finally(() => setLoading(false));
+      .finally(() => setEventsLoading(false));
   }, []);
 
-  // Fetch-on-mount / on-isOwner-change. Kept inline (rather than calling a
-  // shared `load` helper) so eslint can see the setState calls belong to
-  // this effect and a `cancelled` guard can protect against a stale
-  // response landing after isOwner changes or the component unmounts.
   useEffect(() => {
-    if (!isOwner) return; // loading already starts true; nothing to fetch, nothing to reset here
+    if (!isOwner) return;
 
     let cancelled = false;
 
-    Promise.all([
-      fetch("/api/org/webhook-events").then((res) => res.json()),
-      fetch("/api/paj/webhook").then(async (res) => ({
-        ok: res.ok,
-        body: await res.json().catch(() => null),
-      })),
-    ])
-      .then(([eventsData, pajRes]) => {
+    async function load() {
+      try {
+        const [eventsRes, pajRes] = await Promise.all([
+          fetch("/api/org/webhook-events").then(async (res) => {
+            const data = await res.json().catch(() => null);
+            return { ok: res.ok, data };
+          }),
+          fetch("/api/paj/webhook").then(async (res) => ({
+            ok: res.ok,
+            body: await res.json().catch(() => null),
+          })),
+        ]);
+
         if (cancelled) return;
-        setEvents(eventsData.events ?? []);
+
+        if (eventsRes.ok) {
+          setEvents(eventsRes.data?.events ?? []);
+        }
         if (pajRes.ok && pajRes.body) {
           setPaj(pajRes.body as PajWebhookDiagnostics);
-        } else {
-          setError(
+        }
+
+        const errors: string[] = [];
+        if (!eventsRes.ok) {
+          errors.push(eventsRes.data?.error ?? "Failed to load webhook events");
+        }
+        if (!(pajRes.ok && pajRes.body)) {
+          errors.push(
             "Paj webhook status is unavailable. If this deployment is new, run the latest database migration."
           );
         }
-      })
-      .catch(() => {
+        setError(errors.length ? errors.join(" ") : null);
+      } catch {
         if (!cancelled) setError("Failed to load webhook events");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      } finally {
+        if (!cancelled) setEventsLoading(false);
+      }
+    }
 
+    void load();
     return () => {
       cancelled = true;
     };
@@ -122,15 +211,20 @@ export default function WebhookEventsPage() {
     setReprocessingId(id);
     setResultById((prev) => ({ ...prev, [id]: "" }));
     try {
-      const res = await fetch(`/api/org/webhook-events/${id}/reprocess`, { method: "POST" });
-      const data = await res.json();
+      const res = await fetch(`/api/org/webhook-events/${id}/reprocess`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setResultById((prev) => ({ ...prev, [id]: data.error ?? "Reprocessing failed" }));
+        setResultById((prev) => ({
+          ...prev,
+          [id]: data?.error ?? "Reprocessing failed",
+        }));
         return;
       }
       setResultById((prev) => ({
         ...prev,
-        [id]: data.result?.changed
+        [id]: data?.result?.changed
           ? "Reprocessed. The order moved to its latest status."
           : "Reprocessed. Nothing new to apply.",
       }));
@@ -157,7 +251,9 @@ export default function WebhookEventsPage() {
         setPajError(data?.error ?? "That didn't work. Try again.");
         return;
       }
-      if (data?.diagnostics) setPaj(data.diagnostics as PajWebhookDiagnostics);
+      if (data?.diagnostics) {
+        setPaj(data.diagnostics as PajWebhookDiagnostics);
+      }
 
       if (action === "register") {
         const hint = data?.registration?.secretHint;
@@ -177,10 +273,14 @@ export default function WebhookEventsPage() {
           | { delivered: boolean; durationMs: number; error?: string }
           | undefined;
         if (result?.delivered) {
-          setPajMessage(`Test delivery accepted by this endpoint in ${result.durationMs}ms.`);
+          setPajMessage(
+            `Test delivery accepted by this endpoint in ${result.durationMs}ms.`
+          );
         } else {
           setPajError(
-            `Paj couldn't deliver the test: ${result?.error ?? "unknown error"}. Check the URL is public https and does not redirect.`
+            `Paj couldn't deliver the test: ${
+              result?.error ?? "unknown error"
+            }. Check the URL is public https and does not redirect.`
           );
         }
       }
@@ -192,187 +292,253 @@ export default function WebhookEventsPage() {
     }
   }
 
+  if (sessionStatus === "loading" || (isOwner && eventsLoading && !paj)) {
+    return <WebhooksSkeleton />;
+  }
+
   if (!isOwner) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-xl font-semibold text-[#0B1E3F]">Settings</h1>
-        <SettingsSubNav active="organization" />
-        <p className="text-sm text-[#7C8CA6]">Only an OWNER can view webhook diagnostics.</p>
+      <div>
+        <SettingsPageHeader title="Webhooks" />
+        <p className="text-sm text-[#7C8CA6]">Owner access only.</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-[#0B1E3F]">Settings</h1>
-      <SettingsSubNav active="organization" />
+    <div>
+      <SettingsPageHeader title="Webhooks" />
 
-      <div>
-        <h2 className="text-sm font-semibold text-[#0B1E3F] mb-1">Webhook events</h2>
-        <p className="text-xs text-[#7C8CA6] mb-4">
-          Recent deliveries from Circle and Paj. If a deposit shows in your onchain balance but never
-          reached a bucket, look for its <code className="font-mono">transactions.inbound</code> event
-          below — if it arrived at the wrong endpoint (source{" "}
-          <code className="font-mono">circle-payments</code> instead of{" "}
-          <code className="font-mono">circle</code>) or otherwise didn&apos;t credit anything, reprocess
-          it here. Bank transfers can be reprocessed the same way.
+      {error ? (
+        <p className="mb-10 max-w-md text-sm leading-relaxed text-red-600">
+          {error}
         </p>
-      </div>
+      ) : null}
 
-      {paj && (
-        <div className="rounded-2xl border border-[#E5E9F2] bg-white px-5 py-4 space-y-4">
-          <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div>
-              <h3 className="text-sm font-semibold text-[#0B1E3F]">Paj bank transfers</h3>
-              <p className="text-xs text-[#7C8CA6]">
-                Status updates for bank deposits and payouts.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {paj.registration.matchesTarget ? (
-                <StatusPill value="CONFIRMED" label="Connected" />
-              ) : (
-                <StatusPill value="INIT" label="Not connected" />
-              )}
-              {paj.events.failed24h > 0 && (
-                <StatusPill
-                  value="FAILED"
-                  label={`${paj.events.failed24h} failed 24h`}
-                />
-              )}
-            </div>
-          </div>
-
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div className="min-w-0">
-              <dt className="text-[11px] uppercase tracking-wide text-[#7C8CA6]">Endpoint</dt>
-              <dd className="text-sm text-[#0B1E3F] font-mono break-all">
-                {paj.target.url ?? "Not configured"}
-              </dd>
-              {!paj.target.public && paj.target.reason && (
-                <p className="text-xs text-amber-700 mt-1">{paj.target.reason}</p>
-              )}
-            </div>
-            <div className="min-w-0">
-              <dt className="text-[11px] uppercase tracking-wide text-[#7C8CA6]">Signing secret</dt>
-              <dd className="text-sm text-[#0B1E3F]">
-                {secretLabel(paj)}
-                {paj.secret.hint && (
-                  <span className="text-[#7C8CA6] font-mono"> ····{paj.secret.hint}</span>
+      <SettingsStack>
+        {paj ? (
+          <SettingsSection
+            title="Paj bank transfers"
+            action={
+              <>
+                {paj.registration.matchesTarget ? (
+                  <StatusChip tone="success">Connected</StatusChip>
+                ) : (
+                  <StatusChip tone="warning">Not connected</StatusChip>
                 )}
-              </dd>
-              {paj.secret.matchesProvider === false && (
-                <p className="text-xs text-amber-700 mt-1">
-                  This doesn&apos;t match the secret Paj has for this key, so real deliveries will be
-                  rejected. Clear PAJ_CASH_WEBHOOK_SECRET and reconnect.
-                </p>
-              )}
-              {paj.secret.error && paj.secret.source === "missing" && (
-                <p className="text-xs text-[#7C8CA6] mt-1">{paj.secret.error}</p>
-              )}
-            </div>
-            <div>
-              <dt className="text-[11px] uppercase tracking-wide text-[#7C8CA6]">Last delivery</dt>
-              <dd className="text-sm text-[#0B1E3F]">
-                {paj.events.lastDeliveryAt
-                  ? `${formatDate(paj.events.lastDeliveryAt)}${paj.events.lastDeliveryStatus ? ` · ${paj.events.lastDeliveryStatus}` : ""}`
-                  : "None yet"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] uppercase tracking-wide text-[#7C8CA6]">Last 24 hours</dt>
-              <dd className="text-sm text-[#0B1E3F]">
-                {paj.events.last24h} received
-                {paj.events.failed24h > 0 ? ` · ${paj.events.failed24h} failed` : ""}
-              </dd>
-            </div>
-          </dl>
-
-          {paj.registration.url && !paj.registration.matchesTarget && (
-            <p className="text-xs text-amber-700">
-              Paj is currently pointed at <span className="font-mono">{paj.registration.url}</span>,
-              not this deployment. Reconnect to move it.
-            </p>
-          )}
-
-          <div className="flex items-center gap-3 flex-wrap pt-1">
-            <button
-              onClick={() => runPajAction("register")}
-              disabled={pajAction !== null || !paj.target.public}
-              className="btn-3d btn-3d--sm"
-            >
-              {pajAction === "register"
-                ? "Connecting…"
-                : paj.registration.matchesTarget
-                  ? "Reconnect"
-                  : "Connect webhook"}
-            </button>
-            <button
-              onClick={() => runPajAction("test")}
-              disabled={pajAction !== null || !paj.registration.url}
-              className="btn-3d btn-3d--sm btn-3d--neutral"
-            >
-              {pajAction === "test" ? "Sending…" : "Send test delivery"}
-            </button>
-            {pajMessage && <span className="text-xs text-emerald-700">{pajMessage}</span>}
-            {pajError && <span className="text-xs text-red-600">{pajError}</span>}
-          </div>
-
-          <p className="text-[11px] text-[#7C8CA6]">
-            Connecting points Paj&apos;s ramp webhook at this deployment and stores the signing secret
-            it returns. The test posts a signed sample order — a green result proves this endpoint
-            verifies real deliveries.
-          </p>
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-      )}
-
-      {!loading && events.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#E5E9F2] bg-white px-5 py-8 text-center text-sm text-[#7C8CA6]">
-          No webhook events recorded yet.
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-[#E5E9F2] bg-white divide-y divide-[#F2F4F8]">
-          {events.map((ev) => (
-            <div key={ev.id} className="px-5 py-4 space-y-2">
-              <div className="flex items-center justify-between gap-4 flex-wrap">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-[#0B1E3F]">
-                    {ev.eventType ?? "unknown type"}{" "}
-                    <span className="text-xs font-mono text-[#7C8CA6]">via {ev.source}</span>
+                {paj.events.failed24h > 0 ? (
+                  <StatusChip tone="danger">
+                    {paj.events.failed24h} failed 24h
+                  </StatusChip>
+                ) : null}
+              </>
+            }
+          >
+            <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
+              <div className="min-w-0">
+                <dt className="text-xs text-[#7C8CA6]">Endpoint</dt>
+                <dd className="mt-2 break-all font-mono text-[13px] text-[#0B1E3F]">
+                  {paj.target.url ?? "Not configured"}
+                </dd>
+                {!paj.target.public && paj.target.reason ? (
+                  <p className="mt-2 text-xs leading-relaxed text-amber-700">
+                    {paj.target.reason}
                   </p>
-                  <p className="text-xs text-[#7C8CA6]">
-                    Received {formatDate(ev.createdAt)}
-                    {ev.processedAt && <> · processed {formatDate(ev.processedAt)}</>}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {!ev.signatureOk && <StatusPill value="FAILED" label="Signature failed" />}
-                  <StatusPill value={ev.status} />
-                </div>
+                ) : null}
               </div>
 
-              {ev.processError && <p className="text-xs text-red-600">{ev.processError}</p>}
+              <div className="min-w-0">
+                <dt className="text-xs text-[#7C8CA6]">Signing secret</dt>
+                <dd className="mt-2 text-[13px] text-[#0B1E3F]">
+                  {secretLabel(paj)}
+                  {paj.secret.hint ? (
+                    <span className="font-mono text-[#7C8CA6]">
+                      {" "}
+                      ····{paj.secret.hint}
+                    </span>
+                  ) : null}
+                </dd>
+                {paj.secret.matchesProvider === false ? (
+                  <p className="mt-2 text-xs leading-relaxed text-amber-700">
+                    This doesn&apos;t match the secret Paj has for this key.
+                    Clear PAJ_CASH_WEBHOOK_SECRET and reconnect.
+                  </p>
+                ) : null}
+                {paj.secret.error && paj.secret.source === "missing" ? (
+                  <p className="mt-2 text-xs leading-relaxed text-[#7C8CA6]">
+                    {paj.secret.error}
+                  </p>
+                ) : null}
+              </div>
 
-              {(ev.eventType === "transactions.inbound" || ev.source === "paj") && (
-                <div className="flex items-center gap-3 pt-1">
-                  <button
-                    onClick={() => handleReprocess(ev.id)}
-                    disabled={reprocessingId === ev.id}
-                    className="btn-3d btn-3d--sm btn-3d--neutral"
-                  >
-                    {reprocessingId === ev.id ? "Reprocessing…" : "Reprocess"}
-                  </button>
-                  {resultById[ev.id] && <span className="text-xs text-[#7C8CA6]">{resultById[ev.id]}</span>}
+              <div>
+                <dt className="text-xs text-[#7C8CA6]">Last delivery</dt>
+                <dd className="mt-2 text-[13px] text-[#0B1E3F]">
+                  {paj.events.lastDeliveryAt
+                    ? `${formatDate(paj.events.lastDeliveryAt)}${
+                        paj.events.lastDeliveryStatus
+                          ? ` · ${paj.events.lastDeliveryStatus}`
+                          : ""
+                      }`
+                    : "None yet"}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-xs text-[#7C8CA6]">Last 24 hours</dt>
+                <dd className="mt-2 text-[13px] text-[#0B1E3F]">
+                  {paj.events.last24h} received
+                  {paj.events.failed24h > 0
+                    ? ` · ${paj.events.failed24h} failed`
+                    : ""}
+                </dd>
+              </div>
+            </dl>
+
+            {paj.registration.url && !paj.registration.matchesTarget ? (
+              <p className="mt-6 text-xs leading-relaxed text-amber-700">
+                Paj is pointed at{" "}
+                <span className="font-mono">{paj.registration.url}</span>.{" "}
+                Reconnect to move it.
+              </p>
+            ) : null}
+
+            <div className="mt-8 space-y-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => runPajAction("register")}
+                  disabled={pajAction !== null || !paj.target.public}
+                  className={primaryButtonClass}
+                  style={btn3dPrimaryStyle}
+                >
+                  {pajAction === "register" ? (
+                    <>
+                      <ButtonSpinner />
+                      Connecting…
+                    </>
+                  ) : paj.registration.matchesTarget ? (
+                    "Reconnect"
+                  ) : (
+                    "Connect webhook"
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runPajAction("test")}
+                  disabled={pajAction !== null || !paj.registration.url}
+                  className={secondaryButtonClass}
+                >
+                  {pajAction === "test" ? (
+                    <>
+                      <ButtonSpinner />
+                      Sending…
+                    </>
+                  ) : (
+                    "Send test"
+                  )}
+                </button>
+              </div>
+
+              {pajMessage || pajError ? (
+                <div className="space-y-2">
+                  {pajMessage ? (
+                    <FormMessage tone="success">{pajMessage}</FormMessage>
+                  ) : null}
+                  {pajError ? (
+                    <FormMessage tone="error">{pajError}</FormMessage>
+                  ) : null}
                 </div>
-              )}
+              ) : null}
             </div>
-          ))}
-        </div>
-      )}
+          </SettingsSection>
+        ) : null}
+
+        <SettingsSection title="Recent deliveries">
+          {eventsLoading ? (
+            <EventsSkeleton />
+          ) : events.length === 0 ? (
+            <p className="text-sm text-[#7C8CA6]">No events yet.</p>
+          ) : (
+            <div className="divide-y divide-[#F2F4F8]">
+              {events.map((ev) => {
+                const result = resultById[ev.id];
+                const showReprocess =
+                  ev.eventType === "transactions.inbound" || ev.source === "paj";
+
+                return (
+                  <div key={ev.id} className="py-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <p className="text-[13px] font-medium text-[#0B1E3F]">
+                            {ev.eventType ?? "Unknown event"}
+                          </p>
+                          <span className="font-mono text-[11px] text-[#7C8CA6]">
+                            {ev.source}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#7C8CA6]">
+                          {formatDate(ev.createdAt)}
+                          {ev.processedAt ? (
+                            <> · Processed {formatDate(ev.processedAt)}</>
+                          ) : null}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                        {!ev.signatureOk ? (
+                          <StatusChip tone="danger">Signature failed</StatusChip>
+                        ) : null}
+                        <StatusChip tone={eventTone(ev.status)}>
+                          {ev.status}
+                        </StatusChip>
+                      </div>
+                    </div>
+
+                    {ev.processError ? (
+                      <p className="mt-3 text-xs leading-relaxed text-red-600">
+                        {ev.processError}
+                      </p>
+                    ) : null}
+
+                    {showReprocess ? (
+                      <div className="mt-4 flex flex-wrap items-center gap-4">
+                        <button
+                          type="button"
+                          onClick={() => handleReprocess(ev.id)}
+                          disabled={reprocessingId === ev.id}
+                          className={secondaryButtonClass}
+                        >
+                          {reprocessingId === ev.id ? (
+                            <>
+                              <ButtonSpinner />
+                              Reprocessing…
+                            </>
+                          ) : (
+                            "Reprocess"
+                          )}
+                        </button>
+                        {result ? (
+                          <p
+                            className={`text-xs leading-relaxed ${
+                              result.toLowerCase().includes("failed")
+                                ? "text-red-600"
+                                : "text-[#7C8CA6]"
+                            }`}
+                          >
+                            {result}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </SettingsSection>
+      </SettingsStack>
     </div>
   );
 }

@@ -31,6 +31,45 @@ function formatUsdc3(decimalString: string): string {
   return `${negative ? "-" : ""}${grouped}${trimmedFrac ? `.${trimmedFrac}` : ""}`;
 }
 
+function truncateAddress(address: string): string {
+  if (address.length <= 12) return address;
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+function BalanceStat({
+  label,
+  value,
+  tooltip,
+  note,
+}: {
+  label: string;
+  value: string;
+  tooltip?: React.ReactNode;
+  note?: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center gap-1.5 text-xs text-[#7C8CA6]">
+        <span>{label}</span>
+        {tooltip ? <InfoTooltip>{tooltip}</InfoTooltip> : null}
+      </div>
+      <p className="mt-3 flex items-center gap-2 text-[26px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] tabular-nums sm:text-[28px]">
+        <Image
+          src="/usdc.png"
+          alt="USDC"
+          width={20}
+          height={20}
+          className="h-5 w-5 shrink-0 rounded-full"
+        />
+        <span className="break-all">{value}</span>
+      </p>
+      {note ? (
+        <p className="mt-2 text-xs text-[#7C8CA6]">{note}</p>
+      ) : null}
+    </div>
+  );
+}
+
 export default async function WalletPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.orgId) redirect("/login");
@@ -76,208 +115,254 @@ export default async function WalletPage() {
   const readIncomplete = !reconciliation.complete;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="text-xl font-semibold text-[#0B1E3F]">Wallet</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {wallet ? (
-            <>
-              <DepositButton address={wallet.arcAddress} />
-           
-              <Link
-                href="/wallet/unified-balance/deposit"
-                className="btn-3d btn-3d--sm btn-3d--secondary"
-                style={secondaryBtnStyle}
-              >
-                Fund Unified Balance
-              </Link>
-              <WithdrawUnifiedButton
-                buckets={bucketBalances}
-                confirmed={ubConfirmed ?? "0"}
-              />
-              <Link href="/wallet/transfer" className="btn-3d btn-3d--sm" style={sendBtnStyle}>
-                Send
-              </Link>
-            </>
-          ) : (
-            <CreateWalletButton />
-          )}
-        </div>
-      </div>
-
-      {wallet ? (
-        <div className="rounded-2xl border border-[#E5E9F2] bg-white p-5 space-y-4">
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <div className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2 inline-flex items-center gap-1.5">
-                Deposit address
-                <InfoTooltip>
-                  Also accepts USDC directly on Ethereum Sepolia, Base Sepolia, and Arbitrum
-                  Sepolia - deposits on any of these are detected and added to your balance
-                  automatically, usually within a few minutes.
-                </InfoTooltip>
-              </div>
-              <p className="md:text-sm text-sm font-mono text-[#0B1E3F] break-all">{wallet.arcAddress}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <CopyAddressButton address={wallet.arcAddress} />
-            </div>
+    <div className="mx-auto w-full max-w-[1000px] pb-16 pt-2 sm:pt-4">
+      {/* Identity header */}
+      <header className="flex flex-wrap items-center justify-between gap-5">
+        <div className="flex min-w-0 items-center gap-5">
+          <div
+            aria-hidden="true"
+            className="h-14 w-14 shrink-0 rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle at 35% 30%, #F5EAF6 0%, #DCC4E6 45%, #B18BC7 100%)",
+            }}
+          />
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <h1 className="text-[26px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] sm:text-[30px]">
+              {wallet ? truncateAddress(wallet.arcAddress) : "Wallet"}
+            </h1>
+            {wallet ? (
+              <>
+                <CopyAddressButton address={wallet.arcAddress} />
+                
+              </>
+            ) : null}
           </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-[#F2F4F8]">
-            <div>
-              <p className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2">Ledger total (buckets)</p>
-              <p className="md:text-lg text-sm font-semibold text-[#0B1E3F] tabular-nums inline-flex items-center gap-1.5">
-                <Image
-                  src="/usdc.png"
-                  alt="USDC"
-                  width={15}
-                  height={15}
-                  className="rounded-full shrink-0"
-                />
-                {formatUsdc3(ledgerTotal)}
-              </p>
-            </div>
-            <div>
-              <p className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2">Onchain USDC (Arc)</p>
-              <p className="md:text-lg text-sm font-semibold text-[#0B1E3F] tabular-nums inline-flex items-center gap-1.5">
-                <Image
-                  src="/usdc.png"
-                  alt="USDC"
-                  width={15}
-                  height={15}
-                  className="rounded-full shrink-0"
-                />
-                {onchainUsdc !== null ? formatUsdc3(onchainUsdc) : "—"}
-              </p>
-            </div>
-            <div>
-              <div className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2 inline-flex items-center gap-1.5">
-                Unified Balance
-                <InfoTooltip>
-                  USDC deposited into Circle Gateway. This is what funds cross-chain sends
-                  (Ethereum, Base, Arbitrum, HyperEVM). Plain onchain USDC is not spendable
-                  cross-chain until you fund Unified Balance. It lives outside your buckets.
-                </InfoTooltip>
-              </div>
-              <p className="md:text-lg text-sm font-semibold text-[#0B1E3F] tabular-nums flex items-center gap-1.5">
-                <Image
-                  src="/usdc.png"
-                  alt="USDC"
-                  width={15}
-                  height={15}
-                  className="rounded-full shrink-0"
-                />
-                {ubConfirmed !== null ? formatUsdc3(ubConfirmed) : "—"}
-              </p>
-              {ubPending !== null && ubPending !== "0" && ubPending !== "0.000000" && (
-                <p className="md:text-sm text-xs text-[#7C8CA6] mt-1">
-                  + {formatUsdc3(ubPending)} pending
-                </p>
-              )}
-            </div>
-            <div>
-              <div className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2 inline-flex items-center gap-1.5">
-                Total controlled
-                <InfoTooltip>
-                  Arc plain + Unified Balance + plain USDC on every other connected chain.
-                  This is the total the reconciliation job verifies your buckets against.
-                </InfoTooltip>
-              </div>
-              <p className="md:text-lg text-sm font-semibold text-[#0B1E3F] tabular-nums flex items-center gap-1.5">
-                <Image
-                  src="/usdc.png"
-                  alt="USDC"
-                  width={15}
-                  height={15}
-                  className="rounded-full shrink-0"
-                />
-                {totalControlled !== null ? formatUsdc3(totalControlled) : "—"}
-              </p>
-            </div>
-          </div>
-
-
-
-          {hasDrift && (
-            <div
-              className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${
-                fundsMissing || readIncomplete
-                  ? "border-amber-200 bg-amber-50 text-amber-800"
-                  : "border-sky-200 bg-sky-50 text-sky-800"
-              }`}
-            >
-              {readIncomplete ? (
-                <>
-                  We couldn&apos;t verify every balance right now
-                  {reconciliation.errors.length ? ` (${reconciliation.errors.length} read error${reconciliation.errors.length === 1 ? "" : "s"})` : ""}.
-                  Your buckets are unchanged; the reconciliation job will retry automatically.
-                </>
-              ) : fundsMissing ? (
-                <>
-                  Your buckets are ahead of Arc by{" "}
-                  <strong>{formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC</strong>, and that
-                  amount isn&apos;t in Unified Balance or on any connected chain. Our team has been
-                  notified - please don&apos;t move more funds until this is resolved.
-                </>
-              ) : fundsOutsideSettlement ? (
-                <>
-                  Your buckets differ from Arc by{" "}
-                  <strong>{formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC</strong>. The money is
-                  safely in {reconciliation.unifiedConfirmed !== null && reconciliation.unifiedConfirmed > 0n
-                    ? "Unified Balance / another connected chain"
-                    : "another connected chain"}
-                  ; the reconciliation job will align the buckets automatically within a few
-                  minutes. Total controlled: <strong>{totalControlled !== null ? formatUsdc3(totalControlled) : "—"} USDC</strong>.
-                </>
-              ) : (
-                <>
-                  Arc holds{" "}
-                  <strong>{formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC</strong> more than your
-                  buckets. The reconciliation job is booking the difference now.
-                </>
-              )}
-            </div>
-          )}
         </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-[#E5E9F2] bg-white px-5 py-8 text-center text-sm text-[#7C8CA6]">
-          <p>No wallet has been provisioned for this organization yet.</p>
-          <p className="mt-1">Create one to start sending and receiving USDC.</p>
-          <CreateWalletButton className="mt-4" />
-        </div>
-      )}
+      </header>
 
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-[#0B1E3F]">Buckets</h2>
-          <Link href="/wallet/transfers" className="text-sm font-medium text-[#2A5CE6] hover:underline">
-            View transfers
-          </Link>
-        </div>
-        {bucketBalances.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E5E9F2] bg-white px-5 py-6 text-center text-sm text-[#7C8CA6]">
-            No buckets yet.
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-[#E5E9F2] bg-white divide-y divide-[#F2F4F8]">
-            {bucketBalances.map((b) => (
-              <Link
-                key={b.id}
-                href={`/buckets/${b.id}`}
-                className="flex items-center justify-between px-5 py-3.5 hover:bg-[#F7F8FB] transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="md:text-sm text-xs font-medium text-[#0B1E3F]">{b.name}</span>
-                  <StatusPill value={b.type} />
+      {/* Tabs */}
+      <nav
+        aria-label="Wallet sections"
+        className="mt-12 flex items-center gap-8 border-b border-[#E5E9F2]"
+      >
+        <span
+          aria-current="page"
+          className="-mb-px border-b-2 border-[#2A5CE6] pb-3 text-sm font-medium text-[#2A5CE6]"
+        >
+          Overview
+        </span>
+        <Link
+          href="/wallet/transfers"
+          className="-mb-px border-b-2 border-transparent pb-3 text-sm text-[#7C8CA6] transition-colors hover:text-[#0B1E3F]"
+        >
+          Transfers
+        </Link>
+      </nav>
+
+      <div className="mt-12 space-y-14">
+        {wallet ? (
+          <>
+            <section>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                <h2 className="text-lg font-medium tracking-[-0.01em] text-[#0B1E3F]">
+                  Balances
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <DepositButton address={wallet.arcAddress} />
+                  <Link
+                    href="/wallet/unified-balance/deposit"
+                    className="btn-3d btn-3d--sm btn-3d--secondary"
+                    style={secondaryBtnStyle}
+                  >
+                    Fund Unified Balance
+                  </Link>
+                  <WithdrawUnifiedButton
+                    buckets={bucketBalances}
+                    confirmed={ubConfirmed ?? "0"}
+                  />
+                  <Link
+                    href="/wallet/transfer"
+                    className="btn-3d btn-3d--sm"
+                    style={sendBtnStyle}
+                  >
+                    Send
+                  </Link>
                 </div>
-                <span className="md:text-sm text-sm font-semibold text-[#0B1E3F] tabular-nums">
-                  {formatMoney(b.balance)}
-                </span>
-              </Link>
-            ))}
-          </div>
+              </div>
+
+              <div className="rounded-2xl border border-[#E5E9F2] bg-white">
+                
+
+                <div className="grid gap-x-12 gap-y-10 px-6 py-8 sm:grid-cols-2 sm:px-9 sm:py-10">
+                  <BalanceStat
+                    label="Ledger total (buckets)"
+                    value={formatUsdc3(ledgerTotal)}
+                  />
+                  <BalanceStat
+                    label="Onchain USDC (Arc)"
+                    value={onchainUsdc !== null ? formatUsdc3(onchainUsdc) : "—"}
+                  />
+                  <BalanceStat
+                    label="Unified Balance"
+                    value={ubConfirmed !== null ? formatUsdc3(ubConfirmed) : "—"}
+                    tooltip={
+                      <>
+                        USDC deposited into Circle Gateway. This is what funds
+                        cross-chain sends (Ethereum, Base, Arbitrum, HyperEVM).
+                        Plain onchain USDC is not spendable cross-chain until
+                        you fund Unified Balance. It lives outside your buckets.
+                      </>
+                    }
+                    note={
+                      ubPending !== null &&
+                      ubPending !== "0" &&
+                      ubPending !== "0.000000"
+                        ? `+ ${formatUsdc3(ubPending)} pending`
+                        : undefined
+                    }
+                  />
+                  <BalanceStat
+                    label="Total controlled"
+                    value={
+                      totalControlled !== null
+                        ? formatUsdc3(totalControlled)
+                        : "—"
+                    }
+                    tooltip={
+                      <>
+                        Arc plain + Unified Balance + plain USDC on every other
+                        connected chain. This is the total the reconciliation
+                        job verifies your buckets against.
+                      </>
+                    }
+                  />
+                </div>
+              </div>
+
+              {hasDrift && (
+                <div
+                  className={`mt-5 rounded-2xl border px-6 py-4 text-[13px] leading-relaxed ${
+                    fundsMissing || readIncomplete
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-[#E5E9F2] bg-white text-[#3E4A6B]"
+                  }`}
+                >
+                  {readIncomplete ? (
+                    <>
+                      We couldn&apos;t verify every balance right now
+                      {reconciliation.errors.length
+                        ? ` (${reconciliation.errors.length} read error${reconciliation.errors.length === 1 ? "" : "s"})`
+                        : ""}
+                      . Your buckets are unchanged; the reconciliation job will
+                      retry automatically.
+                    </>
+                  ) : fundsMissing ? (
+                    <>
+                      Your buckets are ahead of Arc by{" "}
+                      <strong>
+                        {formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC
+                      </strong>
+                      , and that amount isn&apos;t in Unified Balance or on any
+                      connected chain. Our team has been notified - please
+                      don&apos;t move more funds until this is resolved.
+                    </>
+                  ) : fundsOutsideSettlement ? (
+                    <>
+                      Your buckets differ from Arc by{" "}
+                      <strong>
+                        {formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC
+                      </strong>
+                      . The money is safely in{" "}
+                      {reconciliation.unifiedConfirmed !== null &&
+                      reconciliation.unifiedConfirmed > 0n
+                        ? "Unified Balance / another connected chain"
+                        : "another connected chain"}
+                      ; the reconciliation job will align the buckets
+                      automatically within a few minutes. Total controlled:{" "}
+                      <strong>
+                        {totalControlled !== null
+                          ? formatUsdc3(totalControlled)
+                          : "—"}{" "}
+                        USDC
+                      </strong>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Arc holds{" "}
+                      <strong>
+                        {formatUsdc3(driftUsdc!.replace(/^-/, ""))} USDC
+                      </strong>{" "}
+                      more than your buckets. The reconciliation job is booking
+                      the difference now.
+                    </>
+                  )}
+                </div>
+              )}
+            </section>
+          </>
+        ) : (
+          <section>
+            <div className="rounded-2xl border border-[#E5E9F2] bg-white px-6 py-24 text-center">
+              <p className="text-[13px] text-[#7C8CA6]">
+                No wallet has been provisioned for this organization yet.
+              </p>
+              <p className="mt-1 text-[13px] text-[#7C8CA6]">
+                Create one to start sending and receiving USDC.
+              </p>
+              <CreateWalletButton className="mt-5" />
+            </div>
+          </section>
         )}
+
+        <section>
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <h2 className="text-lg font-medium tracking-[-0.01em] text-[#0B1E3F]">
+              Buckets
+            </h2>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
+            {bucketBalances.length === 0 ? (
+              <div className="px-6 py-24 text-center">
+                <p className="text-[13px] text-[#7C8CA6]">No buckets yet.</p>
+              </div>
+            ) : (
+              <>
+                <div className="hidden grid-cols-[minmax(0,1fr)_150px_160px] items-center gap-4 border-b border-[#F2F4F8] px-9 py-3.5 text-[11px] text-[#7C8CA6] md:grid">
+                  <span>Bucket</span>
+                  <span>Type</span>
+                  <span className="text-right">Balance</span>
+                </div>
+                <div className="divide-y divide-[#F2F4F8]">
+                  {bucketBalances.map((b) => (
+                    <Link
+                      key={b.id}
+                      href={`/buckets/${b.id}`}
+                      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-5 transition-colors hover:bg-[#F7F8FB] sm:px-9 md:grid md:grid-cols-[minmax(0,1fr)_150px_160px] md:items-center"
+                    >
+                      <div className="min-w-0">
+                        <span className="text-sm font-medium text-[#0B1E3F]">
+                          {b.name}
+                        </span>
+                        <span className="mt-1 block text-[11px] text-[#7C8CA6] md:hidden">
+                          {b.type}
+                        </span>
+                      </div>
+                      <div className="hidden md:block">
+                        <StatusPill value={b.type} />
+                      </div>
+                      <span className="text-sm font-medium text-[#0B1E3F] tabular-nums md:text-right">
+                        {formatMoney(b.balance)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

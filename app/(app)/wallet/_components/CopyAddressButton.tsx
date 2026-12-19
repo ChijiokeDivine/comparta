@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check, Copy } from "lucide-react";
 
 export default function CopyAddressButton({ address }: { address: string }) {
   const [copied, setCopied] = useState(false);
@@ -17,12 +18,19 @@ export default function CopyAddressButton({ address }: { address: string }) {
   }
 
   return (
-    <button
-      onClick={handleCopy}
-      className="btn-3d btn-3d--sm btn-3d--neutral"
-      aria-label="Copy wallet address"
-    >
-      {copied ? "Copied" : "Copy"}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={handleCopy}
+        aria-label={copied ? "Address copied" : "Copy wallet address"}
+        title={copied ? "Copied" : "Copy address"}
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#7C8CA6] transition-colors hover:bg-[#F2F4F8] hover:text-[#0B1E3F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1E3F]"
+      >
+        {copied ? <Check size={16} /> : <Copy size={16} />}
+      </button>
+      <span className="sr-only" role="status" aria-live="polite">
+        {copied ? "Address copied" : ""}
+      </span>
+    </>
   );
 }

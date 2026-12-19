@@ -6,8 +6,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import SettingsSubNav from "../_components/SettingsSubNav";
 import PajKycPanel from "@/app/components/PajKycPanel";
 import { formatNaira } from "@/lib/config/pajChains";
 import {
@@ -16,9 +14,15 @@ import {
   PAJ_ONRAMP_VERIFY_ABOVE_NGN,
   type PajOnrampLimits,
 } from "@/lib/config/pajLimits";
+import {
+  SettingsPageHeader,
+  SettingsSection,
+  SettingsStack,
+} from "../_components/SettingsUI";
 
 export default function AccountLimitsPage() {
   const [limits, setLimits] = useState<PajOnrampLimits | null>(null);
+  const [verified, setVerified] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,79 +44,54 @@ export default function AccountLimitsPage() {
   const customLimit = limits?.customLimit ?? false;
 
   return (
-    <div className="max-w-lg space-y-6">
-      <h1 className="text-xl font-semibold text-[#0B1E3F]">Settings</h1>
-      <SettingsSubNav active="limits" />
+    <div>
+      <SettingsPageHeader title="Account limits" />
 
-      <div className="space-y-1">
-        <h2 className="text-base font-semibold text-[#0B1E3F]">Account limits</h2>
-        <p className="text-xs leading-relaxed text-[#7C8CA6]">
-          Limits for adding funds to your Comparta wallet with a Nigerian bank
-          transfer, powered by Paj Cash.
-        </p>
-      </div>
+      <SettingsStack>
+        <SettingsSection title="Identity verification">
+          <PajKycPanel embedded onVerified={() => setVerified(true)} />
+        </SettingsSection>
 
-      <PajKycPanel />
+        <SettingsSection title="Bank-transfer deposits">
+          <dl className="max-w-md divide-y divide-[#F2F4F8]">
+            <LimitRow
+              label={customLimit ? "Limit per deposit (custom)" : "Limit per deposit"}
+              value={formatNaira(maxPerOrderNgn)}
+            />
+            <LimitRow
+              label="Verification required above"
+              value={formatNaira(verifyAboveNgn)}
+            />
+            <LimitRow
+              label="Payment window"
+              value={`${PAJ_ONRAMP_PAYMENT_WINDOW_MINUTES} minutes`}
+            />
+          </dl>
 
-      <div className="rounded-2xl border border-[#E5E9F2] bg-white p-5 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-[#0B1E3F]">
-              Bank-transfer deposits (NGN → USDC)
+          {!verified ? (
+            <p className="mt-6 text-xs text-[#7C8CA6]">
+              Verify your identity to raise your limit.
             </p>
-            <p className="mt-0.5 text-xs text-[#7C8CA6]">
-              Paj Cash onramp to your Arc wallet
-            </p>
-          </div>
-          <span className="rounded-full bg-[#F2F4F8] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#7C8CA6]">
-            NGN
-          </span>
-        </div>
+          ) : null}
+        </SettingsSection>
+      </SettingsStack>
+    </div>
+  );
+}
 
-        <dl className="space-y-3 text-sm">
-          <div className="flex items-start justify-between gap-4">
-            <dt className="text-[#3E4A6B]">
-              {customLimit ? "Per-deposit limit" : "Standard limit per deposit"}
-              {customLimit && (
-                <span className="ml-2 rounded-full bg-[#EEF3FF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#2A5CE6]">
-                  Custom
-                </span>
-              )}
-            </dt>
-            <dd className="text-right font-semibold text-[#0B1E3F] tabular-nums">
-              {formatNaira(maxPerOrderNgn)}
-            </dd>
-          </div>
-          <div className="flex items-start justify-between gap-4">
-            <dt className="text-[#3E4A6B]">Identity verification</dt>
-            <dd className="text-right font-semibold text-[#0B1E3F]">
-              Required above {formatNaira(verifyAboveNgn)}
-            </dd>
-          </div>
-          <div className="flex items-start justify-between gap-4">
-            <dt className="text-[#3E4A6B]">Payment window</dt>
-            <dd className="text-right font-semibold text-[#0B1E3F]">
-              {PAJ_ONRAMP_PAYMENT_WINDOW_MINUTES} minutes per order
-            </dd>
-          </div>
-          <div className="flex items-start justify-between gap-4">
-            <dt className="text-[#3E4A6B]">Settlement</dt>
-            <dd className="text-right font-semibold text-[#0B1E3F]">
-              USDC on Arc
-            </dd>
-          </div>
-        </dl>
-
-        <p className="rounded-xl bg-[#FAF9F6] px-4 py-3 text-[11px] leading-relaxed text-[#3E4A6B]">
-          {customLimit
-            ? `Your business has a custom Onramp limit of ${formatNaira(maxPerOrderNgn)} per deposit.`
-            : `Onramp standard limit is ${formatNaira(maxPerOrderNgn)} per deposit.`}{" "}
-          Verify your identity to increase your limit.
-    
-        </p>
-      </div>
-
-      
+function LimitRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-6 py-4">
+      <dt className="text-sm text-[#7C8CA6]">{label}</dt>
+      <dd className="text-right text-sm font-medium text-[#0B1E3F] tabular-nums">
+        {value}
+      </dd>
     </div>
   );
 }

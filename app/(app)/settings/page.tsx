@@ -2,12 +2,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { ChevronRight, ShieldCheck } from "lucide-react";
-import SettingsSubNav from "./_components/SettingsSubNav";
 import { KybPill } from "../_components/Kyb";
 import { formatDate } from "@/app/invoices/_components/format";
+import {
+  ButtonSpinner,
+  FormMessage,
+  SettingsPageHeader,
+  SettingsSection,
+  SettingsStack,
+  Skeleton,
+  btn3dPrimaryStyle,
+  primaryButtonClass,
+  secondaryButtonClass,
+  settingsInputClass,
+} from "./_components/SettingsUI";
 
 interface OrgProfile {
   id: string;
@@ -18,56 +27,34 @@ interface OrgProfile {
   createdAt: string;
 }
 
-function Skeleton({ className = "" }: { className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`animate-pulse rounded-lg bg-[#E5E9F2] ${className}`}
-    />
-  );
+interface OrgResponse {
+  organization?: OrgProfile;
+  error?: string;
 }
 
-function OrganizationSettingsSkeleton({ showWebhooksLink }: { showWebhooksLink: boolean }) {
+function OrganizationSettingsSkeleton() {
   return (
     <div
-      className="max-w-lg space-y-6"
       role="status"
       aria-busy="true"
       aria-label="Loading organization settings"
     >
-      <h1 className="text-xl font-semibold text-[#0B1E3F]">Settings</h1>
-      <SettingsSubNav active="organization" />
-
-      {showWebhooksLink && <Skeleton className="h-4 w-40" />}
-
-      {/* KYB status card */}
-      <div className="rounded-2xl border border-[#E5E9F2] bg-white p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-6 w-20 rounded-full" />
-        </div>
+      <div className="mb-12 sm:mb-14">
+        <Skeleton className="h-6 w-36" />
       </div>
-
-      {/* Legal name card */}
-      <div className="rounded-2xl border border-[#E5E9F2] bg-white p-5 space-y-4">
-        <div>
-          <Skeleton className="h-4 w-36 mb-2" />
-          <Skeleton className="h-[42px] w-full rounded-xl" />
-        </div>
-        <Skeleton className="h-9 w-16 rounded-xl" />
-      </div>
-
-      {/* Username card */}
-      <div className="rounded-2xl border border-[#E5E9F2] bg-white p-5 space-y-3">
-        <Skeleton className="h-4 w-20" />
-        <div className="space-y-1.5">
-          <Skeleton className="h-3 w-full" />
-          <Skeleton className="h-3 w-2/3" />
-        </div>
-        <div className="flex gap-2">
-          <Skeleton className="h-[42px] flex-1 rounded-xl" />
-          <Skeleton className="h-9 w-16 rounded-xl shrink-0" />
-        </div>
+      <div className="space-y-12 sm:space-y-16">
+        {[0, 1, 2].map((i) => (
+          <div key={i}>
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="mt-5 h-5 w-32" />
+            {i > 0 ? (
+              <>
+                <Skeleton className="mt-5 h-10 w-full max-w-sm" />
+                <Skeleton className="mt-5 h-9 w-28" />
+              </>
+            ) : null}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -75,49 +62,99 @@ function OrganizationSettingsSkeleton({ showWebhooksLink }: { showWebhooksLink: 
 
 export default function OrganizationSettingsPage() {
   const { data: session } = useSession();
-  const canEdit = session?.user?.role === "OWNER" || session?.user?.role === "ADMIN";
+  const canEdit =
+    session?.user?.role === "OWNER" || session?.user?.role === "ADMIN";
 
   const [org, setOrg] = useState<OrgProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const [legalName, setLegalName] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [nameSaved, setNameSaved] = useState(false);
 
   const [usernameInput, setUsernameInput] = useState("");
   const [claiming, setClaiming] = useState(false);
   const [usernameError, setUsernameError] = useState<string | null>(null);
 
   useEffect(() => {
-    load();
+    let cancelled = false;
+
+    fetch("/api/org")
+      .then(async (res) => ({
+        ok: res.ok,
+        data: (await res.json().catch(() => null)) as OrgResponse | null,
+      }))
+      .then(({ ok, data }) => {
+        if (cancelled) return;
+        if (!ok || !data?.organization) {
+          setLoadError(data?.error ?? "Failed to load organization");
+          return;
+        }
+        setOrg(data.organization);
+        setLegalName(data.organization.legalName ?? "");
+        setLoadError(null);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError("Failed to load organization");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  function load() {
+  function retryLoad() {
+    setLoading(true);
+    setLoadError(null);
     fetch("/api/org")
-      .then((res) => res.json())
-      .then((data) => {
+      .then(async (res) => ({
+        ok: res.ok,
+        data: (await res.json().catch(() => null)) as OrgResponse | null,
+      }))
+      .then(({ ok, data }) => {
+        if (!ok || !data?.organization) {
+          setLoadError(data?.error ?? "Failed to load organization");
+          return;
+        }
         setOrg(data.organization);
-        setLegalName(data.organization.legalName);
+        setLegalName(data.organization.legalName ?? "");
+        setLoadError(null);
       })
-      .catch(() => setNameError("Failed to load organization"))
+      .catch(() => setLoadError("Failed to load organization"))
       .finally(() => setLoading(false));
   }
 
-  async function handleSaveName(e: React.FormEvent) {
+  async function handleSaveName(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const trimmed = legalName.trim();
+    if (trimmed.length < 2) {
+      setNameError("Legal business name must be at least 2 characters.");
+      return;
+    }
+
     setNameError(null);
+    setNameSaved(false);
     setSavingName(true);
     try {
       const res = await fetch("/api/org", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ legalName: legalName.trim() }),
+        body: JSON.stringify({ legalName: trimmed }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setNameError(data.error ?? "Could not save changes");
+        setNameError(data?.error ?? "Could not save changes");
         return;
       }
-      load();
+      const nextLegalName = data?.organization?.legalName ?? trimmed;
+      setOrg((prev) => (prev ? { ...prev, legalName: nextLegalName } : prev));
+      setLegalName(nextLegalName);
+      setNameSaved(true);
     } catch {
       setNameError("Could not save changes");
     } finally {
@@ -125,24 +162,34 @@ export default function OrganizationSettingsPage() {
     }
   }
 
-  async function handleClaimUsername(e: React.FormEvent) {
+  async function handleClaimUsername(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const candidate = usernameInput.trim();
+    if (!candidate || !org) return;
+
     setUsernameError(null);
-    if (!usernameInput.trim()) return;
+    if (org.kybStatus !== "APPROVED") {
+      setUsernameError(
+        "Your organization must be verified before claiming a username."
+      );
+      return;
+    }
+
     setClaiming(true);
     try {
       const res = await fetch("/api/username/claim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: usernameInput.trim() }),
+        body: JSON.stringify({ username: candidate }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setUsernameError(data.error ?? "Could not claim username");
+        setUsernameError(data?.error ?? "Could not claim username");
         return;
       }
+      const claimed = data?.organization?.username ?? candidate.toLowerCase();
+      setOrg((prev) => (prev ? { ...prev, username: claimed } : prev));
       setUsernameInput("");
-      load();
     } catch {
       setUsernameError("Could not claim username");
     } finally {
@@ -150,115 +197,170 @@ export default function OrganizationSettingsPage() {
     }
   }
 
-  if (loading) {
-    return <OrganizationSettingsSkeleton showWebhooksLink={session?.user?.role === "OWNER"} />;
+  if (loading) return <OrganizationSettingsSkeleton />;
+
+  if (!org) {
+    return (
+      <div>
+        <SettingsPageHeader title="Organization" />
+        <p className="text-sm text-red-600">
+          {loadError ?? "Failed to load organization."}
+        </p>
+        <button
+          type="button"
+          onClick={retryLoad}
+          className="mt-4 text-sm font-medium text-[#0B1E3F] underline underline-offset-4 hover:text-[#3E4A6B]"
+        >
+          Try again
+        </button>
+      </div>
+    );
   }
-  if (!org) return <div className="text-sm text-[#7C8CA6]">Failed to load organization.</div>;
+
+  const verificationDetail = org.kybApprovedAt
+    ? `Approved ${formatDate(org.kybApprovedAt)}`
+    : org.kybStatus === "PENDING"
+      ? "Pending review."
+      : "Contact support if you need help.";
+  const canClaimUsername = org.kybStatus === "APPROVED";
+  const trimmedName = legalName.trim();
 
   return (
-    <div className="max-w-lg space-y-6">
-      <h1 className="text-xl font-semibold text-[#0B1E3F]">Settings</h1>
-      <SettingsSubNav active="organization" />
+    <div>
+      <SettingsPageHeader title="Organization" />
 
-      {session?.user?.role === "OWNER" && (
-        <Link href="/settings/webhooks" className="text-sm font-medium text-[#2A5CE6] hover:underline">
-          View webhook events →
-        </Link>
-      )}
-
-      <div className="rounded-2xl border border-[#E5E9F2] bg-white p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold text-[#0B1E3F]">KYB status</p>
-          <KybPill status={org.kybStatus} />
-        </div>
-        {org.kybApprovedAt && (
-          <p className="text-xs text-[#7C8CA6]">Approved {formatDate(org.kybApprovedAt)}</p>
-        )}
-      </div>
-
-      <Link
-        href="/settings/limits"
-        className="group flex items-center justify-between gap-4 rounded-2xl border border-[#E5E9F2] bg-white p-5 transition-colors hover:border-[#2A5CE6]"
-      >
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF3FF] text-[#2A5CE6]">
-            <ShieldCheck size={17} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-[#0B1E3F]">Account limits</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-[#7C8CA6]">
-              Bank-transfer deposit limits and identity verification.
-            </p>
+      <SettingsStack>
+        <SettingsSection title="Verification">
+          <div className="flex items-center justify-between gap-6">
+            <p className="text-sm text-[#3E4A6B]">{verificationDetail}</p>
+            <span className="shrink-0">
+              <KybPill status={org.kybStatus} />
+            </span>
           </div>
-        </div>
-        <ChevronRight
-          size={17}
-          className="shrink-0 text-[#7C8CA6] transition-transform group-hover:translate-x-0.5 group-hover:text-[#2A5CE6]"
-        />
-      </Link>
+        </SettingsSection>
 
-      <form onSubmit={handleSaveName} className="rounded-2xl border border-[#E5E9F2] bg-white p-5 space-y-4">
-        <div>
-          <label htmlFor="legalName" className="block text-sm font-semibold text-[#0B1E3F] mb-2">
-            Legal business name
-          </label>
-          <input
-            id="legalName"
-            value={legalName}
-            onChange={(e) => setLegalName(e.target.value)}
-            disabled={!canEdit}
-            className="w-full px-4 py-2.5 rounded-xl border border-[#E5E9F2] text-sm text-[#0B1E3F] focus:border-[#2A5CE6] disabled:opacity-50"
-          />
-        </div>
-        {nameError && <p className="text-sm text-red-600">{nameError}</p>}
-        {canEdit && (
-          <button
-            type="submit"
-            disabled={savingName || legalName.trim() === org.legalName}
-            className="btn-3d btn-3d--sm"
-            style={
-              {
-                "--btn-bg": "#2A5CE6",
-                "--btn-bg-hover": "#2450d1",
-                "--btn-edge": "#1A3FA8",
-                "--btn-edge-hover": "#17358f",
-                color: "#ffffff",
-              } as React.CSSProperties
-            }
-          >
-            {savingName ? "Saving…" : "Save"}
-          </button>
-        )}
-      </form>
+        <SettingsSection title="Legal business name">
+          <form onSubmit={handleSaveName} className="max-w-sm space-y-5">
+            <label htmlFor="legalName" className="sr-only">
+              Legal business name
+            </label>
+            <input
+              id="legalName"
+              value={legalName}
+              onChange={(e) => {
+                setLegalName(e.target.value);
+                setNameSaved(false);
+                if (nameError) setNameError(null);
+              }}
+              disabled={!canEdit}
+              minLength={2}
+              maxLength={200}
+              autoComplete="organization"
+              className={settingsInputClass}
+            />
 
-      <form onSubmit={handleClaimUsername} className="rounded-2xl border border-[#E5E9F2] bg-white p-5 space-y-3">
-        <p className="text-sm font-semibold text-[#0B1E3F]">Username</p>
-        {org.username ? (
-          <p className="text-sm text-[#0B1E3F] font-mono">@{org.username}</p>
-        ) : (
-          <>
-            <p className="text-xs text-[#7C8CA6]">
-              Claim a @username so people can send you money without knowing your wallet address.
+            {!canEdit ? (
+              <p className="text-xs text-[#7C8CA6]">
+                Only owners and admins can edit this.
+              </p>
+            ) : null}
+
+            {nameError ? <FormMessage tone="error">{nameError}</FormMessage> : null}
+
+            {canEdit ? (
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="submit"
+                  disabled={
+                    savingName ||
+                    trimmedName.length < 2 ||
+                    trimmedName === org.legalName
+                  }
+                  className={primaryButtonClass}
+                  style={btn3dPrimaryStyle}
+                >
+                  {savingName ? (
+                    <>
+                      <ButtonSpinner />
+                      Saving…
+                    </>
+                  ) : (
+                    "Save"
+                  )}
+                </button>
+                {nameSaved ? (
+                  <FormMessage tone="success">Saved.</FormMessage>
+                ) : null}
+              </div>
+            ) : null}
+          </form>
+        </SettingsSection>
+
+        <SettingsSection title="Comparta username">
+          {org.username ? (
+            <p className="font-mono text-sm font-medium text-[#0B1E3F]">
+              @{org.username}
             </p>
-            <div className="flex gap-2">
-              <input
-                value={usernameInput}
-                onChange={(e) => setUsernameInput(e.target.value)}
-                placeholder="yourbusiness"
-                className="flex-1 px-4 py-2.5 rounded-xl border border-[#E5E9F2] text-sm text-[#0B1E3F] focus:border-[#2A5CE6] disabled:opacity-50"
-              />
+          ) : (
+            <form onSubmit={handleClaimUsername} className="max-w-sm space-y-5">
+              <div className="relative">
+                <label htmlFor="orgUsername" className="sr-only">
+                  Comparta username
+                </label>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-[#7C8CA6]"
+                >
+                  @
+                </span>
+                <input
+                  id="orgUsername"
+                  value={usernameInput}
+                  onChange={(e) => {
+                    setUsernameInput(e.target.value);
+                    if (usernameError) setUsernameError(null);
+                  }}
+                  placeholder="yourbusiness"
+                  disabled={!canClaimUsername || claiming}
+                  minLength={3}
+                  maxLength={20}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className={`${settingsInputClass} pl-8`}
+                />
+              </div>
+
+              {!canClaimUsername ? (
+                <p className="text-xs text-[#7C8CA6]">
+                  Available after verification.
+                </p>
+              ) : null}
+
+              {usernameError ? (
+                <FormMessage tone="error">{usernameError}</FormMessage>
+              ) : null}
+
               <button
                 type="submit"
-                disabled={claiming || !usernameInput.trim()}
-                className="btn-3d btn-3d--sm btn-3d--neutral shrink-0"
+                disabled={
+                  !canClaimUsername || claiming || !usernameInput.trim()
+                }
+                className={secondaryButtonClass}
               >
-                {claiming ? "Claiming…" : "Claim"}
+                {claiming ? (
+                  <>
+                    <ButtonSpinner />
+                    Claiming…
+                  </>
+                ) : (
+                  "Claim"
+                )}
               </button>
-            </div>
-            {usernameError && <p className="text-sm text-red-600">{usernameError}</p>}
-          </>
-        )}
-      </form>
+            </form>
+          )}
+        </SettingsSection>
+      </SettingsStack>
     </div>
   );
 }

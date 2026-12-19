@@ -99,7 +99,7 @@ function StatusBadge({ status }: { status: PajKycView["status"] }) {
   }
   if (status === "OTP_SENT") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF3FF] px-3 py-1 text-[10px] font-semibold text-[#2A5CE6]">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F4F8] px-3 py-1 text-[10px] font-semibold text-[#3E4A6B]">
         <Lock size={13} /> Code sent
       </span>
     );
@@ -334,7 +334,7 @@ export default function PajKycPanel({
         <button
           type="button"
           onClick={() => void load(false)}
-          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#2A5CE6] hover:underline"
+          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1E3F] underline underline-offset-4 hover:text-[#3E4A6B]"
         >
           <RefreshCw size={14} /> Try again
         </button>
@@ -350,14 +350,11 @@ export default function PajKycPanel({
         <div className="min-w-0">
           {!embedded && (
             <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B1E3F]">
-              <ShieldCheck size={16} className="text-[#2A5CE6]" />
+              <ShieldCheck size={16} className="text-[#0B1E3F]" />
               Identity verification
             </h2>
           )}
-          <p className="mt-0.5 text-xs text-[#7C8CA6]">
-            Verified by Paj Cash with your BVN or NIN and a one-time WhatsApp
-            code.
-          </p>
+          <p className="mt-0.5 text-xs text-[#7C8CA6]">Powered by Paj Cash.</p>
         </div>
         <StatusBadge status={status} />
       </div>
@@ -418,7 +415,7 @@ export default function PajKycPanel({
 
       {otpPending && (
         <form onSubmit={handleVerify} className="mt-4 space-y-3">
-          <div className="rounded-xl border border-[#E5EEFF] bg-[#F7FAFF] px-4 py-3 text-xs leading-relaxed text-[#3E4A6B]">
+          <div className="rounded-xl border border-[#E5E9F2] bg-[#F7F8FB] px-4 py-3 text-xs leading-relaxed text-[#3E4A6B]">
             We sent a one-time code to{" "}
             <span className="font-semibold text-[#0B1E3F]">
               {current.maskedPhone ?? "the phone linked to your BVN/NIN"}
@@ -450,7 +447,7 @@ export default function PajKycPanel({
               onChange={(e) => setOtp(digitsOnly(e.target.value, 8))}
               placeholder="Enter code"
               disabled={verifying}
-              className="w-full rounded-xl border border-[#E5E9F2] px-4 py-2.5 text-sm tracking-[0.25em] text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none disabled:opacity-60"
+              className="w-full rounded-xl border border-[#E5E9F2] px-4 py-2.5 text-sm tracking-[0.25em] text-[#0B1E3F] focus:border-[#0B1E3F] focus:outline-none disabled:opacity-60"
             />
           </div>
 
@@ -487,7 +484,7 @@ export default function PajKycPanel({
               type="button"
               onClick={() => void handleResend()}
               disabled={resending || verifying}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2A5CE6] hover:underline disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1E3F] underline underline-offset-4 hover:text-[#3E4A6B] disabled:opacity-60"
             >
               <RefreshCw size={13} className={resending ? "animate-spin" : ""} />
               {resending ? "Sending…" : "Resend code"}
@@ -551,7 +548,7 @@ export default function PajKycPanel({
                 onChange={(e) => setIdNumber(digitsOnly(e.target.value, 11))}
                 placeholder={idType === "BVN" ? "11-digit BVN" : "11-digit NIN"}
                 aria-describedby="paj-kyc-id-help"
-                className="w-full rounded-xl border border-[#E5E9F2] py-2.5 pl-4 pr-11 text-sm tracking-wider text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none"
+                className="w-full rounded-xl border border-[#E5E9F2] py-2.5 pl-4 pr-11 text-sm tracking-wider text-[#0B1E3F] focus:border-[#0B1E3F] focus:outline-none"
               />
               <button
                 type="button"
@@ -574,13 +571,13 @@ export default function PajKycPanel({
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#C6D0E0] accent-[#2A5CE6]"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#C6D0E0] accent-[#0B1E3F]"
             />
             <span className="text-xs leading-relaxed text-[#3E4A6B]">
               I agree to share my {idType} with Paj Cash to verify my identity.
               Paj Cash will send a one-time code to the phone number linked to
               it. See our{" "}
-              <Link href="/terms" className="font-semibold text-[#2A5CE6] hover:underline">
+              <Link href="/terms" className="font-semibold text-[#0B1E3F] underline underline-offset-4">
                 Terms
               </Link>
               .

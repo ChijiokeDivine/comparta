@@ -664,7 +664,9 @@ body {
 }
 [data-theme="dark"] [class~="border-[#EEF2F7]"],
 [data-theme="dark"] [class~="border-[#DCE3F0]"],
-[data-theme="dark"] [class~="border-[#E5EEFF]"] {
+[data-theme="dark"] [class~="border-[#E5EEFF]"],
+[data-theme="dark"] [class~="border-[#EEF4FF]"],
+[data-theme="dark"] [class~="border-[#EEF2FF]"] {
   border-color: #243049 !important;
 }
 [data-theme="dark"] [class~="border-[#0B1E3F]"] {
