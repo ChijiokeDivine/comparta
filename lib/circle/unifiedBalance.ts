@@ -47,11 +47,14 @@
 // Optimism, Polygon, Sei, Sonic, Unichain, World Chain and HyperEVM on
 // mainnet (plus their testnet counterparts). Deposit sources are narrower:
 // only chains whose Developer-Controlled Wallets blockchain code is
-// confirmed (Arc + Ethereum + Base + Arbitrum), see
+// confirmed — Arc, Ethereum, Base, Arbitrum, Avalanche, Optimism and
+// Polygon (plus their testnet counterparts), see
 // DEPOSIT_SOURCE_SUPPORTED_CHAINS below. Solana is in the App Kit enum but
 // is deliberately not wired: this module reads balances by EVM address and
-// the UI validates EVM recipients. Celo and Monad are absent from the enum
-// entirely. Re-check the installed package's enum before adding any of them.
+// the UI validates EVM recipients. Celo and Stellar are deliberately left
+// out of the asset list as well (Stellar is non-EVM; Celo has no Developer-
+// Controlled Wallets code in the installed SDK). Re-check the installed
+// package's enum before adding any of them.
 //
 // NETWORK TYPE: getUnifiedBalance() passes the active network's
 // `networkType` to Gateway (testnet locally/preview, mainnet in
@@ -123,10 +126,10 @@ export function isUnifiedBalanceSupported(chain: Chain): boolean {
  * Subset of UNIFIED_BALANCE_SUPPORTED_CHAINS that Comparta will accept as
  * a DEPOSIT source — i.e. chains where lib/circle/wallets.ts#deriveWalletOnChain
  * can register the org's wallet with a confirmed, unambiguous blockchain
- * code. On testnet this is Arc + the three Sepolia chains; on mainnet it
- * is Arc + Ethereum + Base + Arbitrum. HyperEVM is deliberately excluded:
- * the installed @circle-fin/developer-controlled-wallets SDK has no
- * dedicated HyperEVM entry (only a generic 'EVM-TESTNET' catch-all that
+ * code: Arc + Ethereum, Base, Arbitrum, Avalanche, Optimism and Polygon
+ * (Sepolia/Fuji/Amoy variants on testnet). HyperEVM is deliberately
+ * excluded: the installed @circle-fin/developer-controlled-wallets SDK has
+ * no dedicated HyperEVM entry (only a generic 'EVM-TESTNET' catch-all that
  * couldn't be confirmed to map to HyperEVM specifically), and guessing
  * wrong on a wallet-provisioning call is a worse failure mode than simply
  * not offering it yet.

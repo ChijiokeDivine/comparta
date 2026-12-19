@@ -3,7 +3,6 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import InsightsSubNav from "./_components/InsightsSubNav";
 import SpendOverviewChart, {
   type SpendOverviewPoint,
 } from "./_components/SpendOverviewChart";
@@ -197,8 +196,6 @@ export default function InsightsOverviewPage() {
           ))}
         </div>
       </div>
-
-      <InsightsSubNav active="overview" />
 
       {error && (
         <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">

@@ -152,6 +152,22 @@ const envSchema = z.object({
   ARC_TESTNET_RPC_URL: z.string().optional(),
   ARC_MAINNET_RPC_URL: z.string().optional(),
 
+  // Optional per-chain RPC overrides for the other EVM asset chains. Read by
+  // lib/config/network.ts#getChainRpcUrl for onchain USDC balance reads;
+  // unset chains fall back to their public RPC in evmAssetChains.ts.
+  ETH_MAINNET_RPC: z.string().optional(),
+  BASE_MAINNET_RPC: z.string().optional(),
+  ARBITRUM_MAINNET_RPC: z.string().optional(),
+  AVAX_MAINNET_RPC: z.string().optional(),
+  OPTIMISM_MAINNET_RPC: z.string().optional(),
+  POLYGON_MAINNET_RPC: z.string().optional(),
+  ETH_SEPOLIA_RPC: z.string().optional(),
+  BASE_SEPOLIA_RPC: z.string().optional(),
+  ARBITRUM_SEPOLIA_RPC: z.string().optional(),
+  AVAX_FUJI_RPC: z.string().optional(),
+  OPTIMISM_SEPOLIA_RPC: z.string().optional(),
+  POLYGON_AMOY_RPC: z.string().optional(),
+
   // Operator wallet used by the backend to submit protocol transactions.
   // In production, prefer Circle contract interaction or an HSM-backed
   // signer; the raw PK path is for testnet only.

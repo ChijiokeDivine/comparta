@@ -29,7 +29,13 @@ export type CircleBlockchainCode =
   | "BASE"
   | "BASE-SEPOLIA"
   | "ARB"
-  | "ARB-SEPOLIA";
+  | "ARB-SEPOLIA"
+  | "AVAX"
+  | "AVAX-FUJI"
+  | "OP"
+  | "OP-SEPOLIA"
+  | "MATIC"
+  | "MATIC-AMOY";
 
 /** App Kit chain literal (Send + Unified Balance). */
 export type AppKitChainCode =
@@ -82,6 +88,12 @@ export interface NetworkProfile {
    * (needed to sign a deposit out of that chain). Internal Chain strings.
    */
   readonly depositSourceChains: readonly string[];
+  /**
+   * Curated networks surfaced on the wallet's Assets view (USDC only).
+   * Kept explicit so the asset list doesn't grow just because Gateway adds
+   * another destination chain.
+   */
+  readonly assetChains: readonly string[];
   /** Human labels for every chain above, keyed by internal Chain string. */
   readonly chainLabels: Readonly<Record<string, string>>;
 }
@@ -100,6 +112,12 @@ export const CIRCLE_BLOCKCHAIN_CODES: Readonly<Record<string, CircleBlockchainCo
   BASE_SEPOLIA: "BASE-SEPOLIA",
   ARBITRUM: "ARB",
   ARBITRUM_SEPOLIA: "ARB-SEPOLIA",
+  AVAX: "AVAX",
+  AVAX_FUJI: "AVAX-FUJI",
+  OPTIMISM: "OP",
+  OPTIMISM_SEPOLIA: "OP-SEPOLIA",
+  POLYGON: "MATIC",
+  POLYGON_AMOY: "MATIC-AMOY",
 };
 
 /** Internal Chain → App Kit chain literal, for every chain we can map. */
@@ -161,6 +179,18 @@ const TESTNET_PROFILE: NetworkProfile = {
     "ETH_SEPOLIA",
     "BASE_SEPOLIA",
     "ARBITRUM_SEPOLIA",
+    "AVAX_FUJI",
+    "OPTIMISM_SEPOLIA",
+    "POLYGON_AMOY",
+  ],
+  assetChains: [
+    "ARC_TESTNET",
+    "ETH_SEPOLIA",
+    "BASE_SEPOLIA",
+    "ARBITRUM_SEPOLIA",
+    "AVAX_FUJI",
+    "OPTIMISM_SEPOLIA",
+    "POLYGON_AMOY",
   ],
   chainLabels: {
     ARC_TESTNET: "Arc Testnet",
@@ -204,7 +234,24 @@ const MAINNET_PROFILE: NetworkProfile = {
     "WORLD_CHAIN",
     "HYPEREVM",
   ],
-  depositSourceChains: ["ARC_MAINNET", "ETH_MAINNET", "BASE", "ARBITRUM"],
+  depositSourceChains: [
+    "ARC_MAINNET",
+    "ETH_MAINNET",
+    "BASE",
+    "ARBITRUM",
+    "AVAX",
+    "OPTIMISM",
+    "POLYGON",
+  ],
+  assetChains: [
+    "ARC_MAINNET",
+    "ETH_MAINNET",
+    "BASE",
+    "ARBITRUM",
+    "AVAX",
+    "OPTIMISM",
+    "POLYGON",
+  ],
   chainLabels: {
     ARC_MAINNET: "Arc",
     ETH_MAINNET: "Ethereum",

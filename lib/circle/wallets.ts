@@ -102,7 +102,7 @@ export async function createWalletForOrg(orgId: string): Promise<CreatedWallet> 
 
 /**
  * Registers an org's existing wallet as a signable wallet on ANOTHER
- * chain too, via Circle's deriveWallet — same address, new blockchain.
+ * chain too, via Circle's deriveWallet — same address, new EVM chain.
  * This is the fix for the "deposit works on Arc, fails everywhere else"
  * problem (see lib/circle/unifiedBalance.ts's module docstring): Circle
  * won't sign for an address on a chain it hasn't registered a wallet on,

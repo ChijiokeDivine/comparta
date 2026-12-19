@@ -17,11 +17,13 @@ import { describe, expect, it } from "vitest";
 import {
   applyNetworkEnv,
   describeNetwork,
+  EVM_ASSET_CHAIN_METADATA,
+  getChainRpcUrl,
   resolveAppNetwork,
   resolveNetwork,
   resolveNetworkProfile,
 } from "@/lib/config/network";
-import { NETWORK_PROFILES } from "@/lib/config/networkProfiles";
+import { NETWORK_PROFILES, APPKIT_CHAIN_CODES, CIRCLE_BLOCKCHAIN_CODES } from "@/lib/config/networkProfiles";
 
 const TESTNET_KEY = "TEST_API_KEY:abc123:def456";
 const LIVE_KEY = "LIVE_API_KEY:abc123:def456";
@@ -91,6 +93,52 @@ describe("resolveNetwork", () => {
     expect(testnet.some((c) => mainnet.includes(c))).toBe(false);
     expect(mainnet).toContain("ARC_MAINNET");
     expect(testnet).toContain("ARC_TESTNET");
+  });
+
+  it("wires the seven curated USDC asset chains on both networks", () => {
+    expect(NETWORK_PROFILES.mainnet.assetChains).toEqual([
+      "ARC_MAINNET",
+      "ETH_MAINNET",
+      "BASE",
+      "ARBITRUM",
+      "AVAX",
+      "OPTIMISM",
+      "POLYGON",
+    ]);
+    expect(NETWORK_PROFILES.testnet.assetChains).toEqual([
+      "ARC_TESTNET",
+      "ETH_SEPOLIA",
+      "BASE_SEPOLIA",
+      "ARBITRUM_SEPOLIA",
+      "AVAX_FUJI",
+      "OPTIMISM_SEPOLIA",
+      "POLYGON_AMOY",
+    ]);
+
+    for (const profile of [NETWORK_PROFILES.testnet, NETWORK_PROFILES.mainnet]) {
+      for (const chain of profile.assetChains) {
+        expect(profile.unifiedBalanceChains).toContain(chain);
+        expect(profile.depositSourceChains).toContain(chain);
+        expect(profile.chainLabels[chain]).toBeTruthy();
+        expect(CIRCLE_BLOCKCHAIN_CODES[chain]).toBeTruthy();
+        expect(APPKIT_CHAIN_CODES[chain]).toBeTruthy();
+        expect(EVM_ASSET_CHAIN_METADATA[chain]?.chainId).toBeGreaterThan(0);
+        expect(EVM_ASSET_CHAIN_METADATA[chain]?.usdcAddress).toMatch(/^0x[0-9a-fA-F]{40}$/);
+      }
+    }
+  });
+
+  it("resolves per-chain RPC overrides with public fallbacks", () => {
+    expect(
+      getChainRpcUrl("ETH_MAINNET", { ETH_MAINNET_RPC: "https://alchemy.example/eth" })
+    ).toBe("https://alchemy.example/eth");
+    expect(getChainRpcUrl("ETH_MAINNET", {})).toBe(
+      EVM_ASSET_CHAIN_METADATA.ETH_MAINNET.defaultRpcUrl
+    );
+    expect(getChainRpcUrl("POLYGON", { POLYGON_MAINNET_RPC: "  " })).toBe(
+      EVM_ASSET_CHAIN_METADATA.POLYGON.defaultRpcUrl
+    );
+    expect(getChainRpcUrl("UNKNOWN_CHAIN", {})).toBeNull();
   });
 });
 

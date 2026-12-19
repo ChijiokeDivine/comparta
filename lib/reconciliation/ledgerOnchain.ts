@@ -43,7 +43,12 @@ import { getBalance } from "@/lib/ledger/engine";
 import { getUsdcBalance, getUnifiedUsdcBalance } from "@/lib/circle/wallets";
 import { toSmallestUnit } from "@/lib/circle/amount";
 import { DEPOSIT_SOURCE_SUPPORTED_CHAINS } from "@/lib/circle/unifiedBalance";
-import { getNetworkProfile, resolveAppNetwork } from "@/lib/config/network";
+import {
+  EVM_ASSET_CHAIN_METADATA,
+  getChainRpcUrl,
+  getNetworkProfile,
+  resolveAppNetwork,
+} from "@/lib/config/network";
 import type { Chain, LedgerAccountType } from "@/app/generated/prisma/client";
 
 /** One micro-USDC of tolerance. Anything smaller is not a real discrepancy. */
@@ -105,6 +110,8 @@ export interface OrgReconciliation {
   arcBalanceSource: "circle" | "rpc" | null;
   unifiedConfirmed: bigint | null;
   unifiedPending: bigint | null;
+  /** Per-chain slice of the Unified Balance snapshot (empty when the read failed). */
+  unifiedByChain: { chain: Chain; confirmed: bigint; pending: bigint }[];
   otherChainPlain: ChainPlainPosition[];
   /** arcPlain + unifiedConfirmed + every other chain's plain balance. */
   totalControlled: bigint | null;
@@ -202,6 +209,7 @@ export async function readOrgReconciliation(
   let arcBalanceSource: "circle" | "rpc" | null = null;
   let unifiedConfirmed: bigint | null = null;
   let unifiedPending: bigint | null = null;
+  let unifiedByChain: { chain: Chain; confirmed: bigint; pending: bigint }[] = [];
   const otherChainPlain: ChainPlainPosition[] = [];
 
   if (!wallet) {
@@ -216,7 +224,7 @@ export async function readOrgReconciliation(
       arcBalanceSource = "circle";
     } catch (circleErr) {
       try {
-        arcPlain = await readArcPlainViaRpc(wallet.arcAddress, profile);
+        arcPlain = await readUsdcBalanceViaRpc(wallet.arcAddress, settlementChain);
         arcBalanceSource = "rpc";
         console.warn(
           `[reconciliation] Circle read failed for wallet ${wallet.id}; ` +
@@ -234,16 +242,16 @@ export async function readOrgReconciliation(
       const ub = await getUnifiedUsdcBalance(wallet.arcAddress);
       unifiedConfirmed = ub.totalConfirmed;
       unifiedPending = ub.totalPending;
+      unifiedByChain = ub.byChain;
     } catch (err) {
       errors.push(`Unified Balance read failed: ${errMessage(err)}`);
     }
 
-    // Every other deposit-source chain. A chain with no registration may
-    // still hold funds (they arrived before the wallet was derived, or
-    // derivation silently failed), so includeAll default probes them via
-    // the shared address. Circle reads balances per registered wallet id,
-    // though, so an unregistered chain cannot be probed here — it is
-    // reported as unknown rather than silently treated as zero.
+    // Every other deposit-source chain. Circle reads balances per registered
+    // wallet id; when a chain has no registration yet (or Circle errors) we
+    // fall back to reading the USDC contract at the shared EVM address over
+    // RPC, so a plain balance is never silently reported as unknown just
+    // because derivation is pending.
     const registrations = new Map(wallet.chainRegistrations.map((r) => [r.chain, r]));
     const chainsToCheck = includeAll
       ? DEPOSIT_SOURCE_SUPPORTED_CHAINS.filter((c) => c !== settlementChain)
@@ -251,29 +259,41 @@ export async function readOrgReconciliation(
           .map((r) => r.chain)
           .filter((c) => c !== settlementChain);
 
-    for (const chain of chainsToCheck) {
-      const registration = registrations.get(chain);
-      if (!registration) {
-        // Not derivable/registered: cannot read a per-chain balance through
-        // Circle. Funds could still be there; never pretend that means zero.
-        otherChainPlain.push({
-          chain,
-          balance: null,
-          error: "Wallet not derived on this chain; balance not queryable.",
-        });
-        continue;
-      }
-      try {
-        const raw = await getUsdcBalance(registration.derivedCircleWalletId);
-        otherChainPlain.push({ chain, balance: toBigIntAmount(raw) });
-      } catch (err) {
-        otherChainPlain.push({
-          chain,
-          balance: null,
-          error: errMessage(err),
-        });
-      }
-    }
+    const otherChainPositions = await Promise.all(
+      chainsToCheck.map(async (chain): Promise<ChainPlainPosition> => {
+        const registration = registrations.get(chain);
+        let circleError: unknown = null;
+
+        if (registration) {
+          try {
+            const raw = await getUsdcBalance(registration.derivedCircleWalletId);
+            return { chain, balance: toBigIntAmount(raw) };
+          } catch (err) {
+            circleError = err;
+          }
+        }
+
+        try {
+          const balance = await readUsdcBalanceViaRpc(wallet.arcAddress, chain);
+          if (circleError) {
+            console.warn(
+              `[reconciliation] Circle read failed for wallet ${wallet.id} on ${chain}; ` +
+                `using RPC fallback. Cause: ${errMessage(circleError)}`
+            );
+          }
+          return { chain, balance };
+        } catch (rpcErr) {
+          return {
+            chain,
+            balance: null,
+            error: circleError
+              ? `Circle: ${errMessage(circleError)}; RPC: ${errMessage(rpcErr)}`
+              : errMessage(rpcErr),
+          };
+        }
+      })
+    );
+    otherChainPlain.push(...otherChainPositions);
   }
 
   // totalControlled is only meaningful when every component was read.
@@ -348,6 +368,7 @@ export async function readOrgReconciliation(
     arcBalanceSource,
     unifiedConfirmed,
     unifiedPending,
+    unifiedByChain,
     otherChainPlain,
     totalControlled,
     drift,
@@ -376,17 +397,23 @@ const ERC20_BALANCE_ABI = parseAbi([
 ]);
 
 /**
- * Independent truth read straight from the settlement chain. Used only when
- * Circle's balance endpoint fails — never as the primary path, because
- * Circle is the custodian whose ledger actually moves the funds.
+ * Independent truth read straight from an EVM chain's USDC contract. Used as
+ * a fallback when Circle's balance endpoint fails or the wallet isn't derived
+ * on that chain yet — never as the primary path, because Circle is the
+ * custodian whose ledger actually moves the funds.
  */
-async function readArcPlainViaRpc(
-  address: string,
-  profile: ReturnType<typeof getNetworkProfile>
-): Promise<bigint> {
-  const client = createPublicClient({ transport: http(profile.rpcUrl) });
+async function readUsdcBalanceViaRpc(address: string, chain: Chain): Promise<bigint> {
+  const metadata = EVM_ASSET_CHAIN_METADATA[chain];
+  if (!metadata) {
+    throw new Error(`No USDC contract metadata configured for chain ${chain}.`);
+  }
+  const rpcUrl = getChainRpcUrl(chain);
+  if (!rpcUrl) {
+    throw new Error(`No RPC URL configured for chain ${chain}.`);
+  }
+  const client = createPublicClient({ transport: http(rpcUrl) });
   const raw = await client.readContract({
-    address: profile.usdcAddress,
+    address: metadata.usdcAddress,
     abi: ERC20_BALANCE_ABI,
     functionName: "balanceOf",
     args: [address as `0x${string}`],

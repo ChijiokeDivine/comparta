@@ -27,13 +27,16 @@ const CIRCLE_TO_INTERNAL: Record<string, Chain> = {
   "ARC-TESTNET": "ARC_TESTNET",
   "ETH-SEPOLIA": "ETH_SEPOLIA",
   ETH: "ETH_MAINNET",
-  "MATIC-AMOY": "BASE", // placeholder mapping until a dedicated Polygon enum value exists
+  "MATIC-AMOY": "POLYGON_AMOY",
+  MATIC: "POLYGON",
   SOL: "SOLANA",
   "SOL-DEVNET": "SOLANA",
   BASE: "BASE",
   AVAX: "AVAX",
-  "AVAX-FUJI": "AVAX",
+  "AVAX-FUJI": "AVAX_FUJI",
   ARB: "ARBITRUM",
+  OP: "OPTIMISM",
+  "OP-SEPOLIA": "OPTIMISM_SEPOLIA",
 
   // ── Added for Unified Balance rollout (see module docstring above) ──
   // "BASE-SEPOLIA" and "ARB-SEPOLIA" previously fell through to the

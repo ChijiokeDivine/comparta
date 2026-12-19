@@ -16,9 +16,9 @@ export const CHAIN_TO_CIRCLE_BLOCKCHAIN: Partial<Record<Chain, string>> = {
 };
 
 /**
- * Chains we provision SCAs for so Unified Balance deposit can sign.
- * Network-aware: Sepolia family on testnet, Ethereum/Base/Arbitrum on
- * mainnet, plus the settlement chain (Arc) in both cases.
+ * Chains we provision SCAs for so deposits / sends can sign.
+ * Network-aware: all seven curated asset chains on each network, including
+ * the settlement chain (Arc) in both cases.
  */
 export function getUnifiedBalanceProvisionChains(): Chain[] {
   return getNetworkProfile(resolveAppNetwork()).depositSourceChains as Chain[];

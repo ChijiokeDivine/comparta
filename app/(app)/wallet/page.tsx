@@ -1,19 +1,24 @@
 // app/(app)/wallet/page.tsx
 import Link from "next/link";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
 import { getNetworkProfile, resolveAppNetwork } from "@/lib/config/network";
 import { toDecimalString } from "@/lib/circle/amount";
+import { ensureWalletDerivedOnDepositChains } from "@/lib/circle/wallets";
+import { chainLogo } from "@/lib/config/chainLogos";
 import { readOrgReconciliation } from "@/lib/reconciliation/ledgerOnchain";
 import { formatMoney } from "@/app/invoices/_components/format";
 import { StatusPill } from "@/app/components/StatusPill";
+import AssetReceiveButton from "./_components/AssetReceiveButton";
 import CopyAddressButton from "./_components/CopyAddressButton";
 import CreateWalletButton from "./_components/CreateWalletButton";
 import DepositButton from "./_components/DepositButton";
 import WithdrawUnifiedButton from "./_components/WithdrawUnifiedButton";
 import InfoTooltip from "@/app/components/InfoTooltip";
+import type { Chain } from "@/app/generated/prisma/client";
 import type { Metadata } from "next";
 import Image from "next/image";
 
@@ -74,20 +79,42 @@ export default async function WalletPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.orgId) redirect("/login");
 
+  const networkProfile = getNetworkProfile(resolveAppNetwork());
+
   const [org, wallet, reconciliation] = await Promise.all([
     prisma.organization.findUnique({ where: { id: session.user.orgId }, select: { kybStatus: true } }),
     // Active-chain only: a leftover wallet from another network is unusable
     // here (Circle cannot sign for it), so treat it as "not provisioned".
     prisma.wallet.findFirst({
-      where: { orgId: session.user.orgId, chain: getNetworkProfile(resolveAppNetwork()).chain },
+      where: { orgId: session.user.orgId, chain: networkProfile.chain },
+      include: { chainRegistrations: true },
     }),
     // One source of truth for the whole screen: buckets, live Arc plain,
-    // Unified Balance, other chains, and the resulting drift. Registration-
-    // only chain probes keep this page fast; the background sweep does the
-    // exhaustive check.
-    readOrgReconciliation(session.user.orgId, { includeAllDepositChains: false }),
+    // Unified Balance, plain balances on every asset chain (Circle first,
+    // RPC fallback), and the resulting drift.
+    readOrgReconciliation(session.user.orgId, { includeAllDepositChains: true }),
   ]);
   if (!org) redirect("/login");
+
+  // Existing wallets may predate one of the newly wired asset chains. Derive
+  // them in the background so Circle can sign on those chains (receive ->
+  // Unified Balance sweep / deposits); new wallets are derived at provision.
+  if (wallet) {
+    const registeredChains = new Set(wallet.chainRegistrations.map((r) => r.chain));
+    const needsDerivation = networkProfile.depositSourceChains.some(
+      (chain) => !registeredChains.has(chain as Chain)
+    );
+    if (needsDerivation) {
+      after(() => {
+        ensureWalletDerivedOnDepositChains(wallet.id).catch((err) => {
+          console.warn(
+            `[wallet] Background chain derivation failed for wallet ${wallet.id}`,
+            err
+          );
+        });
+      });
+    }
+  }
 
   const bucketBalances = reconciliation.buckets
     .filter((b) => !b.archived)
@@ -113,6 +140,25 @@ export default async function WalletPage() {
   const fundsOutsideSettlement = reconciliation.fundsLocation === "outside_settlement";
   const fundsMissing = reconciliation.fundsLocation === "missing";
   const readIncomplete = !reconciliation.complete;
+
+  const plainByChain = new Map<Chain, bigint | null>();
+  if (reconciliation.settlementChain) {
+    plainByChain.set(reconciliation.settlementChain, reconciliation.arcPlain);
+  }
+  for (const position of reconciliation.otherChainPlain) {
+    plainByChain.set(position.chain, position.balance);
+  }
+  const unifiedByChain = new Map(reconciliation.unifiedByChain.map((c) => [c.chain, c]));
+  const unifiedReadable = reconciliation.unifiedConfirmed !== null;
+  const assetRows = (networkProfile.assetChains as Chain[]).map((chain) => ({
+    chain,
+    label: networkProfile.chainLabels[chain] ?? chain,
+    logo: chainLogo(chain),
+    plain: plainByChain.has(chain) ? plainByChain.get(chain) ?? null : null,
+    unified: unifiedReadable
+      ? unifiedByChain.get(chain) ?? { chain, confirmed: 0n, pending: 0n }
+      : null,
+  }));
 
   return (
     <div className="mx-auto w-full max-w-[1000px] pb-16 pt-2 sm:pt-4">
@@ -209,9 +255,10 @@ export default async function WalletPage() {
                     tooltip={
                       <>
                         USDC deposited into Circle Gateway. This is what funds
-                        cross-chain sends (Ethereum, Base, Arbitrum, HyperEVM).
-                        Plain onchain USDC is not spendable cross-chain until
-                        you fund Unified Balance. It lives outside your buckets.
+                        cross-chain sends (Ethereum, Base, Arbitrum, Avalanche,
+                        Optimism, Polygon and other supported chains). Plain
+                        onchain USDC is not spendable cross-chain until you
+                        fund Unified Balance. It lives outside your buckets.
                       </>
                     }
                     note={
@@ -300,6 +347,95 @@ export default async function WalletPage() {
                   )}
                 </div>
               )}
+            </section>
+
+            <section>
+              <div className="mb-5">
+                <h2 className="text-lg font-medium tracking-[-0.01em] text-[#0B1E3F]">
+                  Assets
+                </h2>
+                <p className="mt-1 text-xs text-[#7C8CA6]">
+                  USDC across networks. The same address receives on every chain.
+                </p>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
+                <div className="hidden grid-cols-[minmax(0,1fr)_140px_160px_108px] items-center gap-4 border-b border-[#F2F4F8] px-9 py-3.5 text-[11px] text-[#7C8CA6] md:grid">
+                  <span>Asset</span>
+                  <span className="text-right">Onchain</span>
+                  <span className="text-right">Unified balance</span>
+                  <span className="sr-only">Actions</span>
+                </div>
+                <div className="divide-y divide-[#F2F4F8]">
+                  {assetRows.map((asset) => {
+                    const unifiedPending = asset.unified?.pending ?? 0n;
+                    return (
+                      <div
+                        key={asset.chain}
+                        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-5 sm:px-9 md:grid md:grid-cols-[minmax(0,1fr)_140px_160px_108px] md:items-center"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          {asset.logo ? (
+                            <Image
+                              src={asset.logo.src}
+                              alt=""
+                              width={28}
+                              height={28}
+                              unoptimized
+                              className="h-7 w-7 shrink-0 rounded-full object-contain"
+                            />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className="h-7 w-7 shrink-0 rounded-full bg-[#F2F4F8]"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-[#0B1E3F]">USDC</p>
+                            <p className="mt-0.5 text-[11px] text-[#7C8CA6]">
+                              {asset.label}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="text-right">
+                          <span className="block text-[11px] text-[#7C8CA6] md:hidden">
+                            Onchain
+                          </span>
+                          <span className="text-sm font-medium text-[#0B1E3F] tabular-nums">
+                            {asset.plain !== null
+                              ? formatUsdc3(toDecimalString(asset.plain))
+                              : "—"}
+                          </span>
+                        </div>
+
+                        <div className="text-right">
+                          <span className="block text-[11px] text-[#7C8CA6] md:hidden">
+                            Unified balance
+                          </span>
+                          <span className="text-sm font-medium text-[#0B1E3F] tabular-nums">
+                            {asset.unified !== null
+                              ? formatUsdc3(toDecimalString(asset.unified.confirmed))
+                              : "—"}
+                          </span>
+                          {unifiedPending > 0n ? (
+                            <span className="block text-[11px] text-[#7C8CA6]">
+                              + {formatUsdc3(toDecimalString(unifiedPending))} pending
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="flex justify-end">
+                          <AssetReceiveButton
+                            address={wallet.arcAddress}
+                            chain={asset.chain}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </section>
           </>
         ) : (

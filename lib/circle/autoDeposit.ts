@@ -7,7 +7,7 @@
 //   1. runAutoDepositSweep() — a PERIODIC background sweep (see
 //      jobs/workers/unifiedBalanceDeposit.worker.ts) that runs on its own
 //      schedule, independent of any user action. It only ever touches the
-//      three non-Arc chains in AUTO_DEPOSIT_SOURCE_CHAINS.
+//      non-Arc chains in AUTO_DEPOSIT_SOURCE_CHAINS.
 //
 //   2. ensureUnifiedBalanceCovers() — an ON-DEMAND, per-send top-up called
 //      from lib/transfers/sendUnified.ts right before a cross-chain spend.
@@ -40,7 +40,7 @@
 //     contract doesn't change how much the org owns, so
 //     ensureUnifiedBalanceCovers() does NOT record any ledger entry for
 //     the Arc portion - only for genuinely new money pulled in from the
-//     three non-Arc chains, which was never ledger-credited until now.
+//     non-Arc deposit-source chains, which was never ledger-credited until now.
 //
 // HOW DOUBLE-DEPOSITING IS AVOIDED: WalletChainRegistration.
 // cumulativeDepositedAmount tracks the running total already deposited

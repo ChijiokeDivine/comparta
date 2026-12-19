@@ -43,8 +43,10 @@ import {
   type AppNetwork,
   type NetworkProfile,
 } from "./networkProfiles";
+import { EVM_ASSET_CHAIN_METADATA } from "./evmAssetChains";
 
 export * from "./networkProfiles";
+export * from "./evmAssetChains";
 
 export type EnvLike = Record<string, string | undefined>;
 export type NetworkResolutionSource = "ARC_NETWORK" | "VERCEL_ENV" | "default";
@@ -250,6 +252,18 @@ export function applyNetworkEnv(env: EnvLike = process.env): EnvLike {
 /** True when the process is configured for mainnet. */
 export function isMainnet(): boolean {
   return resolveAppNetwork() === "mainnet";
+}
+
+/**
+ * Resolves the server-side RPC URL for one of the EVM asset chains
+ * (lib/config/evmAssetChains.ts). An explicit env override wins over the
+ * chain's public default. Returns null for chains we don't have metadata for.
+ */
+export function getChainRpcUrl(chain: string, env: EnvLike = process.env): string | null {
+  const metadata = EVM_ASSET_CHAIN_METADATA[chain];
+  if (!metadata) return null;
+  const override = env[metadata.rpcEnvVar]?.trim();
+  return override ? override : metadata.defaultRpcUrl;
 }
 
 /**

@@ -21,6 +21,7 @@ import {
   SETTLEMENT_CHAIN_LABEL,
 } from "@/lib/config/clientChains";
 import BankOnrampPanel from "@/app/components/BankOnrampPanel";
+import { chainLogo } from "@/lib/config/chainLogos";
 
 // The bridge panel pulls in App Kit + the viem adapter, so load it only when
 // the "Bridge" tab is opened. Everything else in this modal stays lightweight.
@@ -48,24 +49,6 @@ const BridgeDepositPanel = dynamic(
 // as null on the server, then this flips to true after hydration.
 const emptySubscribe = () => () => {};
 
-// Chain artwork lives in public/chain-logos/. Keys are matched by prefix so
-// the same logo covers both mainnet and testnet enum values (BASE /
-// BASE_SEPOLIA, ETH_MAINNET / ETH_SEPOLIA, …).
-const CHAIN_LOGOS: ReadonlyArray<{
-  prefix: string;
-  src: string;
-  alt: string;
-}> = [
-  { prefix: "ARC_", src: "/chain-logos/arc.svg", alt: "Arc" },
-  { prefix: "ETH_", src: "/chain-logos/ethereum.png", alt: "Ethereum" },
-  { prefix: "BASE", src: "/chain-logos/base.png", alt: "Base" },
-  { prefix: "ARBITRUM", src: "/chain-logos/arbitrum.png", alt: "Arbitrum" },
-];
-
-function chainLogo(chain: string) {
-  return CHAIN_LOGOS.find(({ prefix }) => chain.startsWith(prefix)) ?? null;
-}
-
 type DepositTab = "crypto" | "bridge" | "bank";
 
 interface DepositModalProps {
@@ -90,6 +73,7 @@ export default function DepositModal({
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const selectedChain = chain;
+  const isSettlementChain = selectedChain === SETTLEMENT_CHAIN;
 
   // Reset to the crypto tab when closing so the next open starts on the
   // familiar address/QR view. While a bridge is running, closing is blocked:
@@ -212,7 +196,7 @@ export default function DepositModal({
                 ? "Pay naira from your bank, receive USDC."
                 : tab === "bridge"
                   ? `Move USDC from another chain to ${SETTLEMENT_CHAIN_LABEL}.`
-                  : `Send USDC to your ${SETTLEMENT_CHAIN_LABEL} address.`}
+                  : `Send USDC to your ${displayChain} address.`}
             </p>
           </div>
           <button
@@ -241,32 +225,36 @@ export default function DepositModal({
             >
               Crypto
             </button>
-            <button
-              type="button"
-              onClick={() => setTab("bridge")}
-              disabled={bridgeBusy}
-              aria-pressed={tab === "bridge"}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                tab === "bridge"
-                  ? "bg-[#2A5CE6] text-white"
-                  : "text-[#3E4A6B] hover:bg-white"
-              }`}
-            >
-              Bridge
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("bank")}
-              disabled={bridgeBusy}
-              aria-pressed={tab === "bank"}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                tab === "bank"
-                  ? "bg-[#2A5CE6] text-white"
-                  : "text-[#3E4A6B] hover:bg-white"
-              }`}
-            >
-              Bank transfer
-            </button>
+            {isSettlementChain ? (
+              <button
+                type="button"
+                onClick={() => setTab("bridge")}
+                disabled={bridgeBusy}
+                aria-pressed={tab === "bridge"}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                  tab === "bridge"
+                    ? "bg-[#2A5CE6] text-white"
+                    : "text-[#3E4A6B] hover:bg-white"
+                }`}
+              >
+                Bridge
+              </button>
+            ) : null}
+            {isSettlementChain ? (
+              <button
+                type="button"
+                onClick={() => setTab("bank")}
+                disabled={bridgeBusy}
+                aria-pressed={tab === "bank"}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                  tab === "bank"
+                    ? "bg-[#2A5CE6] text-white"
+                    : "text-[#3E4A6B] hover:bg-white"
+                }`}
+              >
+                Bank transfer
+              </button>
+            ) : null}
           </div>
 
           {tab === "bank" ? (
@@ -327,13 +315,15 @@ export default function DepositModal({
                   <p className="text-[11px] leading-relaxed text-[#3E4A6B]">
                     Other assets or networks can&apos;t be recovered.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setTab("bridge")}
-                    className="text-[11px] font-semibold text-[#2A5CE6] hover:underline"
-                  >
-                    Have USDC on Base or another chain? Bridge it →
-                  </button>
+                  {isSettlementChain ? (
+                    <button
+                      type="button"
+                      onClick={() => setTab("bridge")}
+                      className="text-[11px] font-semibold text-[#2A5CE6] hover:underline"
+                    >
+                      Have USDC on Base or another chain? Bridge it →
+                    </button>
+                  ) : null}
                 </div>
               </div>
             </>
