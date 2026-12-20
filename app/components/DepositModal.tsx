@@ -258,7 +258,7 @@ export default function DepositModal({
                     : "text-[#3E4A6B] hover:bg-white"
                 }`}
               >
-                Bank transfer
+                Bank deposit
               </button>
             ) : null}
           </div>
