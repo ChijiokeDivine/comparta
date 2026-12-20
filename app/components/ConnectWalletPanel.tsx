@@ -761,18 +761,10 @@ export default function ConnectWalletPanel({
         {!hasProvider ? (
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50/70 px-3.5 py-3 text-xs leading-relaxed text-amber-900">
             <Wallet size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>
-              No browser wallet found here. Open this page in a wallet-enabled
-              browser, or use the copy address or QR code options above.
-            </span>
+            <span>No wallet detected. Use the address or QR code instead.</span>
           </div>
         ) : (
           <>
-            <p className="text-xs leading-relaxed text-[#5B6B85]">
-              Connect your wallet to pay {amountLabel}. If your USDC is on
-              another supported chain, we&apos;ll bridge it to{" "}
-              {SETTLEMENT_CHAIN_LABEL} in the same step.
-            </p>
             {error && (
               <div
                 role="alert"
@@ -979,7 +971,7 @@ export default function ConnectWalletPanel({
             <div
               role="listbox"
               aria-label="Pay from network"
-              className="absolute right-0 top-full z-30 mt-2 w-64 max-h-64 overflow-y-auto rounded-xl border border-[#E5E9F2] bg-white p-1.5 shadow-[0_16px_36px_-14px_rgba(11,30,63,0.28)]"
+              className="absolute right-0 top-full z-30 mt-2 w-64 max-h-64 animate-[payPanelIn_.2s_ease-out] overflow-y-auto rounded-xl border border-[#E5E9F2] bg-white p-1.5 motion-reduce:animate-none"
             >
               <p className="px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-[#7C8CA6]">
                 Pay from
@@ -1133,7 +1125,7 @@ export default function ConnectWalletPanel({
         type="button"
         onClick={handlePay}
         disabled={!canPay}
-        className="btn-3d w-full"
+        className="btn-3d w-full active:scale-[0.98]"
         style={PRIMARY_BTN_STYLE}
       >
         {!targetKey
@@ -1142,12 +1134,6 @@ export default function ConnectWalletPanel({
             ? `Switch to ${targetLabel} & pay`
             : `Pay ${youPayDisplay}`}
       </button>
-
-      <p className="text-center text-[11px] leading-relaxed text-[#7C8CA6]">
-        USDC is delivered to the merchant on {SETTLEMENT_CHAIN_LABEL}. Any
-        network or bridge fee is shown above and confirmed in your wallet
-        before you pay.
-      </p>
     </div>
   );
 }

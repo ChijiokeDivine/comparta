@@ -1,23 +1,23 @@
 // app/pay/[slug]/_components/PayLinkWalletPanel.tsx
 //
 // Wallet step on the public payment-link page (app/pay/[slug]). Once a wallet
-// checkout session has been created, this shows everything a payer needs in
-// one place: the session's single-purpose deposit address, a QR code for it,
-// and a lazy-loaded "connect wallet to pay" flow so they don't have to copy
-// anything manually.
+// checkout session exists, this shows the deposit address, its QR code, and a
+// lazy-loaded connect-wallet flow — minimal, one screen, no extra prose.
 "use client";
 
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2 } from "lucide-react";
 import { SETTLEMENT_CHAIN_LABEL } from "@/lib/config/clientChains";
+import { SUPPORTED_CHAIN_MARKS } from "@/lib/config/supportedChains";
 
 const ConnectWalletPanel = dynamic(
   () => import("@/app/components/ConnectWalletPanel"),
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-28 items-center justify-center text-[#7C8CA6]">
+      <div className="flex h-24 items-center justify-center text-[#7C8CA6]">
         <Loader2 size={18} className="animate-spin" aria-hidden="true" />
       </div>
     ),
@@ -119,25 +119,19 @@ export default function PayLinkWalletPanel({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Waiting status */}
-      <div className="flex items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5B6B85]">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2A5CE6] opacity-60 motion-reduce:hidden" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#2A5CE6]" />
-          </span>
-          Waiting for payment
+    <div className="space-y-3.5">
+      <div className="flex items-center justify-center gap-2 text-xs text-[#7C8CA6]">
+        <span className="relative flex h-1.5 w-1.5">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2A5CE6] opacity-60 motion-reduce:hidden" />
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#2A5CE6]" />
         </span>
-        <span className="text-[11px] font-medium tabular-nums text-[#7C8CA6]">
-          {amountLabel} on {SETTLEMENT_CHAIN_LABEL}
-        </span>
+        Waiting for {amountLabel}
       </div>
 
       {/* QR code */}
-      <div className="flex flex-col items-center">
+      <div className="flex justify-center">
         <div
-          className="relative rounded-2xl border border-[#E5E9F2] p-3.5 shadow-[0_14px_36px_-24px_rgba(11,30,63,0.35)]"
+          className="rounded-xl border border-[#E5E9F2] p-3"
           style={{ backgroundColor: "#FFFFFF" }}
         >
           <div
@@ -147,17 +141,14 @@ export default function PayLinkWalletPanel({
             className="h-[208px] w-[208px] overflow-hidden rounded-lg [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
           />
         </div>
-        <p className="mt-2.5 text-center text-[11px] leading-relaxed text-[#7C8CA6]">
-          Scan with your wallet app to pay {amountLabel}.
-        </p>
       </div>
 
-      {/* Address + copy */}
-      <div className="rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] p-3.5">
+      {/* Address */}
+      <div className="rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] p-3">
         <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7C8CA6]">
-          Wallet address · {SETTLEMENT_CHAIN_LABEL}
+          {SETTLEMENT_CHAIN_LABEL} address
         </p>
-        <div className="mt-1.5 flex items-start gap-2">
+        <div className="mt-1 flex items-start gap-2">
           <p className="min-w-0 flex-1 break-all font-mono text-[12px] leading-relaxed text-[#0B1E3F]">
             {address}
           </p>
@@ -166,7 +157,7 @@ export default function PayLinkWalletPanel({
             onClick={handleCopyAddress}
             aria-label={copied ? "Address copied" : "Copy wallet address"}
             title={copied ? "Copied" : "Copy wallet address"}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border bg-white transition-colors ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border bg-white transition-all duration-200 active:scale-90 ${
               copied
                 ? "border-emerald-200 text-emerald-600"
                 : "border-[#E5E9F2] text-[#3E4A6B] hover:border-[#2A5CE6] hover:text-[#2A5CE6]"
@@ -179,37 +170,38 @@ export default function PayLinkWalletPanel({
             )}
           </button>
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-[#7C8CA6]">
-          Send exactly {amountLabel} on {SETTLEMENT_CHAIN_LABEL} to this
-          address.
-        </p>
       </div>
 
       {/* Connect wallet */}
-      <div className="border-t border-dashed border-[#E5E9F2] pt-4">
-        <p className="text-xs font-semibold text-[#0B1E3F]">
-          Connect wallet to pay
-        </p>
-        <p className="mt-0.5 text-[11px] leading-relaxed text-[#7C8CA6]">
-          Let your wallet send the exact amount. If your USDC is on another
-          supported chain, we&apos;ll bridge it to {SETTLEMENT_CHAIN_LABEL} in
-          the same step.
-        </p>
-        <div className="mt-3">
-          <ConnectWalletPanel
-            address={address}
-            amount={amount}
-            amountLabel={amountLabel}
-            onSent={onSent}
-          />
-        </div>
+      <div className="border-t border-dashed border-[#E5E9F2] pt-3.5">
+        <p className="mb-3 text-xs font-semibold text-[#0B1E3F]">Connect wallet</p>
+        <ConnectWalletPanel
+          address={address}
+          amount={amount}
+          amountLabel={amountLabel}
+          onSent={onSent}
+        />
       </div>
 
-      <p className="text-center text-[11px] leading-relaxed text-[#7C8CA6]">
-        Supported chains: {SETTLEMENT_CHAIN_LABEL}, Base, Arbitrum, Optimism,
-        Polygon, Avalanche, Ethereum and more. This page updates automatically
-        once payment is received.
-      </p>
+      {/* Supported chains */}
+      <div
+        className="flex flex-wrap items-center justify-center gap-2 pt-1"
+        role="img"
+        aria-label={`Supported chains: ${SUPPORTED_CHAIN_MARKS.map((chain) => chain.label).join(", ")}`}
+      >
+        {SUPPORTED_CHAIN_MARKS.map((chain) => (
+          <Image
+            key={chain.label}
+            src={chain.logo}
+            alt=""
+            width={16}
+            height={16}
+            unoptimized
+            title={chain.label}
+            className="h-4 w-4 rounded-full object-contain opacity-80"
+          />
+        ))}
+      </div>
     </div>
   );
 }
