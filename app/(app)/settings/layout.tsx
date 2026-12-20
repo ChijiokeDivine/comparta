@@ -1,5 +1,6 @@
 // app/(app)/settings/layout.tsx
 import SettingsSubNav from "./_components/SettingsSubNav";
+import MobileThemeToggle from "./_components/MobileThemeToggle";
 
 export default function SettingsLayout({
   children,
@@ -12,6 +13,7 @@ export default function SettingsLayout({
         <SettingsSubNav />
         <div className="w-full min-w-0 max-w-[560px] rounded-2xl border border-[#E5E9F2] bg-[#F2F4F8] px-4 py-6 sm:px-10 sm:py-10">
           {children}
+          <MobileThemeToggle />
         </div>
       </div>
     </div>

@@ -3,8 +3,9 @@
 
 import { useEffect } from "react";
 import { Sun, Moon, Monitor, X } from "lucide-react";
+import type { ThemeMode } from "./theme";
 
-export type ThemeMode = "light" | "dark" | "system";
+export type { ThemeMode } from "./theme";
 
 const OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", icon: Sun },

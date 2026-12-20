@@ -27,7 +27,8 @@ import {
   CircleUserRound,
 } from "lucide-react";
 import { useHideBalances } from "./HideBalancesProvider";
-import ThemeModal, { type ThemeMode } from "./ThemeModal";
+import ThemeModal from "./ThemeModal";
+import { useTheme } from "./theme";
 
 
 const ROLE_LABEL: Record<UserRole, string> = {
@@ -79,13 +80,7 @@ export default function AppShell({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    if (typeof window === "undefined") return "system";
-    const saved = window.localStorage.getItem("theme");
-    return saved === "light" || saved === "dark" || saved === "system"
-      ? saved
-      : "system";
-  });
+  const { theme, setTheme } = useTheme();
   const [now, setNow] = useState(() => new Date());
 
   // Single source of truth for which sidebar group is expanded. Only one
@@ -131,7 +126,6 @@ export default function AppShell({
     }
 
     apply();
-    window.localStorage.setItem("theme", theme);
 
     if (theme === "system") {
       media.addEventListener("change", apply);

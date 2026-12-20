@@ -18,6 +18,11 @@ export const CHAIN_LOGOS: ReadonlyArray<ChainLogo> = [
   { prefix: "AVAX", src: "/chain-logos/avalanche.png", alt: "Avalanche" },
   { prefix: "OPTIMISM", src: "/chain-logos/optimism.png", alt: "Optimism" },
   { prefix: "POLYGON", src: "/chain-logos/polygon.png", alt: "Polygon" },
+  { prefix: "SEI", src: "/chain-logos/sei.png", alt: "Sei" },
+  { prefix: "SONIC", src: "/chain-logos/sonic.png", alt: "Sonic" },
+  { prefix: "UNICHAIN", src: "/chain-logos/unichain.webp", alt: "Unichain" },
+  { prefix: "WORLD_CHAIN", src: "/chain-logos/worldchain.png", alt: "World Chain" },
+  { prefix: "HYPEREVM", src: "/chain-logos/hyperevm.png", alt: "HyperEVM" },
 ];
 
 export function chainLogo(chain: string): ChainLogo | null {

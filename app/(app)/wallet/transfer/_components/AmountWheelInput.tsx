@@ -29,13 +29,21 @@ function toTokens(source: string): DisplayToken[] {
   });
 }
 
+// Each cell (and the clipping window) is exactly 1.15em tall, so the strip
+// of ten digits is 11.5em. The offset is applied in em rather than % on
+// purpose: a percentage translateY is relative to the strip's own box, and
+// inside a fixed-height flex parent the strip gets stretched down to one
+// cell — which made every wheel shift by only a fraction of a digit and
+// appear stuck on "0". An explicit height + em offset is independent of
+// flex stretching.
+const CELL_EM = 1.15;
+
 function DigitWheel({ digit }: { digit: number }) {
   return (
-    <span className="relative inline-flex h-[1.15em] w-[1ch] shrink-0 justify-center overflow-hidden animate-[wheelEnter_.26s_cubic-bezier(.22,1,.36,1)] motion-reduce:animate-none">
+    <span className="relative inline-flex h-[1.15em] w-[1ch] shrink-0 items-start justify-center overflow-hidden animate-[wheelEnter_.26s_cubic-bezier(.22,1,.36,1)] motion-reduce:animate-none">
       <span
-        className="flex flex-col transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none"
-        // The strip is 10 cells tall, so 10% of its own height is one digit.
-        style={{ transform: `translateY(-${digit * 10}%)` }}
+        className="flex h-[11.5em] shrink-0 flex-col transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none"
+        style={{ transform: `translateY(-${digit * CELL_EM}em)` }}
       >
         {Array.from({ length: 10 }, (_, d) => (
           <span

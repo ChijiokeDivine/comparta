@@ -34,6 +34,24 @@
   from { opacity: 0; transform: translateY(0.35em); }
   to   { opacity: 1; transform: translateY(0); }
 }
+/* Public payment page — subtle entrance + ambient motion */
+@keyframes payRise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes payPanelIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes payPop {
+  0%   { opacity: 0; transform: scale(0.92); }
+  60%  { transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes payDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(20px, -16px, 0) scale(1.07); }
+}
 @keyframes searchPaletteIn {
   from { opacity: 0; transform: translateY(-8px) scale(0.98); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -937,4 +955,50 @@ body {
 /* Keep the wordmark legible on dark surfaces */
 [data-theme="dark"] img[src="/logo.png"] {
   filter: brightness(1.55) saturate(1.1);
+}
+
+/* ==========================================================
+   PRINT — invoice detail (Download PDF via window.print)
+   ========================================================== */
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #invoice-print,
+  #invoice-print * {
+    visibility: visible !important;
+  }
+  #invoice-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+  #invoice-print [class] {
+    box-shadow: none !important;
+  }
+  html[data-theme="dark"] #invoice-print [class~="bg-white"],
+  html[data-theme="dark"] #invoice-print [class~="bg-[#F7F8FB]"] {
+    background-color: #ffffff !important;
+  }
+  html[data-theme="dark"] #invoice-print [class~="text-[#0B1E3F]"] {
+    color: #0b1e3f !important;
+  }
+  html[data-theme="dark"] #invoice-print [class~="text-[#3E4A6B]"] {
+    color: #3e4a6b !important;
+  }
+  html[data-theme="dark"] #invoice-print [class~="text-[#7C8CA6]"] {
+    color: #7c8ca6 !important;
+  }
 }
