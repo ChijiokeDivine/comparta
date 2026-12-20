@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { DashboardKpis } from "@/lib/insights/dashboard/getDashboardSummary";
 import { formatMoney } from "@/app/invoices/_components/format";
 import {
@@ -9,6 +8,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useHideBalances, maskBalance } from "@/app/(app)/_components/HideBalancesProvider"; 
+import ChainTicker from "./ChainTicker";
 
 export default function KpiCards({
   kpis,
@@ -16,8 +16,6 @@ export default function KpiCards({
   kpis: DashboardKpis;
 }) {
   const { hideBalances } = useHideBalances();
-  const pendingTotal =
-    kpis.pendingPayrollApprovals + kpis.overdueInvoices;
   const inflow = Number(kpis.inflow30d);
   const outflow = Number(kpis.outflow30d);
 
@@ -84,32 +82,12 @@ export default function KpiCards({
       <div className="mt-auto pt-6">
         <div className="border-t border-[#EEF2F7]" />
 
-        {/* Pending actions */}
-        <section className="flex items-center justify-between mt-6">
-          <div>
-            <p className="md:text-sm text-xs text-[#7C8CA6]">
-              Pending Actions
-            </p>
-
-            <h3 className="mt-1 md:text-xl text-lg font-semibold text-[#0B1E3F]">
-              {pendingTotal}
-            </h3>
-
-            <p className="mt-1 text-xs text-[#7C8CA6]">
-              {pendingTotal > 0
-                ? `${kpis.pendingPayrollApprovals} payroll · ${kpis.overdueInvoices} invoices`
-                : ""}
-            </p>
-          </div>
-
-          {pendingTotal > 0 && (
-            <Link
-              href="/payroll"
-              className="rounded-full bg-[#EEF4FF] px-4 py-2 text-sm font-medium text-[#2A5CE6] hover:bg-[#E3ECFF] transition-colors"
-            >
-              Review
-            </Link>
-          )}
+        {/* Supported chains */}
+        <section className="mt-6 min-w-0">
+          <p className="md:text-sm text-xs text-[#7C8CA6]">
+            Supported chains
+          </p>
+          <ChainTicker />
         </section>
       </div>
     </div>
