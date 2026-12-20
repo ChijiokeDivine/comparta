@@ -14,11 +14,8 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2, QrCode, Wallet } from "lucide-react";
-import {
-  DEPOSIT_CHAINS,
-  SETTLEMENT_CHAIN_LABEL,
-} from "@/lib/config/clientChains";
-import { chainLogo } from "@/lib/config/chainLogos";
+import { SETTLEMENT_CHAIN_LABEL } from "@/lib/config/clientChains";
+import { SUPPORTED_CHAIN_MARKS } from "@/lib/config/supportedChains";
 
 const ConnectWalletPanel = dynamic(() => import("@/app/components/ConnectWalletPanel"), {
   ssr: false,
@@ -40,11 +37,6 @@ const OPTIONS: Array<{
   { value: "qr", label: "QR code", icon: QrCode },
   { value: "connect", label: "Connect wallet", icon: Wallet },
 ];
-
-const SUPPORTED_CHAINS = DEPOSIT_CHAINS.map((chain) => ({
-  ...chain,
-  logo: chainLogo(chain.value)?.src ?? null,
-}));
 
 const PRIMARY_BTN_STYLE = {
   "--btn-bg": "#2A5CE6",
@@ -282,23 +274,19 @@ export default function WalletPayPanel({
           Supported chains
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {SUPPORTED_CHAINS.map((chain) => (
+          {SUPPORTED_CHAIN_MARKS.map((chain) => (
             <span
-              key={chain.value}
+              key={chain.label}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E9F2] bg-white px-2.5 py-1 text-[11px] font-medium text-[#3E4A6B]"
             >
-              {chain.logo ? (
-                <Image
-                  src={chain.logo}
-                  alt=""
-                  width={14}
-                  height={14}
-                  unoptimized
-                  className="h-3.5 w-3.5 shrink-0 rounded-full object-contain"
-                />
-              ) : (
-                <span className="h-1.5 w-1.5 rounded-full bg-[#C9D4E8]" />
-              )}
+              <Image
+                src={chain.logo}
+                alt=""
+                width={14}
+                height={14}
+                unoptimized
+                className="h-3.5 w-3.5 shrink-0 rounded-full object-contain"
+              />
               {chain.label}
             </span>
           ))}

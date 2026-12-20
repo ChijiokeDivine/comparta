@@ -6,9 +6,11 @@
 // definitions, which should only be pulled into the browser bundle when the
 // bridge panel is actually opened.
 //
-// The source list mirrors the CCTP-v2-capable chains Comparta already knows
-// about in lib/config/networkProfiles.ts. Arc itself is never a source here —
-// on Arc the normal "send to this address" flow is already instant.
+// The source list covers the CCTP-v2-capable chains Comparta supports: the
+// chains wired in lib/config/networkProfiles.ts plus Monad (mainnet) and
+// Monad Testnet, which App Kit's BridgeChain enum supports even though its
+// UnifiedBalanceChain enum doesn't. Arc itself is never a source here — on
+// Arc the normal "send to this address" flow is already instant.
 
 import {
   Arbitrum,
@@ -39,9 +41,16 @@ import {
 import { CLIENT_NETWORK_PROFILE } from "./clientChains";
 import type { AppKitChainCode } from "./networkProfiles";
 
+/**
+ * App Kit bridge chain literal. Every Unified Balance chain is also a CCTP v2
+ * bridge chain; Monad and Monad Testnet are bridge-only in App Kit 1.19 (they
+ * are in its BridgeChain enum, not UnifiedBalanceChain).
+ */
+export type BridgeChainCode = AppKitChainCode | "Monad" | "Monad_Testnet";
+
 export interface BridgeSourceChain {
   /** App Kit chain literal passed to `kit.bridge()` (e.g. "Base"). */
-  readonly chain: AppKitChainCode;
+  readonly chain: BridgeChainCode;
   readonly label: string;
   readonly chainId: number;
   readonly usdcAddress: `0x${string}`;
@@ -71,13 +80,39 @@ interface AppKitChainDefinition {
   };
 }
 
+// @circle-fin/app-kit@1.19 knows Monad (143) and Monad Testnet (10143)
+// internally — both are in its BridgeChain enum and chain registry, and its
+// bridge resolves the "Monad" / "Monad_Testnet" literals — but its
+// `./chains` subpath doesn't re-export those definitions yet. Mirrored from
+// the installed package's chains.mjs so `toSourceChain` can still surface
+// them; drop these once the subpath exports Monad directly.
+const MONAD_CHAIN: AppKitChainDefinition = {
+  chain: "Monad",
+  name: "Monad",
+  chainId: 143,
+  usdcAddress: "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
+  rpcEndpoints: ["https://rpc.monad.xyz"],
+  explorerUrl: "https://monadscan.com/tx/{hash}",
+  nativeCurrency: { name: "Monad", symbol: "MON", decimals: 18 },
+};
+
+const MONAD_TESTNET_CHAIN: AppKitChainDefinition = {
+  chain: "Monad_Testnet",
+  name: "Monad Testnet",
+  chainId: 10143,
+  usdcAddress: "0x534b2f3A21130d7a60830c2Df862319e593943A3",
+  rpcEndpoints: ["https://testnet-rpc.monad.xyz"],
+  explorerUrl: "https://testnet.monadscan.com/tx/{hash}",
+  nativeCurrency: { name: "Monad", symbol: "MON", decimals: 18 },
+};
+
 function toSourceChain(
   definition: AppKitChainDefinition,
   logo: string,
   overrides?: Partial<Pick<BridgeSourceChain, "nativeCurrency">>
 ): BridgeSourceChain {
   return {
-    chain: definition.chain as AppKitChainCode,
+    chain: definition.chain as BridgeChainCode,
     label: definition.name,
     chainId: definition.chainId,
     usdcAddress: definition.usdcAddress as `0x${string}`,
@@ -122,6 +157,7 @@ export const BRIDGE_SOURCE_CHAINS: readonly BridgeSourceChain[] =
         toSourceChain(HyperEVM, "/chain-logos/hyperevm.png"),
         toSourceChain(Sei, "/chain-logos/sei.png"),
         toSourceChain(Sonic, "/chain-logos/sonic.png"),
+        toSourceChain(MONAD_CHAIN, "/chain-logos/monad.png"),
         toSourceChain(Ethereum, "/chain-logos/ethereum.png"),
       ]
     : [
@@ -137,6 +173,7 @@ export const BRIDGE_SOURCE_CHAINS: readonly BridgeSourceChain[] =
         toSourceChain(HyperEVMTestnet, "/chain-logos/hyperevm.png"),
         toSourceChain(SeiTestnet, "/chain-logos/sei.png"),
         toSourceChain(SonicTestnet, "/chain-logos/sonic.png"),
+        toSourceChain(MONAD_TESTNET_CHAIN, "/chain-logos/monad.png"),
         toSourceChain(EthereumSepolia, "/chain-logos/ethereum.png"),
       ];
 

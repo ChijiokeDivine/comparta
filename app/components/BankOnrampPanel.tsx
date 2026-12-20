@@ -53,6 +53,7 @@ const CHAIN_LOGOS: Record<string, string> = {
   ARC: "/chain-logos/arc.svg",
   ETHEREUM: "/chain-logos/ethereum.png",
   BASE: "/chain-logos/base.png",
+  MONAD: "/chain-logos/monad.png",
 };
 
 function sanitizeAmount(value: string): string {

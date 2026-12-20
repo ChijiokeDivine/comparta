@@ -22,5 +22,6 @@ export const SUPPORTED_CHAIN_MARKS: ReadonlyArray<SupportedChainMark> = [
   { label: "HyperEVM", logo: "/chain-logos/hyperevm.png" },
   { label: "Sei", logo: "/chain-logos/sei.png" },
   { label: "Sonic", logo: "/chain-logos/sonic.png" },
+  { label: "Monad", logo: "/chain-logos/monad.png" },
   { label: "Ethereum", logo: "/chain-logos/ethereum.png" },
 ];

@@ -23,6 +23,7 @@ export const CHAIN_LOGOS: ReadonlyArray<ChainLogo> = [
   { prefix: "UNICHAIN", src: "/chain-logos/unichain.webp", alt: "Unichain" },
   { prefix: "WORLD_CHAIN", src: "/chain-logos/worldchain.png", alt: "World Chain" },
   { prefix: "HYPEREVM", src: "/chain-logos/hyperevm.png", alt: "HyperEVM" },
+  { prefix: "MONAD", src: "/chain-logos/monad.png", alt: "Monad" },
 ];
 
 export function chainLogo(chain: string): ChainLogo | null {
