@@ -1,4 +1,4 @@
-// app/invoices/pay/[invoiceId]/_components/ConnectWalletPanel.tsx
+// app/components/ConnectWalletPanel.tsx
 //
 // "Connect wallet" option on the public invoice page. Loaded lazily (only
 // when the payer picks it) because App Kit + the viem adapter are heavy.

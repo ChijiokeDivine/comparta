@@ -20,7 +20,7 @@ import {
 } from "@/lib/config/clientChains";
 import { chainLogo } from "@/lib/config/chainLogos";
 
-const ConnectWalletPanel = dynamic(() => import("./ConnectWalletPanel"), {
+const ConnectWalletPanel = dynamic(() => import("@/app/components/ConnectWalletPanel"), {
   ssr: false,
   loading: () => (
     <div className="flex h-36 items-center justify-center text-[#7C8CA6]">

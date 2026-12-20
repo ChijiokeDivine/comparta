@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Dark mode is driven by the data-theme attribute set from the theme store,
+   so `dark:` utilities line up with the existing [data-theme="dark"] styles. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -673,6 +677,7 @@ body {
 [data-theme="dark"] [class~="bg-[#FBFCFE]"],
 [data-theme="dark"] [class~="bg-[#F9FAFC]"],
 [data-theme="dark"] [class~="bg-[#F2F5FA]"],
+[data-theme="dark"] [class~="bg-[#F3F7FF]"],
 [data-theme="dark"] [class~="bg-[#F7F9FC]"],
 [data-theme="dark"] [class~="bg-[#f7f8f9]"],
 [data-theme="dark"] [class~="bg-[#FAF9F6]"] {
@@ -718,8 +723,46 @@ body {
 [data-theme="dark"] [class~="border-[#0B1E3F]"] {
   border-color: #2f4a7a !important;
 }
-[data-theme="dark"] [class~="border-emerald-200"] {
+[data-theme="dark"] [class~="border-emerald-200"],
+[data-theme="dark"] [class~="border-emerald-200/70"] {
   border-color: rgba(16, 185, 129, 0.35) !important;
+}
+[data-theme="dark"] [class~="border-red-200"],
+[data-theme="dark"] [class~="border-amber-200"],
+[data-theme="dark"] [class~="border-amber-200/70"],
+[data-theme="dark"] [class~="border-amber-100"] {
+  border-color: rgba(245, 158, 11, 0.32) !important;
+}
+[data-theme="dark"] [class~="border-red-200"] {
+  border-color: rgba(239, 68, 68, 0.32) !important;
+}
+[data-theme="dark"] [class~="bg-amber-50/70"] {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+[data-theme="dark"] [class~="bg-emerald-100"] {
+  background-color: rgba(16, 185, 129, 0.2) !important;
+}
+[data-theme="dark"] [class~="bg-rose-50"] {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+[data-theme="dark"] [class~="text-emerald-900"] {
+  color: #a7f3d0 !important;
+}
+[data-theme="dark"] [class~="text-amber-900"],
+[data-theme="dark"] [class~="text-amber-800"] {
+  color: #fde68a !important;
+}
+[data-theme="dark"] [class~="text-rose-600"],
+[data-theme="dark"] [class~="text-rose-500"] {
+  color: #fda4af !important;
+}
+[data-theme="dark"] [class~="text-[#5B6B85]"],
+[data-theme="dark"] [class~="text-[#4B5B76]"] {
+  color: #c3ccde !important;
+}
+[data-theme="dark"] [class~="text-[#8A98B0]"],
+[data-theme="dark"] [class~="text-[#9AA6BC]"] {
+  color: #8b99b3 !important;
 }
 [data-theme="dark"] [class~="divide-[#F2F4F8]"] > :not(:last-child),
 [data-theme="dark"] [class~="divide-[#F2F4F8]"] > :not([hidden]) ~ :not([hidden]) {
