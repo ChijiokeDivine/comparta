@@ -35,6 +35,7 @@ import {
   SETTLEMENT_CHAIN,
 } from "@/lib/config/clientChains";
 import BankPayoutForm from "./_components/BankPayoutForm";
+import AmountWheelInput from "./_components/AmountWheelInput";
 import TransferTypeOptions, {
   type TransferType,
 } from "./_components/TransferTypeOptions";
@@ -755,16 +756,14 @@ export default function TransferForm({
             </div>
             <div className="mt-2 flex items-center justify-center gap-1">
               <span className="text-2xl font-light text-[#C4CDDB]">$</span>
-              <input
-                inputMode="decimal"
+              <AmountWheelInput
                 value={amount}
-                onChange={(e) =>
-                  setAmount(e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1"))
+                onChange={(next) =>
+                  setAmount(next.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1"))
                 }
                 disabled={disabled}
                 placeholder="0.00"
-                aria-label="Amount in USDC"
-                className="w-full max-w-[200px] bg-transparent text-center text-4xl font-semibold tracking-tight text-[#0B1E3F] outline-none placeholder:font-normal placeholder:text-[#D8DEE9] disabled:opacity-50"
+                ariaLabel="Amount in USDC"
               />
               <span className="self-center text-sm font-semibold text-[#7C8CA6]">USDC</span>
             </div>

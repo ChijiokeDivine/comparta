@@ -1,8 +1,8 @@
 // app/(app)/settings/account/page.tsx
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown, Eye, EyeOff } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useFeedback } from "@/app/(app)/_components/FeedbackProvider";
 import {
   ButtonSpinner,
@@ -17,7 +17,6 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
   settingsInputClass,
-  settingsSelectClass,
 } from "../_components/SettingsUI";
 
 const CURRENCY_PICKS = [
@@ -121,6 +120,28 @@ export default function AccountSettingsPage() {
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefsError, setPrefsError] = useState<string | null>(null);
   const [prefsSaved, setPrefsSaved] = useState(false);
+  const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
+  const currencyMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the custom currency dropdown on outside press or Escape, like the
+  // bridge chain picker in the add money modal.
+  useEffect(() => {
+    if (!currencyMenuOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!currencyMenuRef.current?.contains(event.target as Node)) {
+        setCurrencyMenuOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setCurrencyMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [currencyMenuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -380,45 +401,112 @@ export default function AccountSettingsPage() {
 
         <SettingsSection title="Currency">
           <form onSubmit={handleSavePreferences} className="max-w-sm space-y-5">
-            <div className="relative">
+            <div ref={currencyMenuRef} className="relative">
               <label htmlFor="displayCountry" className="sr-only">
                 Currency
               </label>
-              {selectedCountry ? (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base leading-none"
-                >
-                  {selectedCountry.flag}
-                </span>
-              ) : null}
-              <select
+              <button
                 id="displayCountry"
-                value={countryCode}
+                type="button"
+                onClick={() => setCurrencyMenuOpen((open) => !open)}
                 disabled={countriesLoading || savingPrefs}
-                onChange={(e) => {
-                  setCountryCode(e.target.value);
-                  setPrefsSaved(false);
-                  if (prefsError) setPrefsError(null);
-                }}
-                className={`${settingsSelectClass} ${
-                  selectedCountry ? "pl-10" : ""
+                aria-haspopup="listbox"
+                aria-expanded={currencyMenuOpen}
+                className={`flex w-full items-center justify-between gap-3 rounded-lg border bg-white px-4 py-2.5 text-left text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${
+                  currencyMenuOpen
+                    ? "border-[#2A5CE6] ring-2 ring-[#EEF3FF]"
+                    : "border-[#E5E9F2] hover:border-[#C9D4E8]"
                 }`}
               >
-                <option value="" disabled>
-                  {countriesLoading ? "Loading…" : "Select currency"}
-                </option>
-                {currencyOptions.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.flag} {c.currencyCode} — {c.currencyName}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                size={15}
-                className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#7C8CA6]"
-              />
+                {selectedCountry ? (
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 text-base leading-none"
+                    >
+                      {selectedCountry.flag}
+                    </span>
+                    <span className="min-w-0 truncate">
+                      <span className="font-semibold text-[#0B1E3F]">
+                        {selectedCountry.currencyCode}
+                      </span>
+                      <span className="text-[#7C8CA6]">
+                        {" "}
+                        — {selectedCountry.currencyName}
+                      </span>
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-[#7C8CA6]">
+                    {countriesLoading ? "Loading…" : "Select currency"}
+                  </span>
+                )}
+                <ChevronDown
+                  aria-hidden="true"
+                  size={16}
+                  className={`shrink-0 text-[#7C8CA6] transition-transform ${
+                    currencyMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {currencyMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Currency"
+                  className="absolute left-0 right-0 top-full z-30 mt-2 max-h-64 overflow-y-auto rounded-xl border border-[#E5E9F2] bg-white p-1.5 shadow-[0_16px_36px_-14px_rgba(11,30,63,0.28)]"
+                >
+                  {currencyOptions.map((c) => {
+                    const selected = c.code === countryCode;
+                    return (
+                      <button
+                        key={c.code}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          setCountryCode(c.code);
+                          setPrefsSaved(false);
+                          if (prefsError) setPrefsError(null);
+                          setCurrencyMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors ${
+                          selected
+                            ? "bg-[#EEF3FF]"
+                            : "hover:bg-[#F7F8FB]"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 text-base leading-none"
+                        >
+                          {c.flag}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">
+                          <span
+                            className={`font-semibold ${
+                              selected ? "text-[#0B1E3F]" : "text-[#3E4A6B]"
+                            }`}
+                          >
+                            {c.currencyCode}
+                          </span>
+                          <span className="text-[#7C8CA6]">
+                            {" "}
+                            — {c.currencyName}
+                          </span>
+                        </span>
+                        {selected && (
+                          <Check
+                            size={14}
+                            strokeWidth={3}
+                            className="shrink-0 text-[#2A5CE6]"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {prefsError ? <FormMessage tone="error">{prefsError}</FormMessage> : null}
