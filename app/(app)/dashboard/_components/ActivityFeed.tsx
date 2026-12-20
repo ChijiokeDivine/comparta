@@ -6,7 +6,13 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
-  Receipt,
+  BellRing,
+  Eye,
+  FileCheck2,
+  FilePlus2,
+  FileText,
+  FileX2,
+  Send,
   Users,
   Link2,
   Sprout,
@@ -21,12 +27,32 @@ const KIND_META: Record<
 > = {
   onchain_in: { label: "Payment", icon: ArrowDownLeft },
   onchain_out: { label: "Transfer", icon: ArrowUpRight },
-  invoice_event: { label: "Invoice", icon: Receipt },
+  invoice_event: { label: "Invoice", icon: FileText },
   payroll_run: { label: "Payroll", icon: Users },
   payment_link_payment: { label: "Payment link", icon: Link2 },
   savings_execution: { label: "Savings", icon: Sprout },
   allocation_execution: { label: "Allocation", icon: ArrowLeftRight },
 };
+
+// Invoice events each get an icon that matches what actually happened, so
+// "created", "sent" and "viewed" read at a glance instead of sharing one
+// generic receipt glyph. All icons keep the same neutral treatment.
+const INVOICE_EVENT_ICONS: Record<string, LucideIcon> = {
+  CREATED: FilePlus2,
+  SENT: Send,
+  VIEWED: Eye,
+  REMINDER_SENT: BellRing,
+  PAID: FileCheck2,
+  VOID: FileX2,
+};
+
+function iconFor(item: ActivityItem): LucideIcon {
+  if (item.kind === "invoice_event") {
+    const event = INVOICE_EVENT_ICONS[item.status.toUpperCase()];
+    if (event) return event;
+  }
+  return KIND_META[item.kind].icon;
+}
 
 const MAX_VISIBLE = 5;
 
@@ -120,7 +146,7 @@ export default function ActivityFeed({ items }: { items: ActivityItem[] }) {
             <tbody className="divide-y divide-[#F2F4F8] ">
               {visible.map((item) => {
                 const meta = KIND_META[item.kind];
-                const Icon = meta.icon;
+                const Icon = iconFor(item);
                 return (
                   <tr
                     key={item.id}
