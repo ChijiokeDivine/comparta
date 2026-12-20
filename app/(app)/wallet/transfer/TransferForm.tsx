@@ -25,10 +25,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Info,
-  Landmark,
-  Repeat,
   Search,
-  Send,
   X,
 } from "lucide-react";
 import {
@@ -36,6 +33,9 @@ import {
   SETTLEMENT_CHAIN,
 } from "@/lib/config/clientChains";
 import BankPayoutForm from "./_components/BankPayoutForm";
+import TransferTypeOptions, {
+  type TransferType,
+} from "./_components/TransferTypeOptions";
 import { useFeedback } from "@/app/(app)/_components/FeedbackProvider";
 import type { Chain } from "@/app/generated/prisma/client";
 
@@ -59,7 +59,6 @@ interface ResolveResult {
   username: string | null;
 }
 
-type TransferType = "wallet" | "bucket" | "recurring" | "bank";
 type Step = "intent" | "details" | "review" | "success";
 type SheetKind = "from" | "to" | "schedule" | null;
 
@@ -711,38 +710,12 @@ export default function TransferForm({
             
           </div>
 
-          <div className="space-y-2.5">
-            <Option
-              title="To someone"
-              subtitle="@username or wallet address"
-              icon={<Send size={18} strokeWidth={1.9} />}
-              onClick={() => chooseType("wallet")}
-            />
-            <Option
-              title="Between buckets"
-              subtitle="Instant, free, internal"
-              icon={<ArrowRightLeft size={18} strokeWidth={1.9} />}
-              onClick={() => chooseType("bucket")}
-              disabled={disabled || buckets.length < 2}
-              hint={buckets.length < 2 ? "Create a second bucket first" : undefined}
-            />
-            {canManage && (
-              <Option
-                title="On a schedule"
-                subtitle="Repeating transfer"
-                icon={<Repeat size={18} strokeWidth={1.9} />}
-                onClick={() => chooseType("recurring")}
-                disabled={disabled}
-              />
-            )}
-            <Option
-              title="To a Nigerian bank"
-              subtitle="Cash out to naira"
-              icon={<Landmark size={18} strokeWidth={1.9} />}
-              onClick={() => chooseType("bank")}
-              disabled={disabled}
-            />
-          </div>
+          <TransferTypeOptions
+            bucketCount={buckets.length}
+            canManage={canManage}
+            disabled={disabled}
+            onChoose={chooseType}
+          />
         </div>
       )}
 
@@ -1352,42 +1325,6 @@ const PRIMARY_BTN = {
   "--btn-edge-hover": "#17358f",
   color: "#ffffff",
 } as React.CSSProperties;
-
-function Option({
-  title,
-  subtitle,
-  icon,
-  onClick,
-  disabled,
-  hint,
-}: {
-  title: string;
-  subtitle: string;
-  icon: React.ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
-  hint?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex w-full items-center gap-3 rounded-2xl border border-[#E5E9F2] bg-white p-3.5 text-left transition-all hover:border-[#C7D6F5] hover:bg-[#FAFBFE] active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[#E5E9F2] disabled:hover:bg-white"
-    >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B]">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-[#0B1E3F]">{title}</span>
-        <span className="block truncate text-xs text-[#7C8CA6]">
-          {hint ?? subtitle}
-        </span>
-      </span>
-      <ChevronRight size={16} className="shrink-0 text-[#C4CDDB]" />
-    </button>
-  );
-}
 
 function BucketList({
   buckets,

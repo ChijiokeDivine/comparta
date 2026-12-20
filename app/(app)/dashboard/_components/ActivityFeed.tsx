@@ -117,7 +117,7 @@ export default function ActivityFeed({ items }: { items: ActivityItem[] }) {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F2F4F8]">
+            <tbody className="divide-y divide-[#F2F4F8] ">
               {visible.map((item) => {
                 const meta = KIND_META[item.kind];
                 const Icon = meta.icon;

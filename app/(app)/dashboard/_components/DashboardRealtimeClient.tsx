@@ -31,6 +31,7 @@ type Props = {
   initialSummary: DashboardSummary;
   financialActionsDisabled: boolean;
   wallet: Wallet;
+  canManage: boolean;
 };
 
 function formatBalanceHero(decimalString: string): string {
@@ -102,6 +103,7 @@ export default function DashboardRealtimeClient({
   initialSummary,
   financialActionsDisabled,
   wallet,
+  canManage,
 }: Props) {
   const [summary, setSummary] = useState<DashboardSummary>(initialSummary);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -207,6 +209,8 @@ export default function DashboardRealtimeClient({
       <QuickActions
         disabled={financialActionsDisabled}
         wallet={wallet}
+        bucketCount={summary.buckets.length}
+        canManage={canManage}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

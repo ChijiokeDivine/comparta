@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import DepositModal from "@/app/components/DepositModal";
 import { OPEN_SCAN_EVENT } from "@/app/(app)/_components/ScanToPayModal";
+import SendTransferModal from "./SendTransferModal";
 
 interface QuickAction {
   href?: string;
@@ -38,6 +39,9 @@ const BASE_ACTIONS: QuickAction[] = [
 interface QuickActionsProps {
   disabled: boolean;
   wallet?: { arcAddress: string; chain?: string | null } | null;
+  /** Used by the mobile Send sheet to gate options the same way /wallet/transfer does. */
+  bucketCount: number;
+  canManage: boolean;
 }
 
 interface MobileTileProps {
@@ -105,10 +109,18 @@ function MobileTile({
 export default function QuickActions({
   disabled,
   wallet,
+  bucketCount,
+  canManage,
 }: QuickActionsProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [depositOpen, setDepositOpen] = useState(false);
+  // Tie the Send sheet to the pathname it was opened on so it can never
+  // linger if the route changes underneath it (e.g. browser back/forward
+  // restoring dashboard state).
+  const [sendOpenPath, setSendOpenPath] = useState<string | null>(null);
+  const sendOpen = sendOpenPath !== null && sendOpenPath === pathname;
   const [creatingWallet, setCreatingWallet] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [mobileExpanded, setMobileExpanded] = useState(false);
@@ -146,11 +158,19 @@ export default function QuickActions({
     window.dispatchEvent(new Event(OPEN_SCAN_EVENT));
   }
 
-  const mobilePrimary = [
+  // On mobile, Send opens the transfer chooser as a sheet; picking an option
+  // takes over with the full /wallet/transfer page for that option.
+  const mobilePrimary: {
+    label: string;
+    icon: typeof WalletIcon;
+    href?: string;
+    onClick?: () => void;
+    disabled: boolean;
+  }[] = [
     {
       label: "Send",
       icon: ArrowUpRight,
-      href: "/wallet/transfer",
+      onClick: () => setSendOpenPath(pathname),
       disabled,
     },
     {
@@ -172,6 +192,7 @@ export default function QuickActions({
               label={item.label}
               icon={item.icon}
               href={item.href}
+              onClick={item.onClick}
               disabled={item.disabled}
             />
           ))}
@@ -362,6 +383,14 @@ export default function QuickActions({
         onClose={() => setDepositOpen(false)}
         address={wallet?.arcAddress ?? ""}
         chain={wallet?.chain ?? undefined}
+      />
+
+      <SendTransferModal
+        open={sendOpen}
+        onClose={() => setSendOpenPath(null)}
+        disabled={disabled}
+        canManage={canManage}
+        bucketCount={bucketCount}
       />
     </>
   );

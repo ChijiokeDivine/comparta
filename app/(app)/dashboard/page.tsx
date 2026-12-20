@@ -35,12 +35,15 @@ export default async function DashboardPage() {
 
   const summary = await getDashboardSummary(session.user.orgId);
   const financialActionsDisabled = false;
+  const canManage =
+    session.user.role === "OWNER" || session.user.role === "ADMIN";
 
   return (
     <DashboardRealtimeClient
       initialSummary={summary}
       financialActionsDisabled={financialActionsDisabled}
       wallet={wallet}
+      canManage={canManage}
     />
   );
 }
