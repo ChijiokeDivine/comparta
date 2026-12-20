@@ -83,14 +83,20 @@ function PayShell({
   children,
   isDark,
   onToggleTheme,
+  wide = false,
 }: {
   children: ReactNode;
   isDark: boolean;
   onToggleTheme: () => void;
+  wide?: boolean;
 }) {
   return (
     <div className="min-h-screen bg-[#F7F8FB] px-4 py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-[460px] animate-[payRise_.4s_cubic-bezier(.22,1,.36,1)_both] motion-reduce:animate-none">
+      <div
+        className={`mx-auto w-full animate-[payRise_.4s_cubic-bezier(.22,1,.36,1)_both] transition-[max-width] duration-300 ease-out motion-reduce:animate-none motion-reduce:transition-none ${
+          wide ? "max-w-[820px]" : "max-w-[460px]"
+        }`}
+      >
         <header className="mb-5 flex items-center justify-between px-1">
           <Image src="/logo.png" alt="Comparta" height={28} width={100} priority />
           <button
@@ -465,7 +471,7 @@ export default function PayLinkPage() {
     session?.status !== "CONFIRMED";
 
   return (
-    <PayShell isDark={isDark} onToggleTheme={toggleTheme}>
+    <PayShell isDark={isDark} onToggleTheme={toggleTheme} wide={showWalletStep}>
       <div className="overflow-hidden rounded-xl border border-[#E5E9F2] bg-white">
         {/* Header */}
         <div className="px-5 pb-4 pt-5">
@@ -580,9 +586,9 @@ export default function PayLinkPage() {
                 type="button"
                 onClick={handlePayWithWallet}
                 disabled={starting !== null}
-                className="group flex items-center gap-2.5 rounded-xl border border-[#E5E9F2] bg-white p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2A5CE6] hover:bg-[#F3F7FF] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
+                className="group flex items-center gap-2.5 rounded-xl border border-[#E5E9F2] bg-white p-3 text-left transition-colors duration-200 hover:border-[#A0AEC0] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F2F5FA] text-[#3E4A6B] transition-all duration-200 group-hover:scale-105 group-hover:bg-[#EEF4FF] group-hover:text-[#2A5CE6]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F2F5FA] text-[#3E4A6B] transition-colors duration-200 group-hover:bg-[#F2F4F8] group-hover:text-[#0B1E3F]">
                   {starting === "wallet" ? (
                     <Loader2 size={15} className="animate-spin" aria-hidden="true" />
                   ) : (
@@ -598,9 +604,9 @@ export default function PayLinkPage() {
                 type="button"
                 onClick={handlePayWithTransfer}
                 disabled={starting !== null}
-                className="group flex items-center gap-2.5 rounded-xl border border-[#E5E9F2] bg-white p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2A5CE6] hover:bg-[#F3F7FF] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
+                className="group flex items-center gap-2.5 rounded-xl border border-[#E5E9F2] bg-white p-3 text-left transition-colors duration-200 hover:border-[#A0AEC0] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F2F5FA] text-[#3E4A6B] transition-all duration-200 group-hover:scale-105 group-hover:bg-[#EEF4FF] group-hover:text-[#2A5CE6]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F2F5FA] text-[#3E4A6B] transition-colors duration-200 group-hover:bg-[#F2F4F8] group-hover:text-[#0B1E3F]">
                   {starting === "transfer" ? (
                     <Loader2 size={15} className="animate-spin" aria-hidden="true" />
                   ) : (

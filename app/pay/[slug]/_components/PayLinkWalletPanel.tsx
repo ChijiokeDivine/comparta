@@ -1,8 +1,8 @@
 // app/pay/[slug]/_components/PayLinkWalletPanel.tsx
 //
 // Wallet step on the public payment-link page (app/pay/[slug]). Once a wallet
-// checkout session exists, this shows the deposit address, its QR code, and a
-// lazy-loaded connect-wallet flow — minimal, one screen, no extra prose.
+// checkout session exists, this shows the deposit address + QR on the left and
+// the lazy-loaded connect-wallet flow on the right (stacking on mobile).
 "use client";
 
 import dynamic from "next/dynamic";
@@ -119,19 +119,11 @@ export default function PayLinkWalletPanel({
   }
 
   return (
-    <div className="space-y-3.5">
-      <div className="flex items-center justify-center gap-2 text-xs text-[#7C8CA6]">
-        <span className="relative flex h-1.5 w-1.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2A5CE6] opacity-60 motion-reduce:hidden" />
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#2A5CE6]" />
-        </span>
-        Waiting for {amountLabel}
-      </div>
-
-      {/* QR code */}
-      <div className="flex justify-center">
+    <div className="grid gap-5 md:grid-cols-2 md:items-start md:gap-6">
+      {/* Left: QR code with copy-address control + address */}
+      <div className="flex flex-col items-center gap-3">
         <div
-          className="rounded-xl border border-[#E5E9F2] p-3"
+          className="relative rounded-xl border border-[#E5E9F2] p-3.5"
           style={{ backgroundColor: "#FFFFFF" }}
         >
           <div
@@ -140,67 +132,74 @@ export default function PayLinkWalletPanel({
             aria-label={`QR code for the ${SETTLEMENT_CHAIN_LABEL} payment address`}
             className="h-[208px] w-[208px] overflow-hidden rounded-lg [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
           />
-        </div>
-      </div>
-
-      {/* Address */}
-      <div className="rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7C8CA6]">
-          {SETTLEMENT_CHAIN_LABEL} address
-        </p>
-        <div className="mt-1 flex items-start gap-2">
-          <p className="min-w-0 flex-1 break-all font-mono text-[12px] leading-relaxed text-[#0B1E3F]">
-            {address}
-          </p>
           <button
             type="button"
             onClick={handleCopyAddress}
             aria-label={copied ? "Address copied" : "Copy wallet address"}
             title={copied ? "Copied" : "Copy wallet address"}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border bg-white transition-all duration-200 active:scale-90 ${
+            className={`absolute -right-3 -top-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-all duration-200 active:scale-90 ${
               copied
-                ? "border-emerald-200 text-emerald-600"
-                : "border-[#E5E9F2] text-[#3E4A6B] hover:border-[#2A5CE6] hover:text-[#2A5CE6]"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-600"
+                : "border-[#E5E9F2] bg-white text-[#3E4A6B] hover:border-[#0B1E3F] hover:bg-[#F7F8FB] hover:text-[#0B1E3F]"
             }`}
           >
             {copied ? (
-              <Check size={13} strokeWidth={3} aria-hidden="true" />
+              <Check size={15} strokeWidth={3} aria-hidden="true" />
             ) : (
-              <Copy size={13} aria-hidden="true" />
+              <Copy size={15} aria-hidden="true" />
             )}
           </button>
         </div>
+
+        <div className="w-full rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7C8CA6]">
+            {SETTLEMENT_CHAIN_LABEL} address
+          </p>
+          <p className="mt-1 break-all font-mono text-[12px] leading-relaxed text-[#0B1E3F]">
+            {address}
+          </p>
+        </div>
       </div>
 
-      {/* Connect wallet */}
-      <div className="border-t border-dashed border-[#E5E9F2] pt-3.5">
-        <p className="mb-3 text-xs font-semibold text-[#0B1E3F]">Connect wallet</p>
-        <ConnectWalletPanel
-          address={address}
-          amount={amount}
-          amountLabel={amountLabel}
-          onSent={onSent}
-        />
-      </div>
+      {/* Right: waiting state + connect wallet */}
+      <div className="flex flex-col gap-3.5">
+        <div className="flex items-center gap-2 text-xs text-[#7C8CA6]">
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2A5CE6] opacity-60 motion-reduce:hidden" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#2A5CE6]" />
+          </span>
+          Waiting for {amountLabel}
+        </div>
 
-      {/* Supported chains */}
-      <div
-        className="flex flex-wrap items-center justify-center gap-2 pt-1"
-        role="img"
-        aria-label={`Supported chains: ${SUPPORTED_CHAIN_MARKS.map((chain) => chain.label).join(", ")}`}
-      >
-        {SUPPORTED_CHAIN_MARKS.map((chain) => (
-          <Image
-            key={chain.label}
-            src={chain.logo}
-            alt=""
-            width={16}
-            height={16}
-            unoptimized
-            title={chain.label}
-            className="h-4 w-4 rounded-full object-contain opacity-80"
+        <div>
+          <p className="mb-3 text-xs font-semibold text-[#0B1E3F]">Connect wallet</p>
+          <ConnectWalletPanel
+            address={address}
+            amount={amount}
+            amountLabel={amountLabel}
+            onSent={onSent}
           />
-        ))}
+        </div>
+
+        {/* Supported chains */}
+        <div
+          className="flex flex-wrap items-center gap-2 pt-1"
+          role="img"
+          aria-label={`Supported chains: ${SUPPORTED_CHAIN_MARKS.map((chain) => chain.label).join(", ")}`}
+        >
+          {SUPPORTED_CHAIN_MARKS.map((chain) => (
+            <Image
+              key={chain.label}
+              src={chain.logo}
+              alt=""
+              width={16}
+              height={16}
+              unoptimized
+              title={chain.label}
+              className="h-4 w-4 rounded-full object-contain opacity-80"
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
