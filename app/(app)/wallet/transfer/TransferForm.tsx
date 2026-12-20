@@ -25,6 +25,8 @@ import {
   CheckCircle2,
   ChevronRight,
   Info,
+  Minus,
+  Plus,
   Search,
   X,
 } from "lucide-react";
@@ -63,6 +65,7 @@ type Step = "intent" | "details" | "review" | "success";
 type SheetKind = "from" | "to" | "schedule" | null;
 
 const DESTINATION_CHAINS = TRANSFER_DESTINATION_CHAINS;
+const COLLAPSED_NETWORK_COUNT = 3;
 
 const FREQUENCIES = [
   { value: "DAILY", label: "Daily" },
@@ -303,6 +306,15 @@ export default function TransferForm({
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [destinationChain, setDestinationChain] = useState<Chain>(SETTLEMENT_CHAIN);
+  const [showAllNetworks, setShowAllNetworks] = useState(false);
+  const hasMoreNetworks = DESTINATION_CHAINS.length > COLLAPSED_NETWORK_COUNT;
+  // Collapsed view shows the first few networks; keep the active selection
+  // visible even if it lives further down the list.
+  const visibleDestinationChains = showAllNetworks
+    ? DESTINATION_CHAINS
+    : DESTINATION_CHAINS.filter(
+        (c, i) => i < COLLAPSED_NETWORK_COUNT || c.value === destinationChain
+      );
 
   // Contacts
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -853,8 +865,8 @@ export default function TransferForm({
               <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[#7C8CA6]">
                 Network
               </p>
-              <div className="flex flex-wrap gap-1.5">
-                {DESTINATION_CHAINS.map((c) => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {visibleDestinationChains.map((c) => (
                   <button
                     key={c.value}
                     type="button"
@@ -872,6 +884,30 @@ export default function TransferForm({
                     {c.label}
                   </button>
                 ))}
+                {hasMoreNetworks && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      cue("tap");
+                      setShowAllNetworks((v) => !v);
+                    }}
+                    disabled={disabled}
+                    aria-expanded={showAllNetworks}
+                    aria-label={
+                      showAllNetworks
+                        ? "Show fewer networks"
+                        : `Show all ${DESTINATION_CHAINS.length} networks`
+                    }
+                    title={showAllNetworks ? "Show fewer networks" : "Show all networks"}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B] transition-colors hover:bg-[#E5EBF7] disabled:opacity-50"
+                  >
+                    {showAllNetworks ? (
+                      <Minus size={14} strokeWidth={2.2} />
+                    ) : (
+                      <Plus size={14} strokeWidth={2.2} />
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           )}
