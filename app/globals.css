@@ -669,6 +669,9 @@ body {
    EXTENDED DARK SURFACES — dashboard & shared cards
    ========================================================== */
 [data-theme="dark"] [class~="bg-[#FAFBFD]"],
+[data-theme="dark"] [class~="bg-[#FAFBFC]"],
+[data-theme="dark"] [class~="bg-[#FBFCFE]"],
+[data-theme="dark"] [class~="bg-[#F9FAFC]"],
 [data-theme="dark"] [class~="bg-[#F2F5FA]"],
 [data-theme="dark"] [class~="bg-[#F7F9FC]"],
 [data-theme="dark"] [class~="bg-[#f7f8f9]"],

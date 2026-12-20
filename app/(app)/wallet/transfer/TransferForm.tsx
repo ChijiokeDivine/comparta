@@ -310,12 +310,23 @@ export default function TransferForm({
   const [showAllNetworks, setShowAllNetworks] = useState(false);
   const hasMoreNetworks = DESTINATION_CHAINS.length > COLLAPSED_NETWORK_COUNT;
   // Collapsed view shows the first few networks; keep the active selection
-  // visible even if it lives further down the list.
-  const visibleDestinationChains = showAllNetworks
-    ? DESTINATION_CHAINS
-    : DESTINATION_CHAINS.filter(
-        (c, i) => i < COLLAPSED_NETWORK_COUNT || c.value === destinationChain
-      );
+  // visible even if it lives further down the list. Anything else lives in an
+  // animated reveal container so expanding/collapsing stays smooth. While
+  // expanded the primary row stays fixed so selecting an extra chain doesn't
+  // make it jump between rows.
+  const baseDestinationChains = DESTINATION_CHAINS.slice(0, COLLAPSED_NETWORK_COUNT);
+  const activeExtraChain = baseDestinationChains.some(
+    (c) => c.value === destinationChain
+  )
+    ? undefined
+    : DESTINATION_CHAINS.find((c) => c.value === destinationChain);
+  const primaryDestinationChains =
+    !showAllNetworks && activeExtraChain
+      ? [...baseDestinationChains, activeExtraChain]
+      : baseDestinationChains;
+  const extraDestinationChains = DESTINATION_CHAINS.filter(
+    (c) => !baseDestinationChains.some((p) => p.value === c.value)
+  );
 
   // Contacts
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -865,7 +876,7 @@ export default function TransferForm({
                 Network
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
-                {visibleDestinationChains.map((c) => (
+                {primaryDestinationChains.map((c) => (
                   <button
                     key={c.value}
                     type="button"
@@ -898,16 +909,68 @@ export default function TransferForm({
                         : `Show all ${DESTINATION_CHAINS.length} networks`
                     }
                     title={showAllNetworks ? "Show fewer networks" : "Show all networks"}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B] transition-colors hover:bg-[#E5EBF7] disabled:opacity-50"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B] transition-colors duration-200 hover:bg-[#E5EBF7] active:scale-90 disabled:opacity-50"
                   >
-                    {showAllNetworks ? (
-                      <Minus size={14} strokeWidth={2.2} />
-                    ) : (
-                      <Plus size={14} strokeWidth={2.2} />
-                    )}
+                    <span
+                      className={`inline-flex transition-transform duration-300 ease-out motion-reduce:transition-none ${
+                        showAllNetworks ? "rotate-180" : "rotate-0"
+                      }`}
+                    >
+                      {showAllNetworks ? (
+                        <Minus size={14} strokeWidth={2.2} />
+                      ) : (
+                        <Plus size={14} strokeWidth={2.2} />
+                      )}
+                    </span>
                   </button>
                 )}
               </div>
+
+              {hasMoreNetworks && (
+                <div
+                  aria-hidden={!showAllNetworks}
+                  inert={!showAllNetworks}
+                  className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${
+                    showAllNetworks
+                      ? "mt-1.5 grid-rows-[1fr] opacity-100"
+                      : "mt-0 grid-rows-[0fr] opacity-0"
+                  }`}
+                >
+                  <div className="min-h-0 overflow-hidden">
+                    <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
+                      {extraDestinationChains.map((c, i) => {
+                        const selected = destinationChain === c.value;
+                        return (
+                          <button
+                            key={c.value}
+                            type="button"
+                            tabIndex={showAllNetworks ? 0 : -1}
+                            onClick={() => {
+                              cue("tap");
+                              setDestinationChain(c.value);
+                            }}
+                            disabled={disabled}
+                            style={{
+                              transitionDelay: showAllNetworks ? `${i * 28}ms` : "0ms",
+                            }}
+                            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-[background-color,color,opacity,transform] duration-300 ease-out disabled:opacity-50 motion-reduce:transition-none ${
+                              showAllNetworks
+                                ? "translate-y-0 opacity-100"
+                                : "-translate-y-1 opacity-0"
+                            } ${
+                              selected
+                                ? "bg-[#2A5CE6] text-white"
+                                : "bg-[#F2F4F8] text-[#3E4A6B] hover:bg-[#E5EBF7]"
+                            }`}
+                          >
+                            {c.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
