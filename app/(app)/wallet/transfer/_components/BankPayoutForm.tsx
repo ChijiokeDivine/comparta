@@ -22,7 +22,11 @@ import {
   Plus,
   ShieldCheck,
 } from "lucide-react";
-import { formatNaira, maskAccountNumber } from "@/lib/config/pajChains";
+import {
+  formatNaira,
+  isPajPlainBalanceChain,
+  maskAccountNumber,
+} from "@/lib/config/pajChains";
 
 interface Bucket {
   id: string;
@@ -75,11 +79,25 @@ function sanitizeAmount(value: string): string {
 export default function BankPayoutForm({
   buckets,
   disabled,
+  sourceChain,
+  chainLabel,
+  onchainBalance,
 }: {
   buckets: Bucket[];
   disabled: boolean;
+  /**
+   * Wallet chain the payout is funded from. Omit (or ARC_MAINNET) for the
+   * bucket-ledger path; ETH_MAINNET / BASE / MONAD_MAINNET spend the plain
+   * onchain USDC balance at the wallet address instead, so no bucket picker
+   * is shown and `onchainBalance` supplies the available amount.
+   */
+  sourceChain?: string;
+  chainLabel?: string;
+  onchainBalance?: string;
 }) {
   const router = useRouter();
+  const usesPlainBalance = isPajPlainBalanceChain(sourceChain);
+  const plainChainLabel = chainLabel ?? "this network";
 
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [offRampRate, setOffRampRate] = useState<number | null>(null);
@@ -175,7 +193,10 @@ export default function BankPayoutForm({
   const fiatEstimate =
     validAmount && offRampRate ? amountNumber * offRampRate : null;
   const fromBucket = buckets.find((b) => b.id === fromLedgerAccountId) ?? null;
-  const balanceNumber = Number(fromBucket?.balance ?? "0");
+  const availableBalanceString = usesPlainBalance
+    ? (onchainBalance ?? "0")
+    : (fromBucket?.balance ?? "0");
+  const balanceNumber = Number(availableBalanceString);
   const insufficient =
     validAmount && Number.isFinite(balanceNumber) && amountNumber > balanceNumber;
 
@@ -222,7 +243,7 @@ export default function BankPayoutForm({
   function handleReview(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!fromLedgerAccountId) {
+    if (!usesPlainBalance && !fromLedgerAccountId) {
       setError("Choose a bucket to pay from.");
       return;
     }
@@ -235,7 +256,11 @@ export default function BankPayoutForm({
       return;
     }
     if (insufficient) {
-      setError("That's more than this bucket holds.");
+      setError(
+        usesPlainBalance
+          ? `That's more than your ${plainChainLabel} balance.`
+          : "That's more than this bucket holds."
+      );
       return;
     }
     setStep("review");
@@ -253,7 +278,9 @@ export default function BankPayoutForm({
           "Idempotency-Key": idempotencyKey,
         },
         body: JSON.stringify({
-          fromLedgerAccountId,
+          ...(usesPlainBalance
+            ? { sourceChain }
+            : { fromLedgerAccountId }),
           bankAccountId: selectedAccount.id,
           amount: amount.trim(),
           memo: memo.trim() || undefined,
@@ -422,8 +449,10 @@ export default function BankPayoutForm({
           <div className="flex items-center justify-between">
             <span className="text-xs text-[#7C8CA6]">From</span>
             <span className="text-sm font-medium text-[#0B1E3F]">
-              {buckets.find((b) => b.id === fromLedgerAccountId)?.name ??
-                "Bucket"}
+              {usesPlainBalance
+                ? `${plainChainLabel} balance`
+                : (buckets.find((b) => b.id === fromLedgerAccountId)?.name ??
+                  "Bucket")}
             </span>
           </div>
         </div>
@@ -640,33 +669,63 @@ export default function BankPayoutForm({
         </div>
         {insufficient && (
           <p className="mt-2 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
-            {fromBucket?.name ?? "This bucket"} holds {fromBucket?.balance ?? "0"}{" "}
-            USDC. Lower the amount or pay from another bucket.
+            {usesPlainBalance ? (
+              <>
+                Your {plainChainLabel} balance is {availableBalanceString} USDC.
+                Lower the amount.
+              </>
+            ) : (
+              <>
+                {fromBucket?.name ?? "This bucket"} holds{" "}
+                {fromBucket?.balance ?? "0"} USDC. Lower the amount or pay from
+                another bucket.
+              </>
+            )}
           </p>
         )}
       </div>
 
-      <div>
-        <label
-          htmlFor="payout-bucket"
-          className="block text-sm font-semibold text-[#0B1E3F] mb-2"
-        >
-          Pay from
-        </label>
-        <select
-          id="payout-bucket"
-          value={fromLedgerAccountId}
-          onChange={(e) => setFromLedgerAccountId(e.target.value)}
-          disabled={disabled}
-          className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] text-[#0B1E3F] focus:border-[#2A5CE6] text-sm md:text-base disabled:opacity-50"
-        >
-          {buckets.map((bucket) => (
-            <option key={bucket.id} value={bucket.id}>
-              {bucket.name} · {bucket.balance} USDC
-            </option>
-          ))}
-        </select>
-      </div>
+      {usesPlainBalance ? (
+        <div>
+          <p className="block text-sm font-semibold text-[#0B1E3F] mb-2">
+            Pay from
+          </p>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E9F2] px-4 py-3">
+            <span className="text-sm font-medium text-[#0B1E3F]">
+              {plainChainLabel} onchain balance
+            </span>
+            <span className="text-sm font-semibold text-[#0B1E3F] tabular-nums">
+              {availableBalanceString} USDC
+            </span>
+          </div>
+          <p className="mt-2 text-[11px] text-[#7C8CA6]">
+            Paid directly from the USDC held on {plainChainLabel}. Your Arc
+            buckets aren&apos;t affected.
+          </p>
+        </div>
+      ) : (
+        <div>
+          <label
+            htmlFor="payout-bucket"
+            className="block text-sm font-semibold text-[#0B1E3F] mb-2"
+          >
+            Pay from
+          </label>
+          <select
+            id="payout-bucket"
+            value={fromLedgerAccountId}
+            onChange={(e) => setFromLedgerAccountId(e.target.value)}
+            disabled={disabled}
+            className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] text-[#0B1E3F] focus:border-[#2A5CE6] text-sm md:text-base disabled:opacity-50"
+          >
+            {buckets.map((bucket) => (
+              <option key={bucket.id} value={bucket.id}>
+                {bucket.name} · {bucket.balance} USDC
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div>
         <label

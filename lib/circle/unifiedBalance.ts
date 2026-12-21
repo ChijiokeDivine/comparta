@@ -97,6 +97,13 @@ import type { Chain } from "@/app/generated/prisma/client";
 
 const ACTIVE_NETWORK_PROFILE = getNetworkProfile(resolveAppNetwork());
 
+/**
+ * App Kit chain literals that exist in Circle Gateway's Unified Balance.
+ * Monad is plain-onchain only (no Gateway support), so it's excluded here
+ * even though App Kit's Send accepts the "Monad" literal.
+ */
+type UnifiedBalanceChainLiteral = Exclude<AppKitChainCode, "Monad">;
+
 export class UnifiedBalanceError extends Error {
   constructor(message: string, public readonly cause?: unknown) {
     super(message);
@@ -142,18 +149,46 @@ export function isDepositSourceSupported(chain: Chain): boolean {
 }
 
 /**
+ * Plain-only USDC asset chains (no Gateway / Unified Balance support) that
+ * still have a confirmed Circle Wallets blockchain code + App Kit send
+ * literal — Monad mainnet today. The wallet can be derived and signed on
+ * these chains for plain sends (e.g. Paj bank offramp), but they can never
+ * be a Unified Balance deposit source.
+ */
+export const PLAIN_ASSET_CHAINS: readonly Chain[] =
+  ACTIVE_NETWORK_PROFILE.plainAssetChains as readonly Chain[];
+
+export function isPlainAssetChain(chain: Chain): boolean {
+  return (PLAIN_ASSET_CHAINS as Chain[]).includes(chain);
+}
+
+/**
+ * Chains the Circle Wallets adapter needs a derived wallet for: every
+ * Gateway deposit source plus plain-only asset chains (Monad).
+ */
+export const CIRCLE_SIGNABLE_CHAINS: readonly Chain[] = [
+  ...DEPOSIT_SOURCE_SUPPORTED_CHAINS,
+  ...PLAIN_ASSET_CHAINS,
+];
+
+export function isCircleSignableChain(chain: Chain): boolean {
+  return isDepositSourceSupported(chain) || isPlainAssetChain(chain);
+}
+
+/**
  * Maps a Comparta Chain to the blockchain code
  * @circle-fin/developer-controlled-wallets' deriveWallet/deriveWalletByAddress
  * expect (its EvmBlockchain enum — a DIFFERENT code-space from
  * toUnifiedBalanceChain()'s App Kit literals above). Only defined for
- * DEPOSIT_SOURCE_SUPPORTED_CHAINS; throws for anything else, same
- * fail-loudly posture as toUnifiedBalanceChain().
+ * CIRCLE_SIGNABLE_CHAINS (Gateway deposit sources + plain-only asset chains);
+ * throws for anything else, same fail-loudly posture as
+ * toUnifiedBalanceChain().
  */
 export function toCircleDeveloperWalletsBlockchain(chain: Chain): CircleBlockchainCode {
-  if (!isDepositSourceSupported(chain)) {
+  if (!isCircleSignableChain(chain)) {
     throw new UnifiedBalanceUnsupportedChainError(
-      `"${chain}" is not a supported deposit source on ${ACTIVE_NETWORK_PROFILE.network} — ` +
-        `not in DEPOSIT_SOURCE_SUPPORTED_CHAINS.`
+      `"${chain}" has no Circle Wallets derivation path on ${ACTIVE_NETWORK_PROFILE.network} — ` +
+        `not in CIRCLE_SIGNABLE_CHAINS.`
     );
   }
   const code = CIRCLE_BLOCKCHAIN_CODES[chain];
@@ -172,7 +207,7 @@ export function toCircleDeveloperWalletsBlockchain(chain: Chain): CircleBlockcha
  * UnifiedBalanceUnsupportedChainError for anything not in
  * UNIFIED_BALANCE_SUPPORTED_CHAINS.
  */
-export function toUnifiedBalanceChain(chain: Chain): AppKitChainCode {
+export function toUnifiedBalanceChain(chain: Chain): UnifiedBalanceChainLiteral {
   if (!isUnifiedBalanceSupported(chain)) {
     throw new UnifiedBalanceUnsupportedChainError(
       `No Unified Balance chain literal mapped for Comparta chain "${chain}" on ` +
@@ -186,7 +221,7 @@ export function toUnifiedBalanceChain(chain: Chain): AppKitChainCode {
       `Comparta chain "${chain}" is marked Unified-Balance-supported but has no App Kit literal.`
     );
   }
-  return literal;
+  return literal as UnifiedBalanceChainLiteral;
 }
 
 export interface UnifiedBalanceChainAmount {

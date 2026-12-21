@@ -128,6 +128,23 @@ describe("resolveNetwork", () => {
     }
   });
 
+  it("keeps plain-only asset chains (Monad mainnet) out of Gateway", () => {
+    expect(NETWORK_PROFILES.mainnet.plainAssetChains).toEqual(["MONAD_MAINNET"]);
+    expect(NETWORK_PROFILES.testnet.plainAssetChains).toEqual([]);
+
+    for (const profile of [NETWORK_PROFILES.testnet, NETWORK_PROFILES.mainnet]) {
+      for (const chain of profile.plainAssetChains) {
+        expect(profile.unifiedBalanceChains).not.toContain(chain);
+        expect(profile.depositSourceChains).not.toContain(chain);
+        expect(profile.chainLabels[chain]).toBeTruthy();
+        expect(CIRCLE_BLOCKCHAIN_CODES[chain]).toBe("MONAD");
+        expect(APPKIT_CHAIN_CODES[chain]).toBe("Monad");
+        expect(EVM_ASSET_CHAIN_METADATA[chain]?.chainId).toBe(143);
+        expect(EVM_ASSET_CHAIN_METADATA[chain]?.usdcAddress).toMatch(/^0x[0-9a-fA-F]{40}$/);
+      }
+    }
+  });
+
   it("resolves per-chain RPC overrides with public fallbacks", () => {
     expect(
       getChainRpcUrl("ETH_MAINNET", { ETH_MAINNET_RPC: "https://alchemy.example/eth" })

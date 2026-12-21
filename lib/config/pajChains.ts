@@ -3,7 +3,10 @@
 // Client-safe facts about Paj's supported chains and settlement tokens.
 // NO env access here, so both server and client components can import it.
 //
-// Only Arc is enabled today. Adding a chain is a one-line change:
+// Paj bank transfers are MAINNET ONLY — testnet deployments never call Paj
+// (see lib/paj/config.ts#getPajUnavailableReason). On mainnet the enabled
+// chains below are live for USDC -> naira offramp (and Arc for onramp too).
+// Adding a chain is a one-line change:
 //   1. flip `enabled` to true below
 //   2. map the Comparta wallet chain to it in lib/paj/config.ts
 //   3. (if new EVM chain) add that wallet chain to the Chain enum + Circle
@@ -46,7 +49,7 @@ export const PAJ_CHAINS: readonly PajChainOption[] = [
   {
     id: "ETHEREUM",
     label: "Ethereum",
-    enabled: false,
+    enabled: true,
     tokenSymbol: "USDC",
     tokenMint: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
     decimals: 6,
@@ -54,7 +57,7 @@ export const PAJ_CHAINS: readonly PajChainOption[] = [
   {
     id: "BASE",
     label: "Base",
-    enabled: false,
+    enabled: true,
     tokenSymbol: "USDC",
     tokenMint: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     decimals: 6,
@@ -70,7 +73,7 @@ export const PAJ_CHAINS: readonly PajChainOption[] = [
   {
     id: "MONAD",
     label: "Monad",
-    enabled: false,
+    enabled: true,
     tokenSymbol: "USDC",
     tokenMint: "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
     decimals: 6,
@@ -96,6 +99,41 @@ export const PAJ_CHAINS: readonly PajChainOption[] = [
 export const PAJ_ACTIVE_CHAINS: readonly PajChainOption[] = PAJ_CHAINS.filter(
   (chain) => chain.enabled
 );
+
+/**
+ * Comparta wallet chains that can fund a Paj bank payout (offramp). Mainnet
+ * only, and kept in lock-step with PAJ_CHAIN_BY_WALLET_CHAIN in
+ * lib/paj/config.ts. Client-safe so the wallet Assets table can decide which
+ * rows show an Offramp action without a server round-trip.
+ *
+ * Arc funds payouts from the bucket ledger (the normal sendPayment path);
+ * Base / Ethereum / Monad spend the plain onchain USDC balance at the same
+ * wallet address (which sits outside the bucket ledger under model C).
+ */
+export const PAJ_OFFRAMP_WALLET_CHAINS = [
+  "ARC_MAINNET",
+  "ETH_MAINNET",
+  "BASE",
+  "MONAD_MAINNET",
+] as const;
+
+export type PajOfframpWalletChain = (typeof PAJ_OFFRAMP_WALLET_CHAINS)[number];
+
+export function isPajOfframpWalletChain(
+  chain: string | null | undefined
+): chain is PajOfframpWalletChain {
+  return (
+    typeof chain === "string" &&
+    (PAJ_OFFRAMP_WALLET_CHAINS as readonly string[]).includes(chain)
+  );
+}
+
+/** Wallet chains funded from plain onchain USDC rather than a bucket. */
+export function isPajPlainBalanceChain(
+  chain: string | null | undefined
+): chain is Exclude<PajOfframpWalletChain, "ARC_MAINNET"> {
+  return isPajOfframpWalletChain(chain) && chain !== "ARC_MAINNET";
+}
 
 export function getPajChain(id: string | null | undefined): PajChainOption | null {
   return PAJ_CHAINS.find((chain) => chain.id === id) ?? null;

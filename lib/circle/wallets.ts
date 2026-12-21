@@ -17,7 +17,7 @@ import {
   spendFromUnifiedBalance,
   depositToUnifiedBalance,
   toCircleDeveloperWalletsBlockchain,
-  DEPOSIT_SOURCE_SUPPORTED_CHAINS,
+  CIRCLE_SIGNABLE_CHAINS,
   UnifiedBalanceError,
   type UnifiedBalanceSnapshot,
 } from "./unifiedBalance";
@@ -164,10 +164,11 @@ export async function deriveWalletOnChain(
 }
 
 /**
- * Ensures a wallet is derived onto every DEPOSIT_SOURCE_SUPPORTED_CHAINS
- * chain it isn't already registered for. Called once for new orgs right
- * after createWalletForOrg (see app/api/org/... wherever that's invoked),
- * and exposed as a one-time backfill for existing orgs via POST
+ * Ensures a wallet is derived onto every chain in CIRCLE_SIGNABLE_CHAINS
+ * (Gateway deposit sources plus plain-only asset chains such as Monad) it
+ * isn't already registered for. Called once for new orgs right after
+ * createWalletForOrg (see app/api/org/... wherever that's invoked), and
+ * exposed as a one-time backfill for existing orgs via POST
  * /api/wallet/unified-balance/provision.
  *
  * Chains already in WalletChainRegistration are skipped without calling
@@ -189,7 +190,7 @@ export async function ensureWalletDerivedOnDepositChains(
 
   const results: { chain: Chain; status: "already-registered" | "derived" | "failed"; error?: string }[] = [];
 
-  for (const chain of DEPOSIT_SOURCE_SUPPORTED_CHAINS) {
+  for (const chain of CIRCLE_SIGNABLE_CHAINS) {
     if (chain === wallet.chain) {
       // The wallet's home chain (Arc) is already a Circle-registered
       // wallet by construction (createWalletForOrg) - record it as a
@@ -225,6 +226,40 @@ export async function ensureWalletDerivedOnDepositChains(
   }
 
   return results;
+}
+
+/**
+ * Ensures one wallet is derived on a single signable chain and returns the
+ * Circle wallet id registered for it. Idempotent: an existing registration
+ * is reused without calling Circle. Used right before a plain send on a
+ * non-settlement chain (e.g. a Base / Ethereum / Monad Paj offramp) so the
+ * send never fails just because background derivation hasn't reached that
+ * chain yet.
+ */
+export async function ensureWalletDerivedOnChain(
+  walletId: string,
+  chain: Chain
+): Promise<{ derivedCircleWalletId: string }> {
+  const wallet = await prisma.wallet.findUniqueOrThrow({
+    where: { id: walletId },
+    include: { chainRegistrations: true },
+  });
+
+  const existing = wallet.chainRegistrations.find((r) => r.chain === chain);
+  if (existing) return { derivedCircleWalletId: existing.derivedCircleWalletId };
+
+  if (chain === wallet.chain) {
+    // The wallet's home chain (Arc) is already Circle-registered under
+    // wallet.circleWalletId by construction.
+    await prisma.walletChainRegistration.upsert({
+      where: { walletId_chain: { walletId, chain } },
+      create: { walletId, chain, derivedCircleWalletId: wallet.circleWalletId },
+      update: { derivedCircleWalletId: wallet.circleWalletId },
+    });
+    return { derivedCircleWalletId: wallet.circleWalletId };
+  }
+
+  return deriveWalletOnChain(wallet.id, wallet.circleWalletId, wallet.arcAddress, chain);
 }
 
 /**

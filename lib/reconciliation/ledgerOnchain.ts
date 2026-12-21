@@ -42,7 +42,10 @@ import { prisma } from "@/lib/db/prisma";
 import { getBalance } from "@/lib/ledger/engine";
 import { getUsdcBalance, getUnifiedUsdcBalance } from "@/lib/circle/wallets";
 import { toSmallestUnit } from "@/lib/circle/amount";
-import { DEPOSIT_SOURCE_SUPPORTED_CHAINS } from "@/lib/circle/unifiedBalance";
+import {
+  DEPOSIT_SOURCE_SUPPORTED_CHAINS,
+  PLAIN_ASSET_CHAINS,
+} from "@/lib/circle/unifiedBalance";
 import {
   EVM_ASSET_CHAIN_METADATA,
   getChainRpcUrl,
@@ -247,14 +250,19 @@ export async function readOrgReconciliation(
       errors.push(`Unified Balance read failed: ${errMessage(err)}`);
     }
 
-    // Every other deposit-source chain. Circle reads balances per registered
+    // Every other plain-balance chain: the Gateway deposit sources plus
+    // plain-only asset chains (Monad). Circle reads balances per registered
     // wallet id; when a chain has no registration yet (or Circle errors) we
     // fall back to reading the USDC contract at the shared EVM address over
     // RPC, so a plain balance is never silently reported as unknown just
     // because derivation is pending.
+    const plainReadChains: readonly Chain[] = [
+      ...DEPOSIT_SOURCE_SUPPORTED_CHAINS,
+      ...PLAIN_ASSET_CHAINS,
+    ];
     const registrations = new Map(wallet.chainRegistrations.map((r) => [r.chain, r]));
     const chainsToCheck = includeAll
-      ? DEPOSIT_SOURCE_SUPPORTED_CHAINS.filter((c) => c !== settlementChain)
+      ? plainReadChains.filter((c) => c !== settlementChain)
       : wallet.chainRegistrations
           .map((r) => r.chain)
           .filter((c) => c !== settlementChain);
@@ -402,7 +410,7 @@ const ERC20_BALANCE_ABI = parseAbi([
  * on that chain yet — never as the primary path, because Circle is the
  * custodian whose ledger actually moves the funds.
  */
-async function readUsdcBalanceViaRpc(address: string, chain: Chain): Promise<bigint> {
+export async function readUsdcBalanceViaRpc(address: string, chain: Chain): Promise<bigint> {
   const metadata = EVM_ASSET_CHAIN_METADATA[chain];
   if (!metadata) {
     throw new Error(`No USDC contract metadata configured for chain ${chain}.`);

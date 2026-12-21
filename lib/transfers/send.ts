@@ -46,7 +46,8 @@ import { toSmallestUnit, toDecimalString } from "@/lib/circle/amount";
 import { touchContactLastPaid } from "@/lib/contacts/service";
 import { executeOutgoingPaymentSavingsRules } from "@/lib/savings/sweep";
 import { handlePayrollTransactionResolved } from "@/lib/payroll/completion";
-import type { LedgerReferenceType, OnchainTransaction } from "@/app/generated/prisma/client";
+import { getNetworkProfile, resolveAppNetwork } from "@/lib/config/network";
+import type { Chain, LedgerReferenceType, OnchainTransaction, Prisma } from "@/app/generated/prisma/client";
 
 export class SendPaymentError extends Error {
   constructor(message: string, public readonly code: SendErrorCode) {
@@ -66,7 +67,14 @@ export type SendErrorCode =
 
 export interface SendPaymentInput {
   orgId: string;
-  fromLedgerAccountId: string;
+  /**
+   * Source bucket to debit (and whose backing wallet signs the send).
+   * Optional only for custody-only sends of plain USDC held on another
+   * chain (sourceChain set, chargeLedger=false) — e.g. a Paj bank offramp
+   * funded from Base / Ethereum / Monad, which sits outside the Arc bucket
+   * ledger under model C.
+   */
+  fromLedgerAccountId?: string;
   toIdentifier: string;
   /** Decimal string, e.g. "125.50". Must have at most 6 decimal places (USDC precision). */
   amount: string;
@@ -78,6 +86,20 @@ export interface SendPaymentInput {
    * value on every retry of the same logical attempt, or idempotency is
    * meaningless. */
   idempotencyKey?: string;
+  /**
+   * Chain to send USDC on. Defaults to the wallet's own settlement chain
+   * (Arc) — the bucket ledger's home. Set this to send plain USDC held on
+   * another EVM chain (ethereum / base / monad) from the same wallet
+   * address (SCA addresses are identical across chains).
+   */
+  sourceChain?: Chain;
+  /**
+   * Whether to debit the bucket ledger. Defaults to true when
+   * fromLedgerAccountId is supplied. Cross-chain plain-balance sends pass
+   * false: those funds are outside the bucket ledger (model C), so only
+   * custody moves — the OnchainTransaction is still recorded.
+   */
+  chargeLedger?: boolean;
 }
 
 export interface SendPaymentResult {
@@ -136,32 +158,53 @@ export async function sendPayment(input: SendPaymentInput): Promise<SendPaymentR
     throw new SendPaymentError("Amount must be greater than zero.", "INVALID_AMOUNT");
   }
 
-  // 4. Fast-fail balance check. Not the atomic guard (recordEntry's row
-  // lock is) - avoids submitting to Circle at all for an obviously-
-  // insufficient balance.
-  const ledgerAccount = await prisma.ledgerAccount.findFirst({
-    where: { id: input.fromLedgerAccountId, orgId: input.orgId },
-    include: { wallet: true },
-  });
-  if (!ledgerAccount) {
+  // 4. Resolve the source bucket and wallet. Fast-fail balance check (not
+  // the atomic guard - recordEntry's row lock is) avoids submitting to
+  // Circle at all for an obviously insufficient bucket balance.
+  const chargeLedger = input.chargeLedger ?? Boolean(input.fromLedgerAccountId);
+  if (chargeLedger && !input.fromLedgerAccountId) {
     throw new SendPaymentError("Source ledger account not found.", "ACCOUNT_NOT_FOUND");
   }
-  // Buckets can exist before a wallet (created at signup), so sending is
-  // only possible once a wallet has actually been created.
-  if (!ledgerAccount.wallet) {
+
+  let ledgerAccount: Prisma.LedgerAccountGetPayload<{ include: { wallet: true } }> | null = null;
+  if (input.fromLedgerAccountId) {
+    ledgerAccount = await prisma.ledgerAccount.findFirst({
+      where: { id: input.fromLedgerAccountId, orgId: input.orgId },
+      include: { wallet: true },
+    });
+    if (!ledgerAccount) {
+      throw new SendPaymentError("Source ledger account not found.", "ACCOUNT_NOT_FOUND");
+    }
+  }
+
+  // Custody-only sends (chargeLedger=false) have no bucket: they spend
+  // plain USDC held on `sourceChain` under the org's active wallet, which
+  // sits outside the Arc bucket ledger (model C). Buckets can exist before
+  // a wallet (created at signup), so sending is only possible once a wallet
+  // has actually been created.
+  let wallet = ledgerAccount?.wallet ?? null;
+  if (!wallet) {
+    wallet = await prisma.wallet.findFirst({
+      where: { orgId: input.orgId, chain: getNetworkProfile(resolveAppNetwork()).chain },
+    });
+  }
+  if (!wallet) {
     throw new SendPaymentError(
       "Create a wallet before sending payments from this account.",
       "ACCOUNT_NOT_FOUND"
     );
   }
-  const wallet = ledgerAccount.wallet;
 
-  const currentBalance = await getBalance(ledgerAccount.id);
-  if (currentBalance < amountSmallestUnit) {
-    throw new SendPaymentError(
-      `Insufficient balance: this account has ${toDecimalString(currentBalance)} USDC available.`,
-      "INSUFFICIENT_BALANCE"
-    );
+  const sendChain: Chain = input.sourceChain ?? wallet.chain;
+
+  if (chargeLedger && ledgerAccount) {
+    const currentBalance = await getBalance(ledgerAccount.id);
+    if (currentBalance < amountSmallestUnit) {
+      throw new SendPaymentError(
+        `Insufficient balance: this account has ${toDecimalString(currentBalance)} USDC available.`,
+        "INSUFFICIENT_BALANCE"
+      );
+    }
   }
 
   const idempotencyKey = input.idempotencyKey ?? randomUUID();
@@ -190,12 +233,12 @@ export async function sendPayment(input: SendPaymentInput): Promise<SendPaymentR
       onchainTx = await prisma.onchainTransaction.create({
         data: {
           walletId: wallet.id,
-          fromLedgerAccountId: ledgerAccount.id,
+          fromLedgerAccountId: ledgerAccount?.id ?? null,
           direction: "OUT",
           amount: amountSmallestUnit,
           counterpartyAddress: resolved.address,
-          chain: wallet.chain,
-          sourceChain: wallet.chain,
+          chain: sendChain,
+          sourceChain: sendChain,
           status: "PENDING",
           idempotencyKey,
           referenceType: input.referenceType,
@@ -247,7 +290,7 @@ export async function sendPayment(input: SendPaymentInput): Promise<SendPaymentR
       wallet.arcAddress,
       resolved.address,
       amountSmallestUnit,
-      wallet.chain,
+      sendChain,
       idempotencyKey
     );
   } catch (err) {
@@ -388,35 +431,38 @@ export async function sendPayment(input: SendPaymentInput): Promise<SendPaymentR
     }
   }
 
-  // 9. Debit the ledger. recordEntry is idempotent on
-  // [referenceType, referenceId, direction] - safe even if a previous
-  // attempt already got this far and only failed afterward.
-  try {
-    await recordEntry({
-      ledgerAccountId: ledgerAccount.id,
-      amount: amountSmallestUnit,
-      direction: "DEBIT",
-      referenceType: "ONCHAIN_TX",
-      referenceId: confirmedTx.id,
-    });
-  } catch (err) {
-    if (err instanceof LedgerInsufficientBalanceError) {
-      // Extremely rare race (fast-fail passed, but the atomic debit lost
-      // to a concurrent drain). Funds already left custody - this still
-      // needs a human, but the OnchainTransaction row is CONFIRMED and
-      // will never be resubmitted, so there's no double-send risk left,
-      // only a bookkeeping one.
-      console.error(
-        `[sendPayment] CRITICAL: onchainTx ${confirmedTx.id} confirmed but ledger debit failed ` +
-          `on insufficient balance (race). Manual reconciliation of the LEDGER (not Circle) needed.`,
-        err
-      );
-      throw new SendPaymentError(
-        "This payment could not be completed due to a balance conflict. Our team has been notified.",
-        "INSUFFICIENT_BALANCE"
-      );
+  // 9. Debit the ledger when the funds came from a bucket. recordEntry is
+  // idempotent on [referenceType, referenceId, direction] - safe even if a
+  // previous attempt already got this far and only failed afterward.
+  // Custody-only plain-balance sends are ledger-neutral (model C).
+  if (chargeLedger && ledgerAccount) {
+    try {
+      await recordEntry({
+        ledgerAccountId: ledgerAccount.id,
+        amount: amountSmallestUnit,
+        direction: "DEBIT",
+        referenceType: "ONCHAIN_TX",
+        referenceId: confirmedTx.id,
+      });
+    } catch (err) {
+      if (err instanceof LedgerInsufficientBalanceError) {
+        // Extremely rare race (fast-fail passed, but the atomic debit lost
+        // to a concurrent drain). Funds already left custody - this still
+        // needs a human, but the OnchainTransaction row is CONFIRMED and
+        // will never be resubmitted, so there's no double-send risk left,
+        // only a bookkeeping one.
+        console.error(
+          `[sendPayment] CRITICAL: onchainTx ${confirmedTx.id} confirmed but ledger debit failed ` +
+            `on insufficient balance (race). Manual reconciliation of the LEDGER (not Circle) needed.`,
+          err
+        );
+        throw new SendPaymentError(
+          "This payment could not be completed due to a balance conflict. Our team has been notified.",
+          "INSUFFICIENT_BALANCE"
+        );
+      }
+      throw err;
     }
-    throw err;
   }
 
   // 10. Post-commit hooks - best-effort, never thrown, safe to re-run.
@@ -424,13 +470,15 @@ export async function sendPayment(input: SendPaymentInput): Promise<SendPaymentR
     console.error(`[sendPayment] payroll completion hook failed for onchainTx ${confirmedTx.id}`, err)
   );
   touchContactLastPaid(input.orgId, input.toIdentifier.trim()).catch(() => {});
-  executeOutgoingPaymentSavingsRules({
-    orgId: input.orgId,
-    sourceLedgerAccountId: input.fromLedgerAccountId,
-    debitedAmount: amountSmallestUnit,
-    triggerReferenceType: "ONCHAIN_TX",
-    triggerReferenceId: confirmedTx.id,
-  }).catch((err) => console.error(`[sendPayment] savings rules failed for onchainTx ${confirmedTx.id}`, err));
+  if (chargeLedger && ledgerAccount) {
+    executeOutgoingPaymentSavingsRules({
+      orgId: input.orgId,
+      sourceLedgerAccountId: ledgerAccount.id,
+      debitedAmount: amountSmallestUnit,
+      triggerReferenceType: "ONCHAIN_TX",
+      triggerReferenceId: confirmedTx.id,
+    }).catch((err) => console.error(`[sendPayment] savings rules failed for onchainTx ${confirmedTx.id}`, err));
+  }
 
   return buildResult(confirmedTx, resolved);
 

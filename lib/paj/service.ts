@@ -13,6 +13,7 @@
 
 import { Prisma } from "@/app/generated/prisma/client";
 import type {
+  Chain,
   PajBankAccount,
   PajOrder,
   PajOrderStatus,
@@ -29,6 +30,11 @@ import {
 import type { PajOnrampLimits } from "@/lib/config/pajLimits";
 import { toDecimalString, toSmallestUnit } from "@/lib/circle/amount";
 import { sendPayment, SendPaymentError } from "@/lib/transfers/send";
+import {
+  ensureWalletDerivedOnChain,
+  getUsdcBalance,
+} from "@/lib/circle/wallets";
+import { readUsdcBalanceViaRpc } from "@/lib/reconciliation/ledgerOnchain";
 import { confirmFiatPaymentLinkPayment } from "@/lib/paymentLinks/completion";
 import { notifyInvoicePaidIfMatched } from "@/lib/invoices/reconciliation";
 import {
@@ -394,19 +400,41 @@ export async function createOnrampOrder(input: {
 }
 
 /**
- * Opens a USDC → naira order and immediately funds it from the chosen
- * bucket. If the on-chain send fails, the local order is marked ERROR (or
- * left INIT when the outcome is unknown) so the ledger never drifts.
+ * Opens a USDC → naira order and immediately funds it. On Arc the source is
+ * the chosen bucket (normal sendPayment debit). On Base / Ethereum / Monad
+ * the source is the wallet's plain onchain USDC balance on that chain —
+ * which sits outside the Arc bucket ledger (model C), so the send is
+ * custody-only and ledger-neutral. If the on-chain send fails, the local
+ * order is marked ERROR (or left INIT when the outcome is unknown) so the
+ * ledger never drifts.
  */
 export async function createOfframpOrder(input: {
   orgId: string;
-  fromLedgerAccountId: string;
+  sourceChain?: string;
+  fromLedgerAccountId?: string;
   bankAccountId: string;
   amount: string;
   memo?: string;
   idempotencyKey: string;
 }): Promise<PajOrderView> {
-  const { chain } = await requireActiveWallet(input.orgId);
+  const { wallet } = await requireActiveWallet(input.orgId);
+
+  // Default to the wallet's settlement chain (Arc). Every other chain must
+  // be one of the mainnet wallet chains wired for Paj offramp; testnet and
+  // unsupported chains are rejected here with the availability reason.
+  const sourceChain = (input.sourceChain ?? wallet.chain) as Chain;
+  const chain = getPajChainForWallet(sourceChain);
+  if (!chain) {
+    throw new PajServiceError(
+      getPajUnavailableReason(sourceChain) ?? "Bank payouts aren't available on this asset yet.",
+      422,
+      "UNSUPPORTED_CHAIN"
+    );
+  }
+
+  // Arc bucket ledger is the home for the settlement chain only. Any other
+  // offramp chain spends plain USDC held at the same wallet address.
+  const usesBucket = sourceChain === wallet.chain;
 
   const bank = await prisma.pajBankAccount.findFirst({
     where: { id: input.bankAccountId, orgId: input.orgId },
@@ -415,22 +443,43 @@ export async function createOfframpOrder(input: {
     throw new PajServiceError("Choose a saved beneficiary first.", 404, "ACCOUNT_NOT_FOUND");
   }
 
-  const ledgerAccount = await prisma.ledgerAccount.findFirst({
-    where: { id: input.fromLedgerAccountId, orgId: input.orgId, archived: false },
-  });
-  if (!ledgerAccount) {
-    throw new PajServiceError("Source bucket not found.", 404, "ACCOUNT_NOT_FOUND");
+  let ledgerAccount: { id: string } | null = null;
+  if (usesBucket) {
+    if (!input.fromLedgerAccountId) {
+      throw new PajServiceError("Choose a bucket to pay from.", 422, "ACCOUNT_NOT_FOUND");
+    }
+    ledgerAccount = await prisma.ledgerAccount.findFirst({
+      where: { id: input.fromLedgerAccountId, orgId: input.orgId, archived: false },
+      select: { id: true },
+    });
+    if (!ledgerAccount) {
+      throw new PajServiceError("Source bucket not found.", 404, "ACCOUNT_NOT_FOUND");
+    }
   }
 
   let normalizedAmount: string;
   let amountNumber: number;
+  let amountSmallest: bigint;
   try {
-    const smallest = toSmallestUnit(input.amount);
-    if (smallest <= 0n) throw new Error("zero");
-    normalizedAmount = toDecimalString(smallest);
+    amountSmallest = toSmallestUnit(input.amount);
+    if (amountSmallest <= 0n) throw new Error("zero");
+    normalizedAmount = toDecimalString(amountSmallest);
     amountNumber = Number(normalizedAmount);
   } catch {
     throw new PajServiceError("Enter a valid USDC amount.", 422, "INVALID_AMOUNT");
+  }
+
+  // Fail before opening the Paj order when the source chain can't cover it.
+  // (On Arc, sendPayment's own bucket check is still the authoritative one.)
+  if (!usesBucket) {
+    const balance = await readOfframpPlainBalance(wallet, sourceChain, chain.label);
+    if (balance < amountSmallest) {
+      throw new PajServiceError(
+        `Insufficient USDC on ${chain.label}: this wallet holds ${toDecimalString(balance)} USDC.`,
+        422,
+        "INSUFFICIENT_BALANCE"
+      );
+    }
   }
 
   await ensurePajWebhookRegistered();
@@ -458,7 +507,7 @@ export async function createOfframpOrder(input: {
       bankName: bank.bankName,
       accountNumber: bank.accountNumber,
       accountName: bank.accountName,
-      fromLedgerAccountId: ledgerAccount.id,
+      fromLedgerAccountId: ledgerAccount?.id ?? null,
       memo: input.memo?.trim() || null,
       ...orderDataFromPaj(remote, {
         tokenMint: chain.tokenMint,
@@ -486,13 +535,15 @@ export async function createOfframpOrder(input: {
   try {
     const sent = await sendPayment({
       orgId: input.orgId,
-      fromLedgerAccountId: ledgerAccount.id,
+      fromLedgerAccountId: ledgerAccount?.id,
       toIdentifier: remote.address,
       amount: normalizedAmount,
       memo: input.memo?.trim() || `Bank payout ${remote.id}`,
       referenceType: "ONCHAIN_TX",
       referenceId: local.id,
       idempotencyKey: `paj-offramp-${input.idempotencyKey}`,
+      sourceChain,
+      chargeLedger: usesBucket,
     });
 
     const updated = await prisma.pajOrder.update({
@@ -532,11 +583,47 @@ export async function createOfframpOrder(input: {
   }
 }
 
+/**
+ * Reads the wallet's plain USDC balance on a non-settlement offramp chain.
+ * Derives the wallet onto the chain first (idempotent) so Circle can sign
+ * the payout moments later; Circle is the primary balance source and the
+ * public USDC contract over RPC is the fallback.
+ */
+async function readOfframpPlainBalance(
+  wallet: { id: string; circleWalletId: string; arcAddress: string },
+  chain: Chain,
+  label: string
+): Promise<bigint> {
+  try {
+    const { derivedCircleWalletId } = await ensureWalletDerivedOnChain(wallet.id, chain);
+    return toSmallestUnit(await getUsdcBalance(derivedCircleWalletId));
+  } catch (circleErr) {
+    console.warn(
+      `[paj] Circle balance read failed for wallet ${wallet.id} on ${chain}; ` +
+        `falling back to RPC. Cause: ${circleErr instanceof Error ? circleErr.message : String(circleErr)}`
+    );
+  }
+
+  try {
+    return await readUsdcBalanceViaRpc(wallet.arcAddress, chain);
+  } catch (rpcErr) {
+    console.error(
+      `[paj] RPC balance read failed for wallet ${wallet.id} on ${chain}`,
+      rpcErr
+    );
+    throw new PajServiceError(
+      `Couldn't check your USDC balance on ${label}. Try again in a moment.`,
+      502,
+      "PROVIDER_ERROR"
+    );
+  }
+}
+
 function assertRequestedChain(chain: PajChainOption, requested?: string) {
   if (!requested) return;
   if (requested !== chain.id) {
     throw new PajServiceError(
-      `${chain.label} is the only supported bank-transfer chain right now.`,
+      `Bank-transfer deposits are only available on ${chain.label} right now.`,
       422,
       "UNSUPPORTED_CHAIN"
     );

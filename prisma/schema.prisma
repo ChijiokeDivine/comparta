@@ -91,6 +91,10 @@ enum Chain {
   WORLD_CHAIN_SEPOLIA
   HYPEREVM
   HYPEREVM_TESTNET
+  // Monad mainnet: plain onchain USDC + Paj bank offramp only. Not part of
+  // Circle Gateway's Unified Balance (so it stays out of unifiedBalanceChains
+  // / depositSourceChains and is surfaced via NetworkProfile.plainAssetChains).
+  MONAD_MAINNET
 
   // Celo and Monad Testnet were requested but deliberately left OUT of
   // this enum entirely (rather than kept-but-unused) — neither appears in

@@ -8,6 +8,7 @@ import { UnauthenticatedError } from "@/lib/auth/kyb-gate";
 import { PajApiError } from "./client";
 import { PajKycError } from "./kyc";
 import { PajServiceError } from "./service";
+import { isPajNetworkSupported } from "./config";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -22,6 +23,12 @@ export function pajErrorResponse(err: unknown): NextResponse {
     );
   }
   if (err instanceof PajApiError) {
+    if (!isPajNetworkSupported()) {
+      return NextResponse.json(
+        { error: "Bank transfers are only available on mainnet.", code: "PAJ_UNAVAILABLE" },
+        { status: 422 }
+      );
+    }
     console.error("[paj] upstream request failed", {
       status: err.status,
       message: err.message,
@@ -65,6 +72,12 @@ export function pajKycErrorResponse(err: unknown): NextResponse {
     return pajKycJson({ error: err.message, code: err.code }, err.status);
   }
   if (err instanceof PajApiError) {
+    if (!isPajNetworkSupported()) {
+      return pajKycJson(
+        { error: "Bank transfers are only available on mainnet.", code: "PAJ_UNAVAILABLE" },
+        422
+      );
+    }
     // Never log the upstream message/payload on KYC routes — it relates to a
     // BVN/NIN verification session. Status code only.
     console.error("[paj/kyc] upstream request failed", { status: err.status });

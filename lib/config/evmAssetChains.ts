@@ -64,6 +64,15 @@ export const EVM_ASSET_CHAIN_METADATA: Readonly<
     defaultRpcUrl: "https://polygon.publicnode.com",
     rpcEnvVar: "POLYGON_MAINNET_RPC",
   },
+  // Monad mainnet: plain onchain USDC + Paj bank offramp only (not a Circle
+  // Gateway / Unified Balance chain). Native USDC address per Paj docs and
+  // App Kit's Monad chain definition.
+  MONAD_MAINNET: {
+    chainId: 143,
+    usdcAddress: "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
+    defaultRpcUrl: "https://rpc.monad.xyz",
+    rpcEnvVar: "MONAD_MAINNET_RPC",
+  },
 
   // ── Testnet ────────────────────────────────────────────────────────
   ARC_TESTNET: {

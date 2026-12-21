@@ -13,11 +13,14 @@ import { readOrgReconciliation } from "@/lib/reconciliation/ledgerOnchain";
 import { formatMoney } from "@/app/invoices/_components/format";
 import { StatusPill } from "@/app/components/StatusPill";
 import AssetReceiveButton from "./_components/AssetReceiveButton";
+import AssetOfframpAction from "./_components/AssetOfframpAction";
 import CopyAddressButton from "./_components/CopyAddressButton";
 import CreateWalletButton from "./_components/CreateWalletButton";
 import DepositButton from "./_components/DepositButton";
 import WithdrawUnifiedButton from "./_components/WithdrawUnifiedButton";
 import InfoTooltip from "@/app/components/InfoTooltip";
+import { isPajOfframpWalletChain } from "@/lib/config/pajChains";
+import { getPajUnavailableReason } from "@/lib/paj/config";
 import type { Chain } from "@/app/generated/prisma/client";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -102,8 +105,12 @@ export default async function WalletPage() {
   // provision.
   if (wallet) {
     const registeredChains = new Set(wallet.chainRegistrations.map((r) => r.chain));
-    const needsDerivation = networkProfile.depositSourceChains.some(
-      (chain) => !registeredChains.has(chain as Chain)
+    const derivableChains = [
+      ...networkProfile.depositSourceChains,
+      ...networkProfile.plainAssetChains,
+    ] as Chain[];
+    const needsDerivation = derivableChains.some(
+      (chain) => !registeredChains.has(chain)
     );
     if (needsDerivation) {
       after(() => {
@@ -151,15 +158,28 @@ export default async function WalletPage() {
   }
   const unifiedByChain = new Map(reconciliation.unifiedByChain.map((c) => [c.chain, c]));
   const unifiedReadable = reconciliation.unifiedConfirmed !== null;
-  const assetRows = (networkProfile.assetChains as Chain[]).map((chain) => ({
+  // Gateway-backed asset chains plus plain-only chains (Monad mainnet: plain
+  // onchain USDC + bank offramp, no Unified Balance participation).
+  const unifiedAssetChains = new Set<string>(networkProfile.assetChains);
+  const assetChainList = [
+    ...networkProfile.assetChains,
+    ...networkProfile.plainAssetChains,
+  ] as Chain[];
+  const assetRows = assetChainList.map((chain) => ({
     chain,
     label: networkProfile.chainLabels[chain] ?? chain,
     logo: chainLogo(chain),
     plain: plainByChain.has(chain) ? plainByChain.get(chain) ?? null : null,
-    unified: unifiedReadable
-      ? unifiedByChain.get(chain) ?? { chain, confirmed: 0n, pending: 0n }
-      : null,
+    unified:
+      unifiedReadable && unifiedAssetChains.has(chain)
+        ? unifiedByChain.get(chain) ?? { chain, confirmed: 0n, pending: 0n }
+        : null,
   }));
+
+  // Bank offramp (Paj) is MAINNET ONLY and only for the wired chains. On
+  // testnet (or when Paj isn't configured) the action is omitted entirely.
+  const pajOfframpEnabled =
+    wallet !== null && getPajUnavailableReason(wallet.chain) === null;
 
   return (
     <div className="mx-auto w-full max-w-[1000px] pb-16 pt-2 sm:pt-4">
@@ -361,7 +381,7 @@ export default async function WalletPage() {
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
-                <div className="hidden grid-cols-[minmax(0,1fr)_140px_160px_108px] items-center gap-4 border-b border-[#F2F4F8] px-9 py-3.5 text-[11px] text-[#7C8CA6] md:grid">
+                <div className="hidden grid-cols-[minmax(0,1fr)_140px_160px_176px] items-center gap-4 border-b border-[#F2F4F8] px-9 py-3.5 text-[11px] text-[#7C8CA6] md:grid">
                   <span>Asset</span>
                   <span className="text-right">Onchain</span>
                   <span className="text-right">Unified balance</span>
@@ -370,10 +390,14 @@ export default async function WalletPage() {
                 <div className="divide-y divide-[#F2F4F8]">
                   {assetRows.map((asset) => {
                     const unifiedPending = asset.unified?.pending ?? 0n;
+                    const canOfframp =
+                      pajOfframpEnabled && isPajOfframpWalletChain(asset.chain);
+                    const offrampBalance =
+                      asset.plain !== null ? toDecimalString(asset.plain) : "0";
                     return (
                       <div
                         key={asset.chain}
-                        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-5 sm:px-9 md:grid md:grid-cols-[minmax(0,1fr)_140px_160px_108px] md:items-center"
+                        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-5 sm:px-9 md:grid md:grid-cols-[minmax(0,1fr)_140px_160px_176px] md:items-center"
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           {asset.logo ? (
@@ -426,11 +450,18 @@ export default async function WalletPage() {
                           ) : null}
                         </div>
 
-                        <div className="flex justify-end">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <AssetReceiveButton
                             address={wallet.arcAddress}
                             chain={asset.chain}
                           />
+                          {canOfframp ? (
+                            <AssetOfframpAction
+                              chain={asset.chain}
+                              chainLabel={asset.label}
+                              balance={offrampBalance}
+                            />
+                          ) : null}
                         </div>
                       </div>
                     );

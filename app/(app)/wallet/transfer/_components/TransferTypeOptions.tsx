@@ -12,6 +12,7 @@ import {
   Repeat,
   Send,
 } from "lucide-react";
+import { IS_MAINNET } from "@/lib/config/clientChains";
 
 export type TransferType = "wallet" | "bucket" | "recurring" | "bank";
 
@@ -52,13 +53,15 @@ export default function TransferTypeOptions({
           disabled={disabled}
         />
       )}
-      <Option
-        title="To a Nigerian bank"
-        subtitle="Cash out to naira"
-        icon={<Landmark size={18} strokeWidth={1.9} />}
-        onClick={() => onChoose("bank")}
-        disabled={disabled}
-      />
+      {IS_MAINNET && (
+        <Option
+          title="To a Nigerian bank"
+          subtitle="Cash out to naira"
+          icon={<Landmark size={18} strokeWidth={1.9} />}
+          onClick={() => onChoose("bank")}
+          disabled={disabled}
+        />
+      )}
     </div>
   );
 }

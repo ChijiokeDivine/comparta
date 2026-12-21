@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import PajKycPanel from "@/app/components/PajKycPanel";
+import { IS_MAINNET } from "@/lib/config/clientChains";
 import { formatNaira } from "@/lib/config/pajChains";
 import {
   PAJ_ONRAMP_MAX_PER_ORDER_NGN,
@@ -47,34 +48,42 @@ export default function AccountLimitsPage() {
     <div>
       <SettingsPageHeader title="Account limits" />
 
-      <SettingsStack>
-        <SettingsSection title="Identity verification">
-          <PajKycPanel embedded onVerified={() => setVerified(true)} />
+      {!IS_MAINNET ? (
+        <SettingsSection title="Bank transfers">
+          <p className="text-sm text-[#7C8CA6]">
+            Bank transfers are only available on mainnet.
+          </p>
         </SettingsSection>
+      ) : (
+        <SettingsStack>
+          <SettingsSection title="Identity verification">
+            <PajKycPanel embedded onVerified={() => setVerified(true)} />
+          </SettingsSection>
 
-        <SettingsSection title="Bank-transfer deposits">
-          <dl className="max-w-md divide-y divide-[#F2F4F8]">
-            <LimitRow
-              label={customLimit ? "Limit per deposit (custom)" : "Limit per deposit"}
-              value={formatNaira(maxPerOrderNgn)}
-            />
-            <LimitRow
-              label="Verification required above"
-              value={formatNaira(verifyAboveNgn)}
-            />
-            <LimitRow
-              label="Payment window"
-              value={`${PAJ_ONRAMP_PAYMENT_WINDOW_MINUTES} minutes`}
-            />
-          </dl>
+          <SettingsSection title="Bank-transfer deposits">
+            <dl className="max-w-md divide-y divide-[#F2F4F8]">
+              <LimitRow
+                label={customLimit ? "Limit per deposit (custom)" : "Limit per deposit"}
+                value={formatNaira(maxPerOrderNgn)}
+              />
+              <LimitRow
+                label="Verification required above"
+                value={formatNaira(verifyAboveNgn)}
+              />
+              <LimitRow
+                label="Payment window"
+                value={`${PAJ_ONRAMP_PAYMENT_WINDOW_MINUTES} minutes`}
+              />
+            </dl>
 
-          {!verified ? (
-            <p className="mt-6 text-xs text-[#7C8CA6]">
-              Verify your identity to raise your limit.
-            </p>
-          ) : null}
-        </SettingsSection>
-      </SettingsStack>
+            {!verified ? (
+              <p className="mt-6 text-xs text-[#7C8CA6]">
+                Verify your identity to raise your limit.
+              </p>
+            ) : null}
+          </SettingsSection>
+        </SettingsStack>
+      )}
     </div>
   );
 }

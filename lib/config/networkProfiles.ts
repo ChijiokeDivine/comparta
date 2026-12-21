@@ -35,7 +35,8 @@ export type CircleBlockchainCode =
   | "OP"
   | "OP-SEPOLIA"
   | "MATIC"
-  | "MATIC-AMOY";
+  | "MATIC-AMOY"
+  | "MONAD";
 
 /** App Kit chain literal (Send + Unified Balance). */
 export type AppKitChainCode =
@@ -62,7 +63,8 @@ export type AppKitChainCode =
   | "World_Chain"
   | "World_Chain_Sepolia"
   | "HyperEVM"
-  | "HyperEVM_Testnet";
+  | "HyperEVM_Testnet"
+  | "Monad";
 
 export interface NetworkProfile {
   readonly network: AppNetwork;
@@ -89,11 +91,19 @@ export interface NetworkProfile {
    */
   readonly depositSourceChains: readonly string[];
   /**
-   * Curated networks surfaced on the wallet's Assets view (USDC only).
-   * Kept explicit so the asset list doesn't grow just because Gateway adds
-   * another destination chain.
+   * Curated Gateway-backed networks surfaced on the wallet's Assets view
+   * (USDC only). Kept explicit so the asset list doesn't grow just because
+   * Gateway adds another destination chain.
    */
   readonly assetChains: readonly string[];
+  /**
+   * USDC chains surfaced on Assets that are NOT part of Circle Gateway's
+   * Unified Balance (no Gateway deposit/spend). Shown with plain onchain
+   * balance only — today that is Monad mainnet (plain USDC + bank offramp).
+   * Every chain here still has a Circle Wallets blockchain code and App Kit
+   * send literal so the wallet can be derived and signed on it.
+   */
+  readonly plainAssetChains: readonly string[];
   /** Human labels for every chain above, keyed by internal Chain string. */
   readonly chainLabels: Readonly<Record<string, string>>;
 }
@@ -118,6 +128,7 @@ export const CIRCLE_BLOCKCHAIN_CODES: Readonly<Record<string, CircleBlockchainCo
   OPTIMISM_SEPOLIA: "OP-SEPOLIA",
   POLYGON: "MATIC",
   POLYGON_AMOY: "MATIC-AMOY",
+  MONAD_MAINNET: "MONAD",
 };
 
 /** Internal Chain → App Kit chain literal, for every chain we can map. */
@@ -146,6 +157,7 @@ export const APPKIT_CHAIN_CODES: Readonly<Record<string, AppKitChainCode>> = {
   WORLD_CHAIN_SEPOLIA: "World_Chain_Sepolia",
   HYPEREVM: "HyperEVM",
   HYPEREVM_TESTNET: "HyperEVM_Testnet",
+  MONAD_MAINNET: "Monad",
 };
 
 const TESTNET_PROFILE: NetworkProfile = {
@@ -192,6 +204,7 @@ const TESTNET_PROFILE: NetworkProfile = {
     "OPTIMISM_SEPOLIA",
     "POLYGON_AMOY",
   ],
+  plainAssetChains: [],
   chainLabels: {
     ARC_TESTNET: "Arc Testnet",
     ETH_SEPOLIA: "Ethereum Sepolia",
@@ -252,6 +265,7 @@ const MAINNET_PROFILE: NetworkProfile = {
     "OPTIMISM",
     "POLYGON",
   ],
+  plainAssetChains: ["MONAD_MAINNET"],
   chainLabels: {
     ARC_MAINNET: "Arc",
     ETH_MAINNET: "Ethereum",
@@ -265,6 +279,7 @@ const MAINNET_PROFILE: NetworkProfile = {
     UNICHAIN: "Unichain",
     WORLD_CHAIN: "World Chain",
     HYPEREVM: "HyperEVM",
+    MONAD_MAINNET: "Monad",
   },
 };
 

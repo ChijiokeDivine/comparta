@@ -1,13 +1,19 @@
 // app/api/paj/offramp/route.ts
-// Opens a USDC → naira order and funds it from a bucket. Requires an
-// Idempotency-Key header: retries replay the stored response instead of
-// opening a second order and sending a second on-chain transfer.
+// Opens a USDC → naira order and funds it. Arc pays out from a bucket
+// (the ledger-backed path); Base / Ethereum / Monad spend plain onchain
+// USDC on that chain. Requires an Idempotency-Key header: retries replay
+// the stored response instead of opening a second order and sending a
+// second on-chain transfer.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApprovedOrg } from "@/lib/auth/kyb-gate";
 import { createOfframpOrder } from "@/lib/paj/service";
 import { pajErrorResponse } from "@/lib/paj/http";
+import {
+  PAJ_OFFRAMP_WALLET_CHAINS,
+  isPajOfframpWalletChain,
+} from "@/lib/config/pajChains";
 import {
   checkAndReserveIdempotencyKey,
   completeIdempotencyKey,
@@ -18,12 +24,28 @@ import {
 
 const ENDPOINT = "POST /api/paj/offramp";
 
-const schema = z.object({
-  fromLedgerAccountId: z.string().min(1),
-  bankAccountId: z.string().min(1),
-  amount: z.string().min(1),
-  memo: z.string().max(500).optional(),
-});
+const schema = z
+  .object({
+    sourceChain: z.enum(PAJ_OFFRAMP_WALLET_CHAINS).optional(),
+    fromLedgerAccountId: z.string().min(1).optional(),
+    bankAccountId: z.string().min(1),
+    amount: z.string().min(1),
+    memo: z.string().max(500).optional(),
+  })
+  .superRefine((value, ctx) => {
+    // Arc payouts are funded from the bucket ledger, so they need a bucket.
+    // The other offramp chains spend plain onchain USDC and have none.
+    const needsBucket =
+      !value.sourceChain ||
+      (isPajOfframpWalletChain(value.sourceChain) && value.sourceChain === "ARC_MAINNET");
+    if (needsBucket && !value.fromLedgerAccountId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["fromLedgerAccountId"],
+        message: "Choose a bucket to pay from.",
+      });
+    }
+  });
 
 export async function POST(req: Request) {
   let ctx: { orgId: string } | undefined;
@@ -64,6 +86,7 @@ export async function POST(req: Request) {
 
     const order = await createOfframpOrder({
       orgId: ctx.orgId,
+      sourceChain: parsed.data.sourceChain,
       fromLedgerAccountId: parsed.data.fromLedgerAccountId,
       bankAccountId: parsed.data.bankAccountId,
       amount: parsed.data.amount,

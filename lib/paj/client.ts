@@ -10,7 +10,7 @@
 // needs (rates, banks).
 
 import { getEnv } from "@/lib/env";
-import { getPajApiBaseUrl } from "./config";
+import { getPajApiBaseUrl, isPajNetworkSupported } from "./config";
 
 const REQUEST_TIMEOUT_MS = 25_000;
 
@@ -48,6 +48,11 @@ export async function pajRequest<T>(
   path: string,
   options: PajRequestOptions = {}
 ): Promise<T> {
+  // Paj is MAINNET ONLY. Belt-and-braces: no code path can reach Paj from a
+  // testnet deployment even if a route forgot its own availability check.
+  if (!isPajNetworkSupported()) {
+    throw new PajApiError("Bank transfers are only available on mainnet.", 422);
+  }
   const apiKey = getEnv().PAJ_CASH_API_KEY;
   if (!apiKey) {
     throw new PajApiError("Paj is not configured.", 503);

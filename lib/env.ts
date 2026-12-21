@@ -161,6 +161,7 @@ const envSchema = z.object({
   AVAX_MAINNET_RPC: z.string().optional(),
   OPTIMISM_MAINNET_RPC: z.string().optional(),
   POLYGON_MAINNET_RPC: z.string().optional(),
+  MONAD_MAINNET_RPC: z.string().optional(),
   ETH_SEPOLIA_RPC: z.string().optional(),
   BASE_SEPOLIA_RPC: z.string().optional(),
   ARBITRUM_SEPOLIA_RPC: z.string().optional(),

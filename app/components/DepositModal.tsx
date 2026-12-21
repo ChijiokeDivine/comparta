@@ -17,6 +17,7 @@ import { X, Copy, Check } from "lucide-react";
 import QRCodeStyling from "qr-code-styling";
 import {
   DEPOSIT_CHAINS,
+  IS_MAINNET,
   SETTLEMENT_CHAIN,
   SETTLEMENT_CHAIN_LABEL,
 } from "@/lib/config/clientChains";
@@ -246,7 +247,7 @@ export default function DepositModal({
                 Bridge
               </button>
             ) : null}
-            {isSettlementChain ? (
+            {isSettlementChain && IS_MAINNET ? (
               <button
                 type="button"
                 onClick={() => setTab("bank")}

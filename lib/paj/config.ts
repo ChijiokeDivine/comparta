@@ -20,12 +20,17 @@ import {
   type PajOnrampLimits,
 } from "@/lib/config/pajLimits";
 
+/** Paj is only wired up on the mainnet deployment. */
+export function isPajNetworkSupported(): boolean {
+  return resolveAppNetwork() === "mainnet";
+}
+
 /**
  * Paj environment → Comparta network pairing. Kept deliberately strict:
- * a production Paj key may only be used from a mainnet deployment, and a
- * staging key only from a testnet deployment. This is what stops a local
- * (Arc testnet) demo from delivering real mainnet USDC to a throwaway
- * address.
+ * Paj is MAINNET ONLY — it is not used on testnet at all (testnet bank
+ * ramps are "unavailable"), and a production Paj key may only be used from
+ * a mainnet deployment. This is what stops a local (Arc testnet) demo from
+ * delivering real mainnet USDC to a throwaway address.
  */
 export function getPajEnvironment(): "production" | "staging" {
   return getEnv().PAJ_CASH_ENVIRONMENT;
@@ -161,19 +166,21 @@ export function getPajWebhookUrl(): string | null {
 }
 
 /**
- * Arc is the only enabled chain today. When a new Comparta wallet chain
- * gains Paj support, add it here and flip `enabled` in
- * lib/config/pajChains.ts — no other module hardcodes a chain.
+ * Chains whose Comparta wallet can fund a Paj bank payout (offramp), and
+ * Arc for onramp delivery. Mainnet only — testnet chains are deliberately
+ * unmapped so a testnet deployment can never open a real Paj order. When a
+ * new Comparta wallet chain gains Paj support, add it here and flip
+ * `enabled` in lib/config/pajChains.ts — no other module hardcodes a chain.
  */
 const PAJ_CHAIN_BY_WALLET_CHAIN: Partial<Record<Chain, PajChainId>> = {
   ARC_MAINNET: "ARC",
-  ARC_TESTNET: "ARC",
+  ETH_MAINNET: "ETHEREUM",
+  BASE: "BASE",
+  MONAD_MAINNET: "MONAD",
 };
 
 export function isWalletChainCompatible(): boolean {
-  const appIsMainnet = resolveAppNetwork() === "mainnet";
-  const pajIsProduction = getPajEnvironment() === "production";
-  return appIsMainnet === pajIsProduction;
+  return isPajNetworkSupported() && getPajEnvironment() === "production";
 }
 
 /** Paj settlement chain for a Comparta wallet chain, or null if unsupported. */
@@ -194,13 +201,14 @@ export function getPajChainForWallet(chain: Chain | null | undefined): PajChainO
 export function getPajUnavailableReason(
   chain: Chain | null | undefined
 ): string | null {
+  if (!isPajNetworkSupported()) return "Bank transfers are only available on mainnet.";
+  if (getPajEnvironment() !== "production") {
+    return "Bank transfers are only available on mainnet.";
+  }
   if (!isPajConfigured()) return "Bank transfers aren't configured yet.";
   if (!chain) return "Create a wallet first.";
   if (!getPajChainForWallet(chain)) {
-    if (!isWalletChainCompatible()) {
-      return "Bank transfers are unavailable: Paj is configured for a different network.";
-    }
-    return "Bank transfers are available on Arc only.";
+    return "Bank transfers aren't available on this asset yet.";
   }
   return null;
 }
