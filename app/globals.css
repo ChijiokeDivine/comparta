@@ -635,8 +635,9 @@ body {
 [data-theme="dark"] [class~="hover:text-[#2A5CE6]"]:hover {
   color: #7ea2ff !important;
 }
-[data-theme="dark"] [class~="bg-white/90"] {
-  background-color: rgba(17, 26, 44, 0.92) !important;
+[data-theme="dark"] [class~="bg-white/90"],
+[data-theme="dark"] [class~="bg-white/95"] {
+  background-color: rgba(17, 26, 44, 0.95) !important;
 }
 [data-theme="dark"] [class~="ring-[#E5E9F2]"] {
   --tw-ring-color: #243049 !important;
