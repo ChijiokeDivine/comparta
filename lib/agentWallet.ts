@@ -40,11 +40,15 @@ const AGENT_WALLET_ABI = [
   "function instructionsVersion(address) view returns (uint32)",
   "function isAllowedRecipient(address, address) view returns (bool)",
   "function fund(bytes32 bucketId, uint256 amount)",
+  "function withdraw(address to, uint256 amount, bytes32 bucketId)",
   "function pay(address to, uint256 amount, bytes32 ref)",
   "function setPolicy(address agent, uint64 expiresAt, uint128 perTxLimit, bool restrictRecipients, tuple(uint32 period, uint128 limit)[] windows)",
   "function setAllowedRecipients(address agent, address[] recipients, bool allowed)",
   "function setInstructions(address agent, string text)",
   "function setAgentActive(address agent, bool active)",
+  "function setGuardian(address newGuardian)",
+  "function pause()",
+  "function unpause()",
 ];
 
 const AGENT_WALLET_FACTORY_ABI = [
@@ -430,6 +434,223 @@ export async function fundAgentWallet(
     approveTxHash,
     fundTxHash,
     explorerUrl: explorerTxUrl(getAppNetwork(), fundTxHash),
+  };
+}
+
+// ── Owner withdrawal ────────────────────────────────────────────────────
+
+export interface WithdrawFromAgentWalletInput {
+  orgId: string;
+  wallet: { circleWalletId: string; arcAddress: string };
+  agentWalletAddress: string;
+  /** Bucket credited once the withdrawal completes on-chain. */
+  ledgerAccountId: string;
+  /** Decimal USDC string. */
+  amount: string;
+  idempotencyKey: string;
+}
+
+export interface WithdrawFromAgentWalletResult {
+  amount: string;
+  ledgerAccountId: string;
+  txHash: string;
+  explorerUrl: string;
+}
+
+/**
+ * Owner-only withdrawal back to the org's own Circle wallet. Mirrors funding:
+ * the ledger bucket is credited ONLY after the on-chain `withdraw` reaches
+ * COMPLETE, and the bucket id is hashed into the call so the contract's
+ * `Withdrawn` event carries the same tag that `fund` used.
+ */
+export async function withdrawFromAgentWallet(
+  input: WithdrawFromAgentWalletInput
+): Promise<WithdrawFromAgentWalletResult> {
+  let amount: bigint;
+  try {
+    amount = toSmallestUnit(input.amount);
+  } catch {
+    throw new AgentWalletError(`"${input.amount}" is not a valid USDC amount.`, "INVALID_INPUT");
+  }
+  if (amount <= 0n) {
+    throw new AgentWalletError("Amount must be greater than zero.", "INVALID_INPUT");
+  }
+
+  const bucket = await prisma.ledgerAccount.findFirst({
+    where: { id: input.ledgerAccountId, orgId: input.orgId, archived: false },
+  });
+  if (!bucket) {
+    throw new AgentWalletError("Bucket not found.", "INVALID_INPUT");
+  }
+
+  const state = await requireVaultOwner(input.wallet, input.agentWalletAddress);
+
+  // trackedBalance is what the vault's own accounting says belongs to funded
+  // buckets. USDC sent directly to the contract bypasses `fund` and is left
+  // out so a withdrawal always credits a bucket only for what it was debited.
+  const withdrawable = toSmallestUnit(state.trackedBalance);
+  if (amount > withdrawable) {
+    throw new AgentWalletError(
+      `Insufficient vault balance: need ${toDecimalString(amount)}, have ${toDecimalString(withdrawable)}.`,
+      "INSUFFICIENT_ONCHAIN"
+    );
+  }
+
+  const to = getAddress(input.wallet.arcAddress);
+  const txHash = await executeContractCall({
+    walletId: input.wallet.circleWalletId,
+    contractAddress: state.address,
+    callData: agentWalletInterface.encodeFunctionData("withdraw", [
+      to,
+      amount,
+      keccakId(bucket.id),
+    ]),
+    idempotencyKey: `${input.idempotencyKey}:withdraw`,
+    refId: "agent-withdraw",
+  });
+
+  try {
+    await recordEntry({
+      ledgerAccountId: bucket.id,
+      amount,
+      direction: "CREDIT",
+      referenceType: "ADJUSTMENT",
+      referenceId: `agent-withdraw:${txHash}:${bucket.id}`,
+    });
+  } catch (err) {
+    console.error(
+      `[agentWallet] CRITICAL: withdraw ${txHash} succeeded but ledger credit failed for ${bucket.id}`,
+      err
+    );
+    throw new AgentWalletError(
+      "Withdrawal succeeded on-chain but updating the bucket balance failed. Do not retry the same withdrawal.",
+      "LEDGER_FAILED",
+      err
+    );
+  }
+
+  return {
+    amount: toDecimalString(amount),
+    ledgerAccountId: bucket.id,
+    txHash,
+    explorerUrl: explorerTxUrl(getAppNetwork(), txHash),
+  };
+}
+
+// ── Emergency controls (guardian + pause) ───────────────────────────────
+
+async function requireVaultOwner(
+  wallet: { arcAddress: string },
+  agentWalletAddress: string
+): Promise<AgentWalletState> {
+  const state = await readAgentWalletState(agentWalletAddress);
+  if (state.owner.toLowerCase() !== wallet.arcAddress.toLowerCase()) {
+    throw new AgentWalletError(
+      `This organization's wallet (${wallet.arcAddress}) is not the owner of the agent wallet (${state.owner}).`,
+      "NOT_OWNER"
+    );
+  }
+  return state;
+}
+
+export interface AgentWalletControlResult {
+  txHash: string;
+  explorerUrl: string;
+}
+
+export interface SetAgentGuardianInput {
+  wallet: { circleWalletId: string; arcAddress: string };
+  agentWalletAddress: string;
+  /** Checksummed address, or null to clear the guardian. */
+  guardian: string | null;
+  idempotencyKey: string;
+}
+
+export interface SetAgentGuardianResult extends AgentWalletControlResult {
+  guardian: string | null;
+}
+
+/**
+ * Owner-only. The guardian's sole power is `pause()` in an emergency; only the
+ * owner can unpause, withdraw, or change policy.
+ */
+export async function setAgentGuardian(
+  input: SetAgentGuardianInput
+): Promise<SetAgentGuardianResult> {
+  let guardian = ZeroAddress;
+  if (input.guardian) {
+    if (!isAddress(input.guardian)) {
+      throw new AgentWalletError("Guardian is not a valid address.", "INVALID_INPUT");
+    }
+    guardian = getAddress(input.guardian);
+  }
+
+  const state = await requireVaultOwner(input.wallet, input.agentWalletAddress);
+  if (guardian !== ZeroAddress && guardian.toLowerCase() === state.address.toLowerCase()) {
+    throw new AgentWalletError("The vault cannot be its own guardian.", "INVALID_INPUT");
+  }
+  if (guardian === ZeroAddress && state.guardian === ZeroAddress) {
+    throw new AgentWalletError("No guardian is set.", "INVALID_INPUT");
+  }
+  if (guardian !== ZeroAddress && state.guardian.toLowerCase() === guardian.toLowerCase()) {
+    throw new AgentWalletError("That address is already the guardian.", "INVALID_INPUT");
+  }
+
+  const txHash = await executeContractCall({
+    walletId: input.wallet.circleWalletId,
+    contractAddress: state.address,
+    callData: agentWalletInterface.encodeFunctionData("setGuardian", [guardian]),
+    idempotencyKey: `${input.idempotencyKey}:guardian`,
+    refId: "agent-guardian",
+  });
+
+  return {
+    guardian: guardian === ZeroAddress ? null : guardian,
+    txHash,
+    explorerUrl: explorerTxUrl(getAppNetwork(), txHash),
+  };
+}
+
+export interface SetAgentWalletPausedInput {
+  wallet: { circleWalletId: string; arcAddress: string };
+  agentWalletAddress: string;
+  paused: boolean;
+  idempotencyKey: string;
+}
+
+export interface SetAgentWalletPausedResult extends AgentWalletControlResult {
+  paused: boolean;
+}
+
+/**
+ * Pause blocks `pay` (agents) but never owner withdrawals. The org's Circle
+ * wallet is the owner, so it can both pause and unpause; a guardian can only
+ * pause, which is done directly against the contract.
+ */
+export async function setAgentWalletPaused(
+  input: SetAgentWalletPausedInput
+): Promise<SetAgentWalletPausedResult> {
+  const state = await requireVaultOwner(input.wallet, input.agentWalletAddress);
+  if (state.paused === input.paused) {
+    throw new AgentWalletError(
+      `The vault is already ${input.paused ? "paused" : "active"}.`,
+      "INVALID_INPUT"
+    );
+  }
+
+  const action = input.paused ? "pause" : "unpause";
+  const txHash = await executeContractCall({
+    walletId: input.wallet.circleWalletId,
+    contractAddress: state.address,
+    callData: agentWalletInterface.encodeFunctionData(action),
+    idempotencyKey: `${input.idempotencyKey}:${action}`,
+    refId: input.paused ? "agent-pause" : "agent-unpause",
+  });
+
+  return {
+    paused: input.paused,
+    txHash,
+    explorerUrl: explorerTxUrl(getAppNetwork(), txHash),
   };
 }
 

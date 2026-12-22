@@ -17,6 +17,8 @@ import AgentWalletForm from "./AgentWalletForm";
 import AgentAccessToken from "./AgentAccessToken";
 import CreateAgentWallet from "./CreateAgentWallet";
 import FundVault from "./FundVault";
+import WithdrawVault from "./WithdrawVault";
+import VaultControls from "./VaultControls";
 
 export const metadata: Metadata = {
   title: "Agent wallet",
@@ -118,6 +120,11 @@ export default async function AgentWalletPage() {
                   walletAddress={wallet?.arcAddress ?? null}
                   agentWallet={agentWallet}
                 />
+                <WithdrawVault
+                  buckets={buckets}
+                  available={agentWallet.trackedBalance}
+                  walletAddress={wallet?.arcAddress ?? ""}
+                />
                 <FundVault buckets={buckets} />
               </div>
             </div>
@@ -133,6 +140,22 @@ export default async function AgentWalletPage() {
                 />
               </div>
             </div>
+          </section>
+
+          <section>
+            <div className="mb-5">
+              <h2 className="text-lg font-medium tracking-[-0.01em] text-[#0B1E3F]">
+                Controls
+              </h2>
+            </div>
+            <VaultControls
+              guardian={agentWallet.guardian}
+              paused={agentWallet.paused}
+              isOwner={
+                Boolean(wallet) &&
+                wallet!.arcAddress.toLowerCase() === agentWallet.owner.toLowerCase()
+              }
+            />
           </section>
 
           {agentAccess && (
