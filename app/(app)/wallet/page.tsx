@@ -397,9 +397,9 @@ export default async function WalletPage() {
                     return (
                       <div
                         key={asset.chain}
-                        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-5 sm:px-9 md:grid md:grid-cols-[minmax(0,1fr)_140px_160px_176px] md:items-center"
+                        className="scrollbar-hide flex flex-nowrap items-center gap-x-4 overflow-x-auto px-6 py-5 sm:px-9 md:grid md:grid-cols-[minmax(0,1fr)_140px_160px_176px] md:items-center md:gap-x-4"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex shrink-0 items-center gap-3 md:min-w-0">
                           {asset.logo ? (
                             <Image
                               src={asset.logo.src}
@@ -423,7 +423,7 @@ export default async function WalletPage() {
                           </div>
                         </div>
 
-                        <div className="text-right">
+                        <div className="shrink-0 text-right">
                           <span className="block text-[11px] text-[#7C8CA6] md:hidden">
                             Onchain
                           </span>
@@ -434,7 +434,7 @@ export default async function WalletPage() {
                           </span>
                         </div>
 
-                        <div className="text-right">
+                        <div className="shrink-0 text-right">
                           <span className="block text-[11px] text-[#7C8CA6] md:hidden">
                             Unified balance
                           </span>
@@ -450,7 +450,7 @@ export default async function WalletPage() {
                           ) : null}
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <div className="flex shrink-0 items-center justify-end gap-1.5">
                           <AssetReceiveButton
                             address={wallet.arcAddress}
                             chain={asset.chain}
