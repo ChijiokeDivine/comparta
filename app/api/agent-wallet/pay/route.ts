@@ -1,15 +1,18 @@
 // app/api/agent-wallet/pay/route.ts
 //
-// Agent-facing spend endpoint. Authenticated with the org's agent bearer
+// Agent-facing spend endpoints. Authenticated with the org's agent bearer
 // token (see lib/agentWalletAuth.ts), not a user session. The backend signs
 // `pay(to, amount, ref)` with the vault's Circle-managed agent wallet, so the
 // agent never handles a private key. Limits and the recipient allowlist are
 // enforced by the contract itself.
+//
+// GET returns the current vault + agent spending state (including remaining
+// allowance and instructions) so a runtime can check before attempting a pay.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { AgentWalletError, payFromAgentWallet } from "@/lib/agentWallet";
+import { AgentWalletError, getAgentSpendState, payFromAgentWallet } from "@/lib/agentWallet";
 import { AgentAuthError, authenticateAgentRequest } from "@/lib/agentWalletAuth";
 import {
   DuplicateRequestError,
@@ -26,6 +29,32 @@ const paySchema = z.object({
   amount: z.string().min(1),
   ref: z.string().max(512).optional(),
 });
+
+export async function GET(req: Request) {
+  try {
+    const auth = await authenticateAgentRequest(req);
+    const state = await getAgentSpendState(auth.orgId);
+    return NextResponse.json(state);
+  } catch (err) {
+    if (err instanceof AgentAuthError) {
+      return NextResponse.json({ error: err.message }, { status: 401 });
+    }
+    if (err instanceof AgentWalletError) {
+      const status =
+        err.code === "NOT_CONFIGURED"
+          ? 503
+          : err.code === "PROVIDER_ERROR"
+            ? 502
+            : err.code === "NO_WALLET"
+              ? 409
+              : 400;
+      return NextResponse.json({ error: err.message, code: err.code }, { status });
+    }
+
+    console.error("[agent-wallet/pay] GET failed", err);
+    return NextResponse.json({ error: "Failed to read the agent wallet state." }, { status: 500 });
+  }
+}
 
 export async function POST(req: Request) {
   let orgId: string | undefined;

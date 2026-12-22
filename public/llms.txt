@@ -1,0 +1,39 @@
+# Comparta
+
+> Comparta is a treasury, payments, and ledger platform. Its agent wallet is an on-chain USDC vault that lets an external agent runtime spend under a policy enforced by the vault contract, using a revocable bearer token instead of a private key.
+
+## Agent wallet
+
+- [Agent wallet skill](/agent-wallet/SKILL.md): full instructions for checking state, paying, idempotency, and errors. Read this before spending.
+- [OpenAPI spec](/openapi.json): machine-readable API. Agent endpoints are tagged `Agent Wallet`; `GET/POST /api/agent-wallet/pay` use `bearerAuth`.
+- [Swagger UI](/api/docs): browsable API reference.
+
+## External agent quickstart
+
+Base URL: your Comparta host. Token: `caw_...`, issued by the organization from its agent wallet page. Send it as `Authorization: Bearer caw_...` (alias: `x-agent-key`). Keep it server-side.
+
+1. Read the current limit and pause state:
+
+```bash
+curl -sS "$BASE_URL/api/agent-wallet/pay" \
+  -H "Authorization: Bearer $COMPARTA_AGENT_TOKEN"
+```
+
+Use `agent.remainingAllowance` (largest single payment allowed right now),
+`vault.paused`, and `agent.instructions` to decide. `0` means do not pay.
+
+2. Pay a 0x address:
+
+```bash
+curl -sS -X POST "$BASE_URL/api/agent-wallet/pay" \
+  -H "Authorization: Bearer $COMPARTA_AGENT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"to":"0xRecipient...","amount":"12.50","ref":"invoice-123"}'
+```
+
+Returns `{ "txHash", "explorerUrl", "amount", "to" }`. `amount` is a decimal USDC string (max 6 decimals). `Idempotency-Key` is required: reuse the same key on retries, use a fresh UUID per new payment.
+
+Rules enforced on-chain: per-transaction limit, 1-4 spending windows (fixed UTC epochs, e.g. hourly/daily/weekly), optional expiry, optional recipient allowlist. Policy violations return `422` with code `AGENT_BLOCKED` or `LIMIT_EXCEEDED`, or `400` with `INVALID_INPUT` (for example, recipient not allowlisted). A paused vault rejects all agent payments; only the organization can pause/resume, withdraw, or change policy.
+
+`GET /api/agent-wallet/pay` and `POST /api/agent-wallet/pay` are the only endpoints an agent token can use. All `/api/agent-wallet/*` endpoints are defined in `/openapi.json`.

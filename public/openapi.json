@@ -3,7 +3,7 @@
   "info": {
     "title": "Comparta API",
     "version": "1.0.0",
-    "description": "Developer API for Comparta: treasury, payments, payroll, savings, invoicing, and analytics on a single ledger.\n\n**Authentication.** Most endpoints require a signed-in session. Call `POST /api/auth/register` to create an account, then authenticate via NextAuth (`/api/auth/...`) to obtain the session cookie; subsequent requests reuse that cookie. Endpoints marked with an open lock (public webhooks, checkout, invoice view, reference data) need no session.\n\n**Money.** All monetary values are decimal strings (never floats)."
+    "description": "Developer API for Comparta: treasury, payments, payroll, savings, invoicing, and analytics on a single ledger.\n\n**Authentication.** Most endpoints require a signed-in session. Call `POST /api/auth/register` to create an account, then authenticate via NextAuth (`/api/auth/...`) to obtain the session cookie; subsequent requests reuse that cookie. Endpoints marked with an open lock (public webhooks, checkout, invoice view, reference data) need no session.\n\n**Money.** All monetary values are decimal strings (never floats).\n\n**Agent wallet.** External agent runtimes authenticate with a bearer token (`Authorization: Bearer caw_...`) issued from the organization's agent wallet page and use only `GET` and `POST /api/agent-wallet/pay`. Agent-facing instructions live at `/agent-wallet/SKILL.md` and `/llms.txt`. The `/agent-wallet/pay` operations use the `bearerAuth` security scheme; the other agent-wallet operations require the session cookie."
   },
   "servers": [
     {
@@ -70,7 +70,7 @@
     },
     {
       "name": "Agent Wallet",
-      "description": "Agent wallet provisioning, funding, policy, tokens"
+      "description": "On-chain agent vault: provision, fund, policy, bearer-token spending, owner withdrawal, guardian, and pause controls"
     },
     {
       "name": "Onramp / Offramp",
@@ -12207,40 +12207,39 @@
           "Agent Wallet"
         ],
         "summary": "Provision agent wallet",
+        "description": "Creates this organization's vault through the CompartaAgentWallet factory (the organization's own Circle wallet becomes the owner and pays gas) and sets up a dedicated Circle-managed agent signer. Requires an approved-KYB organization session and an `Idempotency-Key`.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Required. Use a fresh random UUID per logical request and reuse the same value verbatim on retries. Same key + same payload replays the stored response for 24h; same key with a different payload, or while the first request is still processing, returns 409.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "6f1c2a8e-3b7d-4c2f-9a61-2f0d8e4b7c11"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Provisioned",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/AgentProvisionResult"
+                },
+                "example": {
+                  "address": "0x1111111111111111111111111111111111111111",
+                  "created": true,
+                  "txHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "explorerUrl": "https://testnet.arcscan.app/tx/0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                 }
               }
             }
           },
           "400": {
-            "description": "Bad request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Bad request (missing Idempotency-Key or invalid input)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12250,7 +12249,7 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "No wallet has been provisioned for this organization",
             "content": {
               "application/json": {
                 "schema": {
@@ -12259,8 +12258,48 @@
               }
             }
           },
-          "422": {
-            "description": "Validation error",
+          "409": {
+            "description": "Duplicate request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Circle or Arc provider failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Agent wallet factory is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (no organization session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (organization KYB is not approved)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12288,40 +12327,53 @@
           "Agent Wallet"
         ],
         "summary": "Fund agent wallet from a bucket",
+        "description": "Moves USDC from a ledger bucket into the vault: `USDC.approve(vault, amount)` then `vault.fund(bucketId, amount)`, both signed by the organization's Circle wallet. The bucket is debited only after the on-chain `fund` transaction reaches COMPLETE. Requires an organization session and an `Idempotency-Key`.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Required. Use a fresh random UUID per logical request and reuse the same value verbatim on retries. Same key + same payload replays the stored response for 24h; same key with a different payload, or while the first request is still processing, returns 409.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "6f1c2a8e-3b7d-4c2f-9a61-2f0d8e4b7c11"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentFund"
+              },
+              "example": {
+                "ledgerAccountId": "clx0000000000000000000001",
+                "amount": "100"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Funded",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/AgentFundResult"
+                },
+                "example": {
+                  "amount": "100",
+                  "approveTxHash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                  "fundTxHash": "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                  "explorerUrl": "https://testnet.arcscan.app/tx/0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
                 }
               }
             }
           },
           "400": {
-            "description": "Bad request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Bad request (missing Idempotency-Key or invalid amount)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12331,7 +12383,17 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "No wallet provisioned, or bucket not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Organization has no agent wallet yet, or duplicate request",
             "content": {
               "application/json": {
                 "schema": {
@@ -12341,7 +12403,47 @@
             }
           },
           "422": {
-            "description": "Validation error",
+            "description": "Insufficient bucket ledger balance or insufficient on-chain USDC",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Circle/Arc provider failure or ledger update failed after funding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Agent wallet factory is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (no organization session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (organization KYB is not approved)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12357,16 +12459,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentFund"
               }
             }
           }
@@ -12374,65 +12466,73 @@
       }
     },
     "/agent-wallet/pay": {
-      "post": {
+      "get": {
         "tags": [
           "Agent Wallet"
         ],
-        "summary": "Agent wallet payment",
+        "summary": "Read agent wallet and spending state",
+        "description": "Agent-authenticated read (bearer token, not an organization session). Returns vault state (including paused), the agent's policy, remaining allowance, active spending windows, and operator instructions. Call this before `POST /api/agent-wallet/pay`. `agent.remainingAllowance` is the largest single payment allowed right now, ignoring the recipient allowlist; it is \"0\" when paused, inactive, expired, or out of balance or window room.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Paid",
+            "description": "Current agent wallet and spending state",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/AgentSpendState"
+                },
+                "example": {
+                  "vault": {
+                    "address": "0x1111111111111111111111111111111111111111",
+                    "token": "0x3600000000000000000000000000000000000000",
+                    "owner": "0x3333333333333333333333333333333333333333",
+                    "guardian": null,
+                    "paused": false,
+                    "balance": "240.5",
+                    "trackedBalance": "240.5"
+                  },
+                  "agent": {
+                    "address": "0x4444444444444444444444444444444444444444",
+                    "active": true,
+                    "restrictRecipients": true,
+                    "expiresAt": 1798761600,
+                    "expired": false,
+                    "perTxLimit": "50",
+                    "remainingAllowance": "35.25",
+                    "instructions": "Pay only verified API invoices.",
+                    "instructionsVersion": 2,
+                    "windows": [
+                      {
+                        "period": 86400,
+                        "limit": "100",
+                        "spent": "64.75",
+                        "resetsAt": 1798761600
+                      }
+                    ]
+                  }
                 }
               }
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Invalid or missing agent token",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Invalid agent token."
                 }
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation error",
+          "409": {
+            "description": "Organization has no agent wallet yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -12450,14 +12550,163 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Could not read the agent policy from Arc",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Agent wallet factory is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        },
+        }
+      },
+      "post": {
+        "tags": [
+          "Agent Wallet"
+        ],
+        "summary": "Agent wallet payment",
+        "description": "Pays a 0x address from the vault. Authenticate with the agent bearer token (`Authorization: Bearer caw_...`; `x-agent-key: caw_...` is also accepted). The backend signs `pay(to, amount, ref)` with the vault's Circle-managed agent signer. Per-transaction limit, spending windows, expiry, active flag, pause state, and the recipient allowlist are enforced on-chain. `Idempotency-Key` is required: use one fresh UUID per payment and reuse it verbatim on retries. Policy rejections return 422 with code `AGENT_BLOCKED` or `LIMIT_EXCEEDED`; a non-allowlisted recipient or invalid input returns 400 `INVALID_INPUT`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Required. Use a fresh random UUID per logical request and reuse the same value verbatim on retries. Same key + same payload replays the stored response for 24h; same key with a different payload, or while the first request is still processing, returns 409.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "6f1c2a8e-3b7d-4c2f-9a61-2f0d8e4b7c11"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AgentPay"
+              },
+              "example": {
+                "to": "0x2222222222222222222222222222222222222222",
+                "amount": "12.50",
+                "ref": "invoice-123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentPayResult"
+                },
+                "example": {
+                  "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "explorerUrl": "https://testnet.arcscan.app/tx/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "amount": "12.5",
+                  "to": "0x2222222222222222222222222222222222222222"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, recipient not allowlisted, recipient is the vault, invalid amount, or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Recipient is not on this agent's allowlist.",
+                  "code": "INVALID_INPUT"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing agent token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Invalid agent token."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate/conflicting idempotency key, or organization has no agent wallet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Policy rejection: agent blocked or amount exceeds remaining allowance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "The agent can spend at most 35.25 USDC right now.",
+                  "code": "LIMIT_EXCEEDED"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Circle/Arc provider failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Agent wallet factory is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
           }
@@ -12470,40 +12719,67 @@
           "Agent Wallet"
         ],
         "summary": "Set agent spending policy",
+        "description": "Sets the on-chain spending policy for the vault's agent: per-transaction cap, 1-4 spending windows, optional expiry, optional recipient allowlist, optional instructions, and whether to leave the agent active. `setPolicy` activates the agent. Only the vault owner (the organization's Circle wallet) can call it. Requires an organization session and an `Idempotency-Key`. Policy limits and window periods are validated on-chain (period >= 60 seconds).",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Required. Use a fresh random UUID per logical request and reuse the same value verbatim on retries. Same key + same payload replays the stored response for 24h; same key with a different payload, or while the first request is still processing, returns 409.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "6f1c2a8e-3b7d-4c2f-9a61-2f0d8e4b7c11"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentPolicy"
+              },
+              "example": {
+                "perTxLimit": "50",
+                "windows": [
+                  {
+                    "period": 86400,
+                    "limit": "100"
+                  }
+                ],
+                "expiresAt": 1798761600,
+                "restrictRecipients": true,
+                "instructions": "Pay only verified API invoices.",
+                "allowedRecipients": [
+                  "0x2222222222222222222222222222222222222222"
+                ],
+                "active": true
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Policy saved",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/AgentPolicyResult"
+                },
+                "example": {
+                  "txHashes": [
+                    "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                  ],
+                  "explorerUrls": [
+                    "https://testnet.arcscan.app/tx/0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                  ]
                 }
               }
             }
           },
           "400": {
-            "description": "Bad request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Invalid policy input or missing Idempotency-Key",
             "content": {
               "application/json": {
                 "schema": {
@@ -12513,7 +12789,7 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "No wallet provisioned for this organization",
             "content": {
               "application/json": {
                 "schema": {
@@ -12522,8 +12798,48 @@
               }
             }
           },
-          "422": {
-            "description": "Validation error",
+          "409": {
+            "description": "Organization has no agent wallet yet, caller is not the vault owner, or duplicate request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Circle/Arc provider failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Agent wallet factory is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (no organization session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (organization KYB is not approved)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12542,16 +12858,6 @@
               }
             }
           }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentPolicy"
-              }
-            }
-          }
         }
       }
     },
@@ -12561,20 +12867,24 @@
           "Agent Wallet"
         ],
         "summary": "Issue agent access token",
+        "description": "Issues (or rotates) the bearer token an agent runtime uses for `GET` and `POST /api/agent-wallet/pay`. The plaintext token is returned once and only its SHA-256 hash and a display prefix are stored. Requires an organization session; an agent cannot issue its own token.",
         "responses": {
           "200": {
             "description": "Token issued",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "$ref": "#/components/schemas/AgentTokenResult"
+                },
+                "example": {
+                  "token": "caw_8GZ0d2V4m6f1c2a8e3b7d4c2f9a612f0d8e4b7c11",
+                  "prefix": "caw_8GZ0d2V4"
                 }
               }
             }
           },
-          "400": {
-            "description": "Bad request",
+          "409": {
+            "description": "Organization has no agent wallet yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -12584,7 +12894,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Unauthorized (no organization session)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12594,27 +12904,7 @@
             }
           },
           "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation error",
+            "description": "Forbidden (organization KYB is not approved)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12640,6 +12930,7 @@
           "Agent Wallet"
         ],
         "summary": "Revoke agent access token",
+        "description": "Revokes the current agent bearer token. Subsequent agent calls return 401 until a new token is issued. Requires an organization session.",
         "responses": {
           "200": {
             "description": "Token revoked",
@@ -12648,12 +12939,15 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true
+                },
+                "example": {
+                  "revoked": true
                 }
               }
             }
           },
-          "400": {
-            "description": "Bad request",
+          "409": {
+            "description": "Organization has no agent wallet yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -12663,7 +12957,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Unauthorized (no organization session)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12673,7 +12967,81 @@
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "Forbidden (organization KYB is not approved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-wallet/withdraw": {
+      "post": {
+        "tags": [
+          "Agent Wallet"
+        ],
+        "summary": "Withdraw from the agent vault",
+        "description": "Owner-only withdrawal of USDC from the vault back to the organization's own Circle wallet. The selected ledger bucket is credited only after the on-chain `withdraw(to, amount, bucketId)` transaction reaches COMPLETE. The bucket id is hashed into the call and emitted in the `Withdrawn` event. Amount is limited to the vault's tracked balance. Withdrawals work while the vault is paused. Requires an organization session and an `Idempotency-Key`.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Required. Use a fresh random UUID per logical request and reuse the same value verbatim on retries. Same key + same payload replays the stored response for 24h; same key with a different payload, or while the first request is still processing, returns 409.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "6f1c2a8e-3b7d-4c2f-9a61-2f0d8e4b7c11"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentWithdraw"
+              },
+              "example": {
+                "ledgerAccountId": "clx0000000000000000000001",
+                "amount": "25"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Withdrawn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentWithdrawResult"
+                },
+                "example": {
+                  "amount": "25",
+                  "ledgerAccountId": "clx0000000000000000000001",
+                  "txHash": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "explorerUrl": "https://testnet.arcscan.app/tx/0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid amount, bucket not found, or missing Idempotency-Key",
             "content": {
               "application/json": {
                 "schema": {
@@ -12683,7 +13051,17 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "No wallet provisioned for this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Organization has no agent wallet yet, caller is not the vault owner, or duplicate request",
             "content": {
               "application/json": {
                 "schema": {
@@ -12693,7 +13071,311 @@
             }
           },
           "422": {
-            "description": "Validation error",
+            "description": "Amount exceeds the vault's tracked (withdrawable) balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Circle/Arc provider failure, or the ledger credit failed after the withdrawal succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Agent wallet factory is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (no organization session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (organization KYB is not approved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-wallet/guardian": {
+      "post": {
+        "tags": [
+          "Agent Wallet"
+        ],
+        "summary": "Set or clear the vault guardian",
+        "description": "Owner-only. Sets the vault's guardian address or, with `guardian: null` (or an empty string), clears it. The guardian's only power is `pause()` on the vault in an emergency; only the owner can unpause, withdraw, or change policy. Requires an organization session and an `Idempotency-Key`.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Required. Use a fresh random UUID per logical request and reuse the same value verbatim on retries. Same key + same payload replays the stored response for 24h; same key with a different payload, or while the first request is still processing, returns 409.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "6f1c2a8e-3b7d-4c2f-9a61-2f0d8e4b7c11"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentGuardian"
+              },
+              "example": {
+                "guardian": "0x5555555555555555555555555555555555555555"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Guardian updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentGuardianResult"
+                },
+                "example": {
+                  "guardian": "0x5555555555555555555555555555555555555555",
+                  "txHash": "0x9999999999999999999999999999999999999999999999999999999999999999",
+                  "explorerUrl": "https://testnet.arcscan.app/tx/0x9999999999999999999999999999999999999999999999999999999999999999"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid guardian address, guardian unchanged/already set, or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No wallet provisioned for this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Organization has no agent wallet yet, caller is not the vault owner, or duplicate request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Circle/Arc provider failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Agent wallet factory is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (no organization session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (organization KYB is not approved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-wallet/pause": {
+      "post": {
+        "tags": [
+          "Agent Wallet"
+        ],
+        "summary": "Pause or resume the vault",
+        "description": "`paused: true` submits `pause()` and `paused: false` submits `unpause()`. Pausing immediately blocks agent `pay` calls; owner withdrawals and funding still work. Submitted by the organization's Circle wallet (the vault owner), so it can both pause and resume. Requires an organization session and an `Idempotency-Key`.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Required. Use a fresh random UUID per logical request and reuse the same value verbatim on retries. Same key + same payload replays the stored response for 24h; same key with a different payload, or while the first request is still processing, returns 409.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "6f1c2a8e-3b7d-4c2f-9a61-2f0d8e4b7c11"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentPause"
+              },
+              "example": {
+                "paused": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Vault status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentPauseResult"
+                },
+                "example": {
+                  "paused": true,
+                  "txHash": "0x8888888888888888888888888888888888888888888888888888888888888888",
+                  "explorerUrl": "https://testnet.arcscan.app/tx/0x8888888888888888888888888888888888888888888888888888888888888888"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Vault already paused/active, or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No wallet provisioned for this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Organization has no agent wallet yet, caller is not the vault owner, or duplicate request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Circle/Arc provider failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Agent wallet factory is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (no organization session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (organization KYB is not approved)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14334,6 +15016,12 @@
         "in": "cookie",
         "name": "next-auth.session-token",
         "description": "NextAuth session cookie. Obtain it by signing in via the auth endpoints."
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Comparta agent token",
+        "description": "Agent wallet bearer token (`caw_...`), issued by the organization from its agent wallet page. Send it as `Authorization: Bearer caw_...`; `x-agent-key: caw_...` is accepted as an alias. Only the token's SHA-256 hash is stored server-side; the plaintext is shown once. Use this scheme for `GET/POST /api/agent-wallet/pay` only."
       }
     },
     "schemas": {
@@ -14342,6 +15030,10 @@
         "properties": {
           "error": {
             "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "Machine-readable error code when provided (for example AGENT_BLOCKED, LIMIT_EXCEEDED, INVALID_INPUT, NO_WALLET, NOT_OWNER, INSUFFICIENT_ONCHAIN, INSUFFICIENT_LEDGER, LEDGER_FAILED, PROVIDER_ERROR, NOT_CONFIGURED)."
           },
           "issues": {
             "type": "object",
@@ -15361,10 +16053,13 @@
         ],
         "properties": {
           "ledgerAccountId": {
-            "type": "string"
+            "type": "string",
+            "description": "Bucket whose ledger balance is debited after funding completes."
           },
           "amount": {
-            "type": "string"
+            "type": "string",
+            "description": "Decimal USDC string (never a float), positive, up to 6 decimal places.",
+            "example": "100"
           }
         }
       },
@@ -15376,14 +16071,21 @@
         ],
         "properties": {
           "to": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "description": "Recipient EVM address. Must not be the vault itself. When `agent.restrictRecipients` is true it must be on the agent's allowlist.",
+            "example": "0x2222222222222222222222222222222222222222"
           },
           "amount": {
-            "type": "string"
+            "type": "string",
+            "description": "Decimal USDC string (never a float), positive, up to 6 decimal places.",
+            "example": "12.50"
           },
           "ref": {
             "type": "string",
-            "maxLength": 512
+            "maxLength": 512,
+            "description": "Optional reference (invoice id, task id, memo). A 32-byte 0x hex value is used as-is; anything else is keccak256-hashed to bytes32 on-chain and emitted in the AgentPaid event.",
+            "example": "invoice-123"
           }
         }
       },
@@ -15391,45 +16093,67 @@
         "type": "object",
         "required": [
           "perTxLimit",
+          "windows",
           "restrictRecipients"
         ],
         "properties": {
           "perTxLimit": {
-            "type": "string"
+            "type": "string",
+            "description": "Maximum USDC per transaction. Must be greater than zero.",
+            "example": "50"
           },
-          "periodLimits": {
+          "windows": {
             "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "description": "1-4 spending windows. Each period is in seconds and must be at least 60; each limit must be greater than zero.",
             "items": {
               "type": "object",
+              "required": [
+                "period",
+                "limit"
+              ],
               "properties": {
                 "period": {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": 60,
+                  "description": "Window length in seconds (e.g. 3600 hourly, 86400 daily, 604800 weekly).",
+                  "example": 86400
                 },
                 "limit": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Maximum USDC spend per window epoch.",
+                  "example": "100"
                 }
               }
             }
           },
           "expiresAt": {
             "type": "integer",
-            "nullable": true
+            "nullable": true,
+            "minimum": 1,
+            "description": "Policy expiry as Unix seconds, or null/omitted for never. Must be in the future."
           },
           "restrictRecipients": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "When true, payments are limited to `allowedRecipients`."
           },
           "instructions": {
             "type": "string",
-            "maxLength": 1024
+            "maxLength": 1024,
+            "description": "Free-form guidance stored on-chain. Informational only; not enforced by the contract."
           },
           "allowedRecipients": {
             "type": "array",
+            "description": "Addresses to allow when `restrictRecipients` is true. Added as a one-way allowlist update (existing entries are not removed).",
             "items": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
             }
           },
           "active": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Set to false to deactivate the agent after saving the policy. `setPolicy` itself activates the agent first."
           }
         }
       },
@@ -15526,6 +16250,363 @@
                 }
               }
             }
+          }
+        }
+      },
+      "AgentFundResult": {
+        "type": "object",
+        "required": [
+          "amount",
+          "approveTxHash",
+          "fundTxHash",
+          "explorerUrl"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "approveTxHash": {
+            "type": "string"
+          },
+          "fundTxHash": {
+            "type": "string"
+          },
+          "explorerUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentPayResult": {
+        "type": "object",
+        "required": [
+          "txHash",
+          "explorerUrl",
+          "amount",
+          "to"
+        ],
+        "properties": {
+          "txHash": {
+            "type": "string",
+            "description": "On-chain transaction hash of the completed pay call."
+          },
+          "explorerUrl": {
+            "type": "string",
+            "description": "Block explorer link for the transaction."
+          },
+          "amount": {
+            "type": "string",
+            "description": "Amount paid, decimal USDC string."
+          },
+          "to": {
+            "type": "string",
+            "description": "Checksummed recipient address."
+          }
+        }
+      },
+      "AgentSpendState": {
+        "type": "object",
+        "required": [
+          "vault",
+          "agent"
+        ],
+        "properties": {
+          "vault": {
+            "type": "object",
+            "required": [
+              "address",
+              "token",
+              "owner",
+              "guardian",
+              "paused",
+              "balance",
+              "trackedBalance"
+            ],
+            "properties": {
+              "address": {
+                "type": "string",
+                "description": "Vault contract address."
+              },
+              "token": {
+                "type": "string",
+                "description": "USDC token address."
+              },
+              "owner": {
+                "type": "string",
+                "description": "Vault owner (the organization's Circle wallet)."
+              },
+              "guardian": {
+                "type": "string",
+                "nullable": true,
+                "description": "Guardian address, or null if unset. A guardian can only pause the vault."
+              },
+              "paused": {
+                "type": "boolean",
+                "description": "When true, all agent payments are blocked (owner withdrawals still work)."
+              },
+              "balance": {
+                "type": "string",
+                "description": "On-chain USDC balance held by the vault, decimal string."
+              },
+              "trackedBalance": {
+                "type": "string",
+                "description": "Withdrawable vault balance per vault accounting (totalFunded - totalSpent - totalWithdrawn)."
+              }
+            }
+          },
+          "agent": {
+            "type": "object",
+            "required": [
+              "address",
+              "active",
+              "restrictRecipients",
+              "expiresAt",
+              "expired",
+              "perTxLimit",
+              "remainingAllowance",
+              "instructions",
+              "instructionsVersion",
+              "windows"
+            ],
+            "properties": {
+              "address": {
+                "type": "string",
+                "description": "Circle-managed agent signer address for this vault."
+              },
+              "active": {
+                "type": "boolean",
+                "description": "Whether the agent is active under its policy."
+              },
+              "restrictRecipients": {
+                "type": "boolean",
+                "description": "When true, only allowlisted recipients can be paid."
+              },
+              "expiresAt": {
+                "type": "integer",
+                "nullable": true,
+                "description": "Policy expiry as Unix seconds, or null if it never expires."
+              },
+              "expired": {
+                "type": "boolean",
+                "description": "Whether the policy expiry has passed."
+              },
+              "perTxLimit": {
+                "type": "string",
+                "description": "Maximum USDC amount per pay call."
+              },
+              "remainingAllowance": {
+                "type": "string",
+                "description": "Largest single payment allowed right now, ignoring the recipient allowlist. The contract already folds in pause state, active flag, expiry, vault balance, per-transaction limit, and every spending window; \"0\" means do not pay."
+              },
+              "instructions": {
+                "type": "string",
+                "description": "Free-form operator guidance stored on-chain. Informational only; not enforced by the contract."
+              },
+              "instructionsVersion": {
+                "type": "integer",
+                "description": "Increments each time instructions are updated."
+              },
+              "windows": {
+                "type": "array",
+                "description": "Spending windows with current-epoch usage. Windows use fixed epochs aligned to the Unix epoch (hourly resets at the top of each UTC hour, daily at 00:00 UTC).",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "period",
+                    "limit",
+                    "spent",
+                    "resetsAt"
+                  ],
+                  "properties": {
+                    "period": {
+                      "type": "integer",
+                      "description": "Window length in seconds (minimum 60)."
+                    },
+                    "limit": {
+                      "type": "string",
+                      "description": "Maximum USDC spend allowed per window epoch."
+                    },
+                    "spent": {
+                      "type": "string",
+                      "description": "Amount already spent in the current epoch."
+                    },
+                    "resetsAt": {
+                      "type": "integer",
+                      "description": "Unix seconds when the current epoch ends."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "AgentPolicyResult": {
+        "type": "object",
+        "required": [
+          "txHashes",
+          "explorerUrls"
+        ],
+        "properties": {
+          "txHashes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Hashes of the policy transactions submitted (setPolicy, and optionally setInstructions, setAllowedRecipients, setAgentActive)."
+          },
+          "explorerUrls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AgentTokenResult": {
+        "type": "object",
+        "required": [
+          "token",
+          "prefix"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Plaintext agent bearer token. Returned once only; store it server-side."
+          },
+          "prefix": {
+            "type": "string",
+            "description": "Non-secret display prefix (first 12 characters)."
+          }
+        }
+      },
+      "AgentWithdraw": {
+        "type": "object",
+        "required": [
+          "ledgerAccountId",
+          "amount"
+        ],
+        "properties": {
+          "ledgerAccountId": {
+            "type": "string",
+            "description": "Bucket credited after the withdrawal transaction completes."
+          },
+          "amount": {
+            "type": "string",
+            "description": "Decimal USDC string (never a float), positive, up to 6 decimal places.",
+            "example": "25"
+          }
+        }
+      },
+      "AgentWithdrawResult": {
+        "type": "object",
+        "required": [
+          "amount",
+          "ledgerAccountId",
+          "txHash",
+          "explorerUrl"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "ledgerAccountId": {
+            "type": "string"
+          },
+          "txHash": {
+            "type": "string"
+          },
+          "explorerUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentGuardian": {
+        "type": "object",
+        "required": [
+          "guardian"
+        ],
+        "properties": {
+          "guardian": {
+            "type": "string",
+            "nullable": true,
+            "description": "Guardian address (0x...), or null / empty string to clear the guardian. The guardian can only pause the vault.",
+            "example": "0x5555555555555555555555555555555555555555"
+          }
+        }
+      },
+      "AgentGuardianResult": {
+        "type": "object",
+        "required": [
+          "guardian",
+          "txHash",
+          "explorerUrl"
+        ],
+        "properties": {
+          "guardian": {
+            "type": "string",
+            "nullable": true,
+            "description": "The newly set guardian address, or null when cleared."
+          },
+          "txHash": {
+            "type": "string"
+          },
+          "explorerUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentPause": {
+        "type": "object",
+        "required": [
+          "paused"
+        ],
+        "properties": {
+          "paused": {
+            "type": "boolean",
+            "description": "true submits pause() and blocks agent payments; false submits unpause()."
+          }
+        }
+      },
+      "AgentPauseResult": {
+        "type": "object",
+        "required": [
+          "paused",
+          "txHash",
+          "explorerUrl"
+        ],
+        "properties": {
+          "paused": {
+            "type": "boolean"
+          },
+          "txHash": {
+            "type": "string"
+          },
+          "explorerUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentProvisionResult": {
+        "type": "object",
+        "required": [
+          "address",
+          "created"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Vault contract address."
+          },
+          "created": {
+            "type": "boolean",
+            "description": "True when this request deployed the vault; false when it already existed."
+          },
+          "txHash": {
+            "type": "string",
+            "description": "Deployment transaction hash, when one was submitted."
+          },
+          "explorerUrl": {
+            "type": "string"
           }
         }
       }

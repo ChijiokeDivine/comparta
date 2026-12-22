@@ -797,6 +797,132 @@ export async function payFromAgentWallet(
   };
 }
 
+export interface AgentSpendWindowState {
+  period: number;
+  limit: string;
+  spent: string;
+  resetsAt: number;
+}
+
+export interface AgentSpendState {
+  vault: {
+    address: string;
+    token: string;
+    owner: string;
+    guardian: string | null;
+    paused: boolean;
+    balance: string;
+    trackedBalance: string;
+  };
+  agent: {
+    address: string;
+    active: boolean;
+    restrictRecipients: boolean;
+    /** Unix seconds, or null when the policy never expires. */
+    expiresAt: number | null;
+    expired: boolean;
+    perTxLimit: string;
+    /** Largest single pay allowed right now (ignores the recipient allowlist). */
+    remainingAllowance: string;
+    instructions: string;
+    instructionsVersion: number;
+    windows: AgentSpendWindowState[];
+  };
+}
+
+/**
+ * Agent-authenticated read model: everything a runtime needs to decide
+ * whether it can pay right now. `remainingAllowance` is computed by the
+ * contract and already accounts for pause state, active flag, expiry,
+ * vault balance, per-tx cap, and every spending window.
+ */
+export async function getAgentSpendState(orgId: string): Promise<AgentSpendState> {
+  let row = await prisma.agentWallet.findUnique({
+    where: { orgId },
+    select: { address: true, agentAddress: true },
+  });
+  if (!row) {
+    throw new AgentWalletError("This organization has no agent wallet yet.", "NO_WALLET");
+  }
+  if (!row.agentAddress) {
+    await ensureAgentWalletForOrg(orgId);
+    row = await prisma.agentWallet.findUniqueOrThrow({
+      where: { orgId },
+      select: { address: true, agentAddress: true },
+    });
+  }
+  if (!row.agentAddress) {
+    throw new AgentWalletError("Could not set up the agent's signing wallet.", "PROVIDER_ERROR");
+  }
+
+  const agentAddress = row.agentAddress;
+  const contract = new Contract(row.address, AGENT_WALLET_ABI, getProvider());
+
+  let state: AgentWalletState;
+  let agentInfo: [boolean, boolean, bigint, bigint];
+  let remainingRaw: bigint;
+  let instructions: string;
+  let instructionsVersionRaw: bigint;
+  let windowsRaw: Array<[bigint, bigint, bigint, bigint]>;
+  try {
+    const [stateRes, infoRes, remainingRes, instructionsRes, versionRes, windowsRes] =
+      await Promise.all([
+        readAgentWalletState(row.address),
+        contract.agents(agentAddress),
+        contract.remainingAllowance(agentAddress) as Promise<bigint>,
+        contract.instructions(agentAddress) as Promise<string>,
+        contract.instructionsVersion(agentAddress) as Promise<bigint>,
+        contract.windowStatus(agentAddress) as Promise<
+          Array<[bigint, bigint, bigint, bigint]>
+        >,
+      ]);
+    state = stateRes;
+    agentInfo = infoRes as [boolean, boolean, bigint, bigint];
+    remainingRaw = remainingRes;
+    instructions = instructionsRes;
+    instructionsVersionRaw = versionRes;
+    windowsRaw = windowsRes;
+  } catch (err) {
+    throw new AgentWalletError(
+      "Could not read the agent policy from Arc.",
+      "PROVIDER_ERROR",
+      err
+    );
+  }
+
+  const [active, restrictRecipients, expiresAtRaw, perTxLimitRaw] = agentInfo;
+  const now = BigInt(Math.floor(Date.now() / 1000));
+
+  return {
+    vault: {
+      address: state.address,
+      token: state.token,
+      owner: state.owner,
+      guardian: state.guardian === ZeroAddress ? null : state.guardian,
+      paused: state.paused,
+      balance: state.balance,
+      trackedBalance: state.trackedBalance,
+    },
+    agent: {
+      address: agentAddress,
+      active,
+      restrictRecipients,
+      expiresAt: expiresAtRaw === 0n ? null : Number(expiresAtRaw),
+      expired: expiresAtRaw !== 0n && now >= expiresAtRaw,
+      perTxLimit: toDecimalString(perTxLimitRaw),
+      remainingAllowance: toDecimalString(remainingRaw),
+      instructions,
+      instructionsVersion: Number(instructionsVersionRaw),
+      windows: windowsRaw.map((w) => ({
+        period: Number(w[0]),
+        limit: toDecimalString(w[1]),
+        spent: toDecimalString(w[2]),
+        resetsAt: Number(w[3]),
+      })),
+    },
+  };
+}
+
 // ── Policy ──────────────────────────────────────────────────────────────
 
 export interface AgentPolicyInput {
