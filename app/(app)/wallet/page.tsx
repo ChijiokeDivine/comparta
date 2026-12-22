@@ -397,7 +397,7 @@ export default async function WalletPage() {
                     return (
                       <div
                         key={asset.chain}
-                        className="scrollbar-hide flex flex-nowrap items-center gap-x-4 overflow-x-auto px-6 py-5 sm:px-9 md:grid md:grid-cols-[minmax(0,1fr)_140px_160px_176px] md:items-center md:gap-x-4"
+                        className="scrollbar-hide flex flex-nowrap items-center gap-x-4 overflow-x-auto px-6 py-6 sm:px-9 sm:py-5 md:grid md:grid-cols-[minmax(0,1fr)_140px_160px_176px] md:items-center md:gap-x-4"
                       >
                         <div className="flex shrink-0 items-center gap-3 md:min-w-0">
                           {asset.logo ? (

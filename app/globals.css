@@ -681,7 +681,9 @@ body {
 [data-theme="dark"] [class~="bg-[#F3F7FF]"],
 [data-theme="dark"] [class~="bg-[#F7F9FC]"],
 [data-theme="dark"] [class~="bg-[#f7f8f9]"],
-[data-theme="dark"] [class~="bg-[#FAF9F6]"] {
+[data-theme="dark"] [class~="bg-[#FAF9F6]"],
+[data-theme="dark"] [class~="bg-[#FAFAFA]"],
+[data-theme="dark"] [class~="bg-[#eeeeec]"] {
   background-color: #1a2337 !important;
 }
 [data-theme="dark"] [class~="bg-[#F7FAFF]"] {
