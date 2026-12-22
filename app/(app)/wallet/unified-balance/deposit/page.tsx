@@ -35,8 +35,8 @@ export default async function UnifiedBalanceDepositPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] pb-16 pt-2 sm:pt-4">
-      <header>
+    <div className="mx-auto w-full max-w-xl pb-16 pt-2 sm:pt-4">
+      <header className="text-center">
         <h1 className="text-[20px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] sm:text-[22px]">
           Fund Unified Balance
         </h1>
@@ -46,7 +46,7 @@ export default async function UnifiedBalanceDepositPage() {
       </header>
 
       {wallet ? (
-        <div className="mt-12 max-w-xl">
+        <div className="mt-12">
           <UnifiedDepositForm
             walletAddress={wallet.arcAddress}
             buckets={buckets}
@@ -54,7 +54,7 @@ export default async function UnifiedBalanceDepositPage() {
           />
         </div>
       ) : (
-        <p className="mt-12 text-sm text-[#7C8CA6]">
+        <p className="mt-12 text-center text-sm text-[#7C8CA6]">
           No wallet has been provisioned yet.
         </p>
       )}
