@@ -57,43 +57,45 @@ export default function CreateAgentWallet({ hasOrgWallet }: { hasOrgWallet: bool
   }, [confirmOpen]);
 
   return (
-    <div className="space-y-4 rounded-2xl border border-dashed border-[#E5E9F2] bg-white px-5 py-8 text-center">
-      <div>
-        <h2 className="text-sm font-semibold text-[#0B1E3F]">Create your agent wallet</h2>
-        <p className="mx-auto mt-1 max-w-md text-sm text-[#7C8CA6]">
-          Deploys a dedicated Agent Wallet.
-          <InfoTooltip>
-            Your wallet pays the deployment gas; only your organization can set policies or
-            withdraw from it.
-          </InfoTooltip>
-        </p>
+    <div className="rounded-2xl border border-[#E5E9F2] bg-white px-6 py-8 sm:px-9 sm:py-10">
+      <div className="flex flex-wrap items-center justify-between gap-6">
+        <div>
+          <h2 className="flex items-center gap-1.5 text-lg font-medium tracking-[-0.01em] text-[#0B1E3F]">
+            No agent wallet yet
+            <InfoTooltip>
+              Your organization wallet pays deployment gas. Only your organization can set
+              policies or withdraw.
+            </InfoTooltip>
+          </h2>
+          <p className="mt-2 text-sm text-[#7C8CA6]">
+            Deployed by your organization wallet.
+          </p>
+        </div>
+
+        {hasOrgWallet ? (
+          <button
+            type="button"
+            onClick={() => setConfirmOpen(true)}
+            disabled={creating}
+            className="btn-3d btn-3d--sm"
+            style={{
+              "--btn-bg": "#2A5CE6",
+              "--btn-bg-hover": "#2450d1",
+              "--btn-edge": "#1A3FA8",
+              "--btn-edge-hover": "#17358f",
+              color: "#ffffff",
+            } as React.CSSProperties}
+          >
+            {creating ? "Creating…" : "Create agent wallet"}
+          </button>
+        ) : (
+          <p className="text-sm text-[#7C8CA6]">No organization wallet yet.</p>
+        )}
       </div>
 
       {error && (
-        <p className="mx-auto max-w-md rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+        <p className="mt-4 text-sm text-red-600" role="alert">
           {error}
-        </p>
-      )}
-
-      {hasOrgWallet ? (
-        <button
-          type="button"
-          onClick={() => setConfirmOpen(true)}
-          disabled={creating}
-          className="btn-3d w-full max-w-xs"
-          style={{
-            "--btn-bg": "#2A5CE6",
-            "--btn-bg-hover": "#2450d1",
-            "--btn-edge": "#1A3FA8",
-            "--btn-edge-hover": "#17358f",
-            color: "#ffffff",
-          } as React.CSSProperties}
-        >
-          {creating ? "Creating…" : "Create agent wallet"}
-        </button>
-      ) : (
-        <p className="text-sm text-[#7C8CA6]">
-          No wallet has been provisioned for this organization yet.
         </p>
       )}
 
@@ -121,8 +123,7 @@ export default function CreateAgentWallet({ hasOrgWallet }: { hasOrgWallet: bool
                   Create agent wallet?
                 </h2>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#7C8CA6]">
-                  A dedicated agent wallet will be deployed. Your organization wallet pays
-                  the gas.
+                  Your organization wallet pays the gas.
                 </p>
 
                 <div className="mt-5 flex gap-2.5">

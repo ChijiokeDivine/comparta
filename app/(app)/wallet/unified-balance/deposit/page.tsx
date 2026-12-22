@@ -35,23 +35,28 @@ export default async function UnifiedBalanceDepositPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-lg space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-[#0B1E3F]">Fund Unified Balance</h1>
-        <p className="mt-1.5 text-sm text-[#7C8CA6]">
-          Move USDC from Arc into Circle Gateway for cross-chain sends.
+    <div className="mx-auto w-full max-w-[1000px] pb-16 pt-2 sm:pt-4">
+      <header>
+        <h1 className="text-[26px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] sm:text-[30px]">
+          Fund Unified Balance
+        </h1>
+        <p className="mt-4 text-sm text-[#7C8CA6]">
+          Move USDC from Arc to Circle Gateway.
         </p>
-      </div>
+      </header>
+
       {wallet ? (
-        <UnifiedDepositForm
-          walletAddress={wallet.arcAddress}
-          buckets={buckets}
-          disabled={false}
-        />
-      ) : (
-        <div className="rounded-2xl border border-dashed border-[#E5E9F2] bg-white px-5 py-8 text-center text-sm text-[#7C8CA6]">
-          No wallet has been provisioned for this organization yet.
+        <div className="mt-12 max-w-xl">
+          <UnifiedDepositForm
+            walletAddress={wallet.arcAddress}
+            buckets={buckets}
+            disabled={false}
+          />
         </div>
+      ) : (
+        <p className="mt-12 text-sm text-[#7C8CA6]">
+          No wallet has been provisioned yet.
+        </p>
       )}
     </div>
   );

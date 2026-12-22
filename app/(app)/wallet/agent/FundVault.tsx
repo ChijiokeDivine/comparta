@@ -1,13 +1,23 @@
 // app/(app)/wallet/agent/FundVault.tsx
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { playCue } from "@/lib/sound";
+import Select from "./Select";
 
 const emptySubscribe = () => () => {};
 const USDC_AMOUNT_RE = /^\d+(\.\d{1,6})?$/;
+
+const primaryButtonStyle = {
+  "--btn-bg": "#2A5CE6",
+  "--btn-bg-hover": "#2450d1",
+  "--btn-edge": "#1A3FA8",
+  "--btn-edge-hover": "#17358f",
+  color: "#ffffff",
+} as React.CSSProperties;
 
 interface Bucket {
   id: string;
@@ -29,18 +39,19 @@ export default function FundVault({ buckets }: { buckets: Bucket[] }) {
     explorerUrl: string;
   } | null>(null);
 
-  function close() {
+  const close = useCallback(() => {
+    if (funding) return;
     setOpen(false);
     setAmount("");
     setError(null);
     setResult(null);
-  }
+  }, [funding]);
 
   useEffect(() => {
     if (!open) return;
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !funding) close();
+      if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -49,7 +60,7 @@ export default function FundVault({ buckets }: { buckets: Bucket[] }) {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [open, funding]);
+  }, [open, close]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -61,7 +72,7 @@ export default function FundVault({ buckets }: { buckets: Bucket[] }) {
       return;
     }
     if (!bucketId) {
-      setError("Select a bucket.");
+      setError("Choose a bucket.");
       playCue("error");
       return;
     }
@@ -99,15 +110,8 @@ export default function FundVault({ buckets }: { buckets: Bucket[] }) {
         onClick={() => setOpen(true)}
         disabled={buckets.length === 0}
         title={buckets.length === 0 ? "No buckets available" : undefined}
-        className="btn-3d"
-        style={{
-          "--btn-bg": "#2A5CE6",
-          "--btn-bg-hover": "#2450d1",
-          "--btn-edge": "#1A3FA8",
-          "--btn-edge-hover": "#17358f",
-          color: "#ffffff",
-          minWidth: "9rem",
-        } as React.CSSProperties}
+        className="btn-3d btn-3d--sm"
+        style={primaryButtonStyle}
       >
         Fund vault
       </button>
@@ -128,96 +132,103 @@ export default function FundVault({ buckets }: { buckets: Bucket[] }) {
                 tabIndex={-1}
               />
 
-              <div className="relative w-full rounded-t-2xl bg-white px-6 pb-6 pt-5 shadow-[0_24px_80px_-20px_rgba(11,30,63,0.35)] animate-[popIn_.18s_ease] sm:max-w-sm sm:rounded-2xl sm:pt-6">
-                <h2 id="fund-vault-title" className="text-sm font-semibold text-[#0B1E3F]">
-                  Fund vault
-                </h2>
+              <div className="relative w-full rounded-t-2xl bg-white shadow-[0_24px_80px_-20px_rgba(11,30,63,0.35)] animate-[popIn_.18s_ease] sm:max-w-md sm:rounded-2xl">
+                <div className="flex items-center justify-between px-6 pb-2 pt-5 sm:pt-6">
+                  <h2 id="fund-vault-title" className="text-base font-semibold text-[#0B1E3F]">
+                    Fund vault
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={close}
+                    disabled={funding}
+                    aria-label="Close"
+                    className="-mr-1 rounded-lg p-1 text-[#7C8CA6] transition-colors hover:text-[#0B1E3F] disabled:opacity-50"
+                  >
+                    <X size={18} aria-hidden="true" />
+                  </button>
+                </div>
 
                 {result ? (
-                  <div className="mt-4 space-y-4">
-                    <p className="text-sm text-[#0B1E3F]">
-                      Funded {result.amount} USDC.
-                    </p>
+                  <div className="space-y-5 px-6 pb-6 pt-3">
+                    <p className="text-sm text-[#0B1E3F]">Funded {result.amount} USDC.</p>
                     <a
                       href={result.explorerUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="block break-all text-xs text-[#7C8CA6] underline"
                     >
-                      {result.fundTxHash}
+                      View transaction
                     </a>
                     <button
                       type="button"
                       onClick={close}
-                      className="w-full rounded-xl border border-[#E5E9F2] px-4 py-2.5 text-sm font-medium text-[#3E4A6B] transition-colors hover:bg-[#F7F8FB]"
+                      className="btn-3d w-full"
+                      style={primaryButtonStyle}
                     >
                       Done
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={submit} className="mt-4 space-y-4">
-                    <div>
-                      <label
-                        htmlFor="fund-vault-amount"
-                        className="mb-2 block text-xs text-[#7C8CA6]"
-                      >
-                        Amount (USDC)
-                      </label>
-                      <input
-                        id="fund-vault-amount"
-                        type="text"
-                        inputMode="decimal"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        disabled={funding}
-                        placeholder="0.00"
-                        autoFocus
-                        className="w-full rounded-xl border border-[#E5E9F2] px-4 py-3 text-2xl font-semibold tabular-nums text-[#0B1E3F] placeholder:text-[#B7C2D6] focus:border-[#2A5CE6] focus:outline-none disabled:opacity-50"
-                      />
+                  <form onSubmit={submit}>
+                    <div className="space-y-6 px-6 py-4">
+                      <div>
+                        <label
+                          htmlFor="fund-vault-amount"
+                          className="mb-2 block text-xs text-[#7C8CA6]"
+                        >
+                          Amount (USDC)
+                        </label>
+                        <input
+                          id="fund-vault-amount"
+                          type="text"
+                          inputMode="decimal"
+                          value={amount}
+                          onChange={(e) => setAmount(e.target.value)}
+                          disabled={funding}
+                          placeholder="0.00"
+                          autoFocus
+                          className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-2xl font-semibold tabular-nums text-[#0B1E3F] placeholder:text-[#B7C2D6] focus:border-[#2A5CE6] focus:outline-none disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <span className="mb-2 block text-xs text-[#7C8CA6]">From</span>
+                        <Select
+                          id="fund-vault-bucket"
+                          ariaLabel="Bucket"
+                          value={bucketId}
+                          onChange={setBucketId}
+                          disabled={funding || buckets.length === 0}
+                          placeholder="No buckets"
+                          options={buckets.map((b) => ({
+                            value: b.id,
+                            label: b.name,
+                            hint: `${b.balance} USDC`,
+                          }))}
+                        />
+                      </div>
+
+                      {error && (
+                        <p className="text-sm text-red-600" role="alert">
+                          {error}
+                        </p>
+                      )}
                     </div>
 
-                    <div>
-                      <label
-                        htmlFor="fund-vault-bucket"
-                        className="mb-2 block text-xs text-[#7C8CA6]"
-                      >
-                        From
-                      </label>
-                      <select
-                        id="fund-vault-bucket"
-                        value={bucketId}
-                        onChange={(e) => setBucketId(e.target.value)}
-                        disabled={funding || buckets.length === 0}
-                        className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-2.5 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none disabled:opacity-50"
-                      >
-                        {buckets.length === 0 && <option value="">No buckets</option>}
-                        {buckets.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.name} — {b.balance} USDC
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {error && (
-                      <p className="text-sm text-red-600" role="alert">
-                        {error}
-                      </p>
-                    )}
-
-                    <div className="flex gap-2.5 pt-1">
+                    <div className="flex items-center justify-end gap-2 px-6 pb-6 pt-2">
                       <button
                         type="button"
                         onClick={close}
                         disabled={funding}
-                        className="flex-1 rounded-xl border border-[#E5E9F2] px-4 py-2.5 text-sm font-medium text-[#3E4A6B] transition-colors hover:bg-[#F7F8FB] disabled:opacity-50"
+                        className="rounded-xl px-4 py-2.5 text-sm font-medium text-[#7C8CA6] transition-colors hover:text-[#0B1E3F] disabled:opacity-50"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={funding || buckets.length === 0}
-                        className="flex-1 rounded-xl bg-[#2A5CE6] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#2450d1] disabled:opacity-50"
+                        className="btn-3d"
+                        style={{ ...primaryButtonStyle, minWidth: "8rem" }}
                       >
                         {funding ? "Funding…" : "Fund"}
                       </button>

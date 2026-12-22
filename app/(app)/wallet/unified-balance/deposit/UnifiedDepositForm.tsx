@@ -285,18 +285,17 @@ export default function UnifiedDepositForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-10">
       {error && (
-        <div className="rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-red-600" role="alert">
+        <p className="text-sm text-red-600" role="alert">
           {error}
-        </div>
+        </p>
       )}
 
       {result && (
-        <div className="space-y-1 rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-[#0B1E3F]">
-          <p className="font-medium">Deposit submitted</p>
-          <p className="break-all font-mono text-xs text-[#7C8CA6]">{result.txHash}</p>
-          {result.explorerUrl && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E9F2] bg-white px-6 py-5">
+          <p className="text-sm text-[#0B1E3F]">Deposit submitted.</p>
+          {result.explorerUrl ? (
             <a
               href={result.explorerUrl}
               target="_blank"
@@ -305,35 +304,32 @@ export default function UnifiedDepositForm({
             >
               View on explorer
             </a>
-          )}
+          ) : null}
         </div>
       )}
 
       {confirming && !ready && (
-        <div className="rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-[#0B1E3F]">
-          <p className="font-medium">Confirming…</p>
-          <p className="mt-1 text-xs text-[#7C8CA6]">
-            Gateway is confirming your deposit.
-            {confirmedAfter != null && (
-              <> Confirmed so far: <span className="font-mono">{confirmedAfter}</span> USDC.</>
-            )}
-          </p>
+        <div className="rounded-2xl border border-[#E5E9F2] bg-white px-6 py-5">
+          <p className="text-sm text-[#0B1E3F]">Confirming deposit…</p>
+          {confirmedAfter != null && (
+            <p className="mt-1 text-xs tabular-nums text-[#7C8CA6]">
+              Confirmed so far: {confirmedAfter} USDC
+            </p>
+          )}
         </div>
       )}
 
       {ready && (
-        <div className="space-y-2 rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-[#0B1E3F]">
-          <p className="font-medium">Ready to send</p>
-          <p className="text-xs text-[#7C8CA6]">
-            Unified Balance confirmed
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E9F2] bg-white px-6 py-5">
+          <p className="text-sm text-[#0B1E3F]">
+            Ready to send
             {confirmedAfter != null && (
-              <> at <span className="font-medium text-[#0B1E3F]">{confirmedAfter} USDC</span></>
+              <span className="text-[#7C8CA6]"> · {confirmedAfter} USDC</span>
             )}
-            .
           </p>
           <Link
             href="/wallet/transfer"
-            className="inline-flex text-xs font-medium text-[#0B1E3F] underline underline-offset-2"
+            className="text-xs font-medium text-[#0B1E3F] underline underline-offset-2"
           >
             New transfer
           </Link>
@@ -341,7 +337,7 @@ export default function UnifiedDepositForm({
       )}
 
       <div>
-        <label htmlFor="amount" className="mb-2 block text-xs text-[#7C8CA6]">
+        <label htmlFor="amount" className="block text-xs text-[#7C8CA6]">
           Amount (USDC)
         </label>
         <input
@@ -352,72 +348,75 @@ export default function UnifiedDepositForm({
           onChange={(e) => setAmount(e.target.value)}
           disabled={disabled || submitting || confirming}
           placeholder="0.00"
-          className="w-full rounded-xl border border-[#E5E9F2] px-4 py-3 text-2xl font-semibold tabular-nums text-[#0B1E3F] placeholder:text-[#B7C2D6] focus:border-[#2A5CE6] focus:outline-none disabled:opacity-50"
+          className="mt-3 w-full rounded-2xl border border-[#E5E9F2] bg-white px-6 py-5 text-[32px] font-medium leading-none tracking-[-0.02em] tabular-nums text-[#0B1E3F] placeholder:text-[#B7C2D6] focus:border-[#2A5CE6] focus:outline-none disabled:opacity-50"
         />
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <label className="block text-xs text-[#7C8CA6]">From buckets</label>
-          <span className="text-xs text-[#7C8CA6]">
+      <div>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <span className="text-xs text-[#7C8CA6]">From buckets</span>
+          <span className="text-xs tabular-nums text-[#7C8CA6]">
             {totalMicros > 0
               ? `${microsToString(debitedMicros)} of ${microsToString(totalMicros)} USDC`
               : "Drag to reorder"}
           </span>
         </div>
-        <div className="overflow-hidden rounded-xl border border-[#E5E9F2] bg-white divide-y divide-[#F2F4F8]">
+
+        <div className="overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
           {orderedBuckets.length === 0 ? (
-            <p className="px-4 py-3 text-sm text-[#7C8CA6]">No buckets available.</p>
+            <p className="px-6 py-5 text-sm text-[#7C8CA6]">No buckets.</p>
           ) : (
-            autoAllocations.map(({ bucket: b, debitMicros }) => {
-              const isDragging = draggingId === b.id;
-              const isOver = dragOverId === b.id && draggingId !== b.id;
-              return (
-                <div
-                  key={b.id}
-                  data-bucket-id={b.id}
-                  className={`flex items-center gap-3 px-4 py-3 transition-colors ${
-                    isDragging ? "opacity-40" : ""
-                  } ${isOver ? "bg-[#F7F8FB]" : ""}`}
-                >
-                  <button
-                    type="button"
-                    aria-label={`Reorder ${b.name}. Use arrow keys to move up or down.`}
-                    title="Drag to reorder"
-                    disabled={!canReorder}
-                    onPointerDown={(e) => handlePointerDown(e, b.id)}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={handlePointerUp}
-                    onPointerCancel={handlePointerCancel}
-                    onKeyDown={(e) => handleReorderKeyDown(e, b.id)}
-                    className={`shrink-0 touch-none rounded p-0.5 text-[#B7C2D6] transition-colors focus:outline-none focus:ring-2 focus:ring-[#2A5CE6]/30 disabled:opacity-50 ${
-                      canReorder
-                        ? "cursor-grab hover:text-[#3E4A6B] active:cursor-grabbing"
-                        : ""
-                    }`}
+            <div className="divide-y divide-[#F2F4F8]">
+              {autoAllocations.map(({ bucket: b, debitMicros }) => {
+                const isDragging = draggingId === b.id;
+                const isOver = dragOverId === b.id && draggingId !== b.id;
+                return (
+                  <div
+                    key={b.id}
+                    data-bucket-id={b.id}
+                    className={`flex items-center gap-3 px-6 py-5 transition-colors ${
+                      isDragging ? "opacity-40" : ""
+                    } ${isOver ? "bg-[#F7F8FB]" : ""}`}
                   >
-                    <GripVertical size={16} aria-hidden="true" />
-                  </button>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-[#0B1E3F] truncate">{b.name}</p>
-                    <p className="text-xs text-[#7C8CA6]">{b.balance} USDC</p>
-                  </div>
-                  {debitMicros > 0 ? (
-                    <div className="shrink-0 text-right">
-                      <p className="text-sm font-semibold tabular-nums text-[#0B1E3F]">
+                    <button
+                      type="button"
+                      aria-label={`Reorder ${b.name}. Use arrow keys to move up or down.`}
+                      title="Drag to reorder"
+                      disabled={!canReorder}
+                      onPointerDown={(e) => handlePointerDown(e, b.id)}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={handlePointerUp}
+                      onPointerCancel={handlePointerCancel}
+                      onKeyDown={(e) => handleReorderKeyDown(e, b.id)}
+                      className={`shrink-0 touch-none rounded p-0.5 text-[#B7C2D6] transition-colors focus:outline-none focus:ring-2 focus:ring-[#2A5CE6]/30 disabled:opacity-50 ${
+                        canReorder
+                          ? "cursor-grab hover:text-[#3E4A6B] active:cursor-grabbing"
+                          : ""
+                      }`}
+                    >
+                      <GripVertical size={16} aria-hidden="true" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-[#0B1E3F]">{b.name}</p>
+                      <p className="mt-1 text-xs tabular-nums text-[#7C8CA6]">
+                        {b.balance} USDC
+                      </p>
+                    </div>
+                    {debitMicros > 0 && (
+                      <p className="shrink-0 text-sm font-medium tabular-nums text-[#0B1E3F]">
                         −{microsToString(debitMicros)}
                       </p>
-                      <p className="text-[11px] text-[#7C8CA6]">debited</p>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
+
         {totalMicros > 0 && shortfallMicros > 0 && (
-          <p className="text-xs font-medium text-amber-700">
-            Short by {microsToString(shortfallMicros)} USDC across all buckets.
+          <p className="mt-3 text-xs text-red-600">
+            Short by {microsToString(shortfallMicros)} USDC.
           </p>
         )}
       </div>

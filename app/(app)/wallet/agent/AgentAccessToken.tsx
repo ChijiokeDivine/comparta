@@ -8,6 +8,23 @@ function day(iso: string | null): string | null {
   return iso ? iso.slice(0, 10) : null;
 }
 
+const primaryButtonStyle = {
+  "--btn-bg": "#2A5CE6",
+  "--btn-bg-hover": "#2450d1",
+  "--btn-edge": "#1A3FA8",
+  "--btn-edge-hover": "#17358f",
+  color: "#ffffff",
+} as React.CSSProperties;
+
+const secondaryButtonStyle = {
+  "--btn-bg": "#ffffff",
+  "--btn-bg-hover": "#F7F8FB",
+  "--btn-edge": "#D0D5E0",
+  "--btn-edge-hover": "#B8BFC9",
+  color: "#0B1E3F",
+  border: "1px solid #E5E9F2",
+} as React.CSSProperties;
+
 export default function AgentAccessToken({
   initialPrefix,
   initialCreatedAt,
@@ -95,89 +112,84 @@ export default function AgentAccessToken({
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-sm font-semibold text-[#0B1E3F]">Agent access</h2>
-        <p className="mt-1 text-xs text-[#7C8CA6]">
-          Your agent pays with this token. Comparta signs through Circle, so there is no private
-          key to manage.
-        </p>
-      </div>
-
+    <div className="rounded-2xl border border-[#E5E9F2] bg-white px-6 py-8 sm:px-9 sm:py-10">
       {error && (
-        <p className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+        <p className="mb-4 text-sm text-red-600" role="alert">
           {error}
         </p>
       )}
 
       {token ? (
-        <div className="space-y-2 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3">
-          <p className="text-sm font-semibold text-amber-900">
-            Copy this token now — it won&apos;t be shown again.
-          </p>
-          <div className="flex items-start gap-2">
-            <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-3 py-2 font-mono text-xs text-[#0B1E3F]">
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 break-all rounded-xl border border-[#E5E9F2] px-4 py-3 font-mono text-xs text-[#0B1E3F]">
               {token}
             </code>
             <button
               type="button"
               onClick={copy}
-              className="btn-3d btn-3d--sm btn-3d--neutral shrink-0"
+              className="btn-3d btn-3d--sm shrink-0"
+              style={secondaryButtonStyle}
             >
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-[#7C8CA6]">
+              Copy this token now. It won&apos;t be shown again.
+            </p>
+            <button
+              type="button"
+              onClick={issue}
+              disabled={busy}
+              className="text-xs font-medium text-[#7C8CA6] transition-colors hover:text-[#0B1E3F] disabled:opacity-50"
+            >
+              {busy ? "Working…" : "Rotate"}
+            </button>
+          </div>
         </div>
       ) : prefix ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E9F2] px-4 py-3">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
             <p className="font-mono text-sm text-[#0B1E3F]">{prefix}…</p>
-            <p className="mt-0.5 text-xs text-[#7C8CA6]">
-              {createdAt ? `Issued ${day(createdAt)}` : "Active token"}
-              {lastUsedAt ? ` · last used ${day(lastUsedAt)}` : ""}
+            <p className="mt-1 text-xs text-[#7C8CA6]">
+              {createdAt ? `Issued ${day(createdAt)}` : "Active"}
+              {lastUsedAt ? ` · Last used ${day(lastUsedAt)}` : ""}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={revoke}
-            disabled={busy}
-            className="text-xs font-semibold text-red-600 hover:underline disabled:opacity-50"
-          >
-            Revoke
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={issue}
+              disabled={busy}
+              className="btn-3d btn-3d--sm"
+              style={secondaryButtonStyle}
+            >
+              {busy ? "Working…" : "Rotate"}
+            </button>
+            <button
+              type="button"
+              onClick={revoke}
+              disabled={busy}
+              className="rounded-xl px-3 py-2 text-xs font-medium text-[#7C8CA6] transition-colors hover:text-red-600 disabled:opacity-50"
+            >
+              Revoke
+            </button>
+          </div>
         </div>
       ) : (
-        <p className="rounded-xl border border-dashed border-[#E5E9F2] px-4 py-3 text-sm text-[#7C8CA6]">
-          No token yet. Create one when your agent is ready to start paying.
-        </p>
-      )}
-
-      <button
-        type="button"
-        onClick={issue}
-        disabled={busy}
-        className="btn-3d w-full"
-        style={{
-          "--btn-bg": prefix ? "#0B1E3F" : "#2A5CE6",
-          "--btn-bg-hover": prefix ? "#132c57" : "#2450d1",
-          "--btn-edge": prefix ? "#06142b" : "#1A3FA8",
-          "--btn-edge-hover": prefix ? "#040f1f" : "#17358f",
-          color: "#ffffff",
-        } as React.CSSProperties}
-      >
-        {busy
-          ? "Working…"
-          : token
-            ? "Rotate token"
-            : prefix
-              ? "Rotate token"
-              : "Generate token"}
-      </button>
-
-      {token && (
-        <p className="text-xs text-[#7C8CA6]">
-          Rotating replaces the token you just created. Store this one first.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-sm text-[#7C8CA6]">No token yet.</p>
+          <button
+            type="button"
+            onClick={issue}
+            disabled={busy}
+            className="btn-3d btn-3d--sm"
+            style={primaryButtonStyle}
+          >
+            {busy ? "Working…" : "Generate token"}
+          </button>
+        </div>
       )}
     </div>
   );
