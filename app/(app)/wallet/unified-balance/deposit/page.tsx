@@ -40,7 +40,7 @@ export default async function UnifiedBalanceDepositPage() {
         <h1 className="text-[20px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] sm:text-[22px]">
           Fund Unified Balance
         </h1>
-        <p className="mt-4 text-sm text-[#7C8CA6]">
+        <p className="mt-4 text-xs text-[#7C8CA6]">
           Move USDC from Arc to Circle Gateway.
         </p>
       </header>
