@@ -15,6 +15,7 @@ import { getBalance } from "@/lib/ledger/engine";
 import AgentWalletForm from "./AgentWalletForm";
 import AgentAccessToken from "./AgentAccessToken";
 import CreateAgentWallet from "./CreateAgentWallet";
+import FundVault from "./FundVault";
 
 export const metadata: Metadata = {
   title: "Agent wallet",
@@ -64,60 +65,81 @@ export default async function AgentWalletPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div>
+    <div className="mx-auto w-full max-w-2xl space-y-8">
+      <header>
         <h1 className="text-xl font-semibold text-[#0B1E3F]">Agent wallet</h1>
         <p className="mt-1.5 text-sm text-[#7C8CA6]">
-          Fund your organization&apos;s on-chain agent vault from a bucket and set what it can
-          spend.
+          A dedicated on-chain vault your agent spends from.
         </p>
-      </div>
+      </header>
 
-      {!agentWalletAddress && (
-        <CreateAgentWallet hasOrgWallet={Boolean(wallet)} />
-      )}
+      {!agentWalletAddress && <CreateAgentWallet hasOrgWallet={Boolean(wallet)} />}
 
       {readError && (
-        <div className="rounded-2xl border border-dashed border-[#E5E9F2] bg-white px-5 py-8 text-center text-sm text-[#7C8CA6]">
+        <p className="rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-[#7C8CA6]">
           {readError}
-        </div>
+        </p>
       )}
 
       {agentWallet && (
-        <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#E5E9F2] bg-white p-4 text-sm sm:grid-cols-4">
-          <div>
-            <p className="text-xs text-[#7C8CA6]">Vault balance</p>
-            <p className="font-semibold tabular-nums text-[#0B1E3F]">{agentWallet.balance} USDC</p>
-          </div>
-          <div>
-            <p className="text-xs text-[#7C8CA6]">Total funded</p>
-            <p className="font-semibold tabular-nums text-[#0B1E3F]">{agentWallet.totalFunded} USDC</p>
-          </div>
-          <div>
-            <p className="text-xs text-[#7C8CA6]">Total spent</p>
-            <p className="font-semibold tabular-nums text-[#0B1E3F]">{agentWallet.totalSpent} USDC</p>
-          </div>
-          <div>
-            <p className="text-xs text-[#7C8CA6]">Status</p>
-            <p className="font-semibold text-[#0B1E3F]">{agentWallet.paused ? "Paused" : "Active"}</p>
-          </div>
-        </div>
-      )}
+        <>
+          <section className="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs text-[#7C8CA6]">Vault balance</p>
+                <p className="mt-1 text-3xl font-semibold tabular-nums tracking-[-0.02em] text-[#0B1E3F]">
+                  {agentWallet.balance}
+                  <span className="ml-1.5 text-base font-medium text-[#7C8CA6]">USDC</span>
+                </p>
+              </div>
+              <FundVault buckets={buckets} />
+            </div>
 
-      {agentWallet && agentAccess && (
-        <AgentAccessToken
-          initialPrefix={agentAccess.agentApiKeyPrefix}
-          initialCreatedAt={agentAccess.agentApiKeyCreatedAt?.toISOString() ?? null}
-          initialLastUsedAt={agentAccess.agentApiKeyLastUsedAt?.toISOString() ?? null}
-        />
-      )}
+            <dl className="grid grid-cols-3 gap-4 border-t border-[#F2F4F8] pt-4">
+              <div>
+                <dt className="text-xs text-[#7C8CA6]">Total funded</dt>
+                <dd className="mt-1 text-sm font-semibold tabular-nums text-[#0B1E3F]">
+                  {agentWallet.totalFunded} USDC
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#7C8CA6]">Total spent</dt>
+                <dd className="mt-1 text-sm font-semibold tabular-nums text-[#0B1E3F]">
+                  {agentWallet.totalSpent} USDC
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#7C8CA6]">Status</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#0B1E3F]">
+                  {agentWallet.paused ? "Paused" : "Active"}
+                </dd>
+              </div>
+            </dl>
+          </section>
 
-      {agentWallet && (
-        <AgentWalletForm
-          walletAddress={wallet?.arcAddress ?? null}
-          agentWallet={agentWallet}
-          buckets={buckets}
-        />
+          <section className="space-y-4 border-t border-[#F2F4F8] pt-6">
+            <div>
+              <h2 className="text-sm font-semibold text-[#0B1E3F]">Policy</h2>
+              <p className="mt-1 text-xs text-[#7C8CA6]">
+                On-chain limits for every spend.
+              </p>
+            </div>
+            <AgentWalletForm
+              walletAddress={wallet?.arcAddress ?? null}
+              agentWallet={agentWallet}
+            />
+          </section>
+
+          {agentAccess && (
+            <section className="border-t border-[#F2F4F8] pt-6">
+              <AgentAccessToken
+                initialPrefix={agentAccess.agentApiKeyPrefix}
+                initialCreatedAt={agentAccess.agentApiKeyCreatedAt?.toISOString() ?? null}
+                initialLastUsedAt={agentAccess.agentApiKeyLastUsedAt?.toISOString() ?? null}
+              />
+            </section>
+          )}
+        </>
       )}
     </div>
   );

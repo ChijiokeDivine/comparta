@@ -285,19 +285,24 @@ export default function UnifiedDepositForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-6">
       {error && (
-        <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+        <div className="rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-red-600" role="alert">
           {error}
         </div>
       )}
 
       {result && (
-        <div className="rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800 space-y-1">
-          <p className="font-semibold">Deposit submitted - buckets debited.</p>
-          <p className="font-mono text-xs break-all">{result.txHash}</p>
+        <div className="space-y-1 rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-[#0B1E3F]">
+          <p className="font-medium">Deposit submitted</p>
+          <p className="break-all font-mono text-xs text-[#7C8CA6]">{result.txHash}</p>
           {result.explorerUrl && (
-            <a href={result.explorerUrl} target="_blank" rel="noreferrer" className="underline">
+            <a
+              href={result.explorerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-[#7C8CA6] underline"
+            >
               View on explorer
             </a>
           )}
@@ -305,36 +310,39 @@ export default function UnifiedDepositForm({
       )}
 
       {confirming && !ready && (
-        <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-          <p className="font-semibold">Waiting for confirmation…</p>
-          <p className="text-xs text-blue-800/80 mt-1">
+        <div className="rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-[#0B1E3F]">
+          <p className="font-medium">Confirming…</p>
+          <p className="mt-1 text-xs text-[#7C8CA6]">
             Gateway is confirming your deposit.
             {confirmedAfter != null && (
-              <> Current confirmed: <span className="font-mono">{confirmedAfter}</span> USDC.</>
+              <> Confirmed so far: <span className="font-mono">{confirmedAfter}</span> USDC.</>
             )}
           </p>
         </div>
       )}
 
       {ready && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 space-y-2">
-          <p className="font-semibold">Ready to send</p>
-          <p>
+        <div className="space-y-2 rounded-xl border border-[#E5E9F2] px-4 py-3 text-sm text-[#0B1E3F]">
+          <p className="font-medium">Ready to send</p>
+          <p className="text-xs text-[#7C8CA6]">
             Unified Balance confirmed
             {confirmedAfter != null && (
-              <> at <span className="font-semibold">{confirmedAfter} USDC</span></>
+              <> at <span className="font-medium text-[#0B1E3F]">{confirmedAfter} USDC</span></>
             )}
             .
           </p>
-          <Link href="/wallet/transfer" className="inline-flex text-xs font-semibold text-[#2A5CE6] hover:underline">
-            Go to New transfer →
+          <Link
+            href="/wallet/transfer"
+            className="inline-flex text-xs font-medium text-[#0B1E3F] underline underline-offset-2"
+          >
+            New transfer
           </Link>
         </div>
       )}
 
       <div>
-        <label htmlFor="amount" className="block text-sm font-semibold text-[#0B1E3F] mb-2">
-          Total amount (USDC)
+        <label htmlFor="amount" className="mb-2 block text-xs text-[#7C8CA6]">
+          Amount (USDC)
         </label>
         <input
           id="amount"
@@ -344,27 +352,24 @@ export default function UnifiedDepositForm({
           onChange={(e) => setAmount(e.target.value)}
           disabled={disabled || submitting || confirming}
           placeholder="0.00"
-          className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] text-[#0B1E3F] focus:border-[#2A5CE6] text-sm disabled:opacity-50"
+          className="w-full rounded-xl border border-[#E5E9F2] px-4 py-3 text-2xl font-semibold tabular-nums text-[#0B1E3F] placeholder:text-[#B7C2D6] focus:border-[#2A5CE6] focus:outline-none disabled:opacity-50"
         />
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <label className="block text-sm font-semibold text-[#0B1E3F]">Debit from buckets</label>
+        <div className="flex items-center justify-between gap-3">
+          <label className="block text-xs text-[#7C8CA6]">From buckets</label>
           <span className="text-xs text-[#7C8CA6]">
             {totalMicros > 0
-              ? `Debiting ${microsToString(debitedMicros)} / ${microsToString(totalMicros)}`
-              : "Order top to bottom"}
+              ? `${microsToString(debitedMicros)} of ${microsToString(totalMicros)} USDC`
+              : "Drag to reorder"}
           </span>
         </div>
-        <p className="text-xs text-[#7C8CA6]">
-          Drag to reorder. We debit the first bucket first, then the next, until the amount is covered.
-        </p>
         <div className="overflow-hidden rounded-xl border border-[#E5E9F2] bg-white divide-y divide-[#F2F4F8]">
           {orderedBuckets.length === 0 ? (
             <p className="px-4 py-3 text-sm text-[#7C8CA6]">No buckets available.</p>
           ) : (
-            autoAllocations.map(({ bucket: b, debitMicros }, index) => {
+            autoAllocations.map(({ bucket: b, debitMicros }) => {
               const isDragging = draggingId === b.id;
               const isOver = dragOverId === b.id && draggingId !== b.id;
               return (
@@ -373,7 +378,7 @@ export default function UnifiedDepositForm({
                   data-bucket-id={b.id}
                   className={`flex items-center gap-3 px-4 py-3 transition-colors ${
                     isDragging ? "opacity-40" : ""
-                  } ${isOver ? "bg-[#EEF3FF]" : ""}`}
+                  } ${isOver ? "bg-[#F7F8FB]" : ""}`}
                 >
                   <button
                     type="button"
@@ -393,9 +398,6 @@ export default function UnifiedDepositForm({
                   >
                     <GripVertical size={16} aria-hidden="true" />
                   </button>
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F2F4F8] text-xs font-semibold text-[#3E4A6B]">
-                    {index + 1}
-                  </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-[#0B1E3F] truncate">{b.name}</p>
                     <p className="text-xs text-[#7C8CA6]">{b.balance} USDC</p>
@@ -407,9 +409,7 @@ export default function UnifiedDepositForm({
                       </p>
                       <p className="text-[11px] text-[#7C8CA6]">debited</p>
                     </div>
-                  ) : (
-                    <span className="shrink-0 text-xs text-[#B7C2D6]">Not used</span>
-                  )}
+                  ) : null}
                 </div>
               );
             })

@@ -95,7 +95,7 @@ export default function AgentAccessToken({
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-[#E5E9F2] bg-white p-5">
+    <div className="space-y-4">
       <div>
         <h2 className="text-sm font-semibold text-[#0B1E3F]">Agent access</h2>
         <p className="mt-1 text-xs text-[#7C8CA6]">

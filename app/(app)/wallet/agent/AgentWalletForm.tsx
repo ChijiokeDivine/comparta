@@ -5,12 +5,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { playCue } from "@/lib/sound";
 
-interface Bucket {
-  id: string;
-  name: string;
-  balance: string;
-}
-
 interface AgentWalletState {
   address: string;
   token: string;
@@ -52,67 +46,12 @@ function newKey(): string {
 export default function AgentWalletForm({
   walletAddress,
   agentWallet,
-  buckets,
 }: {
   walletAddress: string | null;
   agentWallet: AgentWalletState;
-  buckets: Bucket[];
 }) {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-
-  // ── Funding ──────────────────────────────────────────────────────────
-  const [bucketId, setBucketId] = useState(buckets[0]?.id ?? "");
-  const [amount, setAmount] = useState("");
-  const [funding, setFunding] = useState(false);
-  const [fundError, setFundError] = useState<string | null>(null);
-  const [fundResult, setFundResult] = useState<{
-    amount: string;
-    fundTxHash: string;
-    explorerUrl: string;
-  } | null>(null);
-
-  async function submitFunding(e: React.FormEvent) {
-    e.preventDefault();
-    setFundError(null);
-    setFundResult(null);
-
-    if (!USDC_AMOUNT_RE.test(amount.trim()) || Number(amount) <= 0) {
-      setFundError("Enter a valid USDC amount (up to 6 decimal places).");
-      playCue("error");
-      return;
-    }
-    if (!bucketId) {
-      setFundError("Select a bucket to fund from.");
-      playCue("error");
-      return;
-    }
-
-    setFunding(true);
-    playCue("tick");
-    try {
-      const res = await fetch("/api/agent-wallet/fund", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": newKey() },
-        body: JSON.stringify({ ledgerAccountId: bucketId, amount: amount.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFundError(data.error ?? "Funding failed.");
-        playCue("error");
-        return;
-      }
-      setFundResult(data);
-      setAmount("");
-      playCue("success");
-      router.refresh();
-    } catch {
-      setFundError("Funding failed. Please try again.");
-      playCue("error");
-    } finally {
-      setFunding(false);
-    }
-  }
+  const [step, setStep] = useState<1 | 2>(1);
 
   // ── Policy ───────────────────────────────────────────────────────────
   const [perTxLimit, setPerTxLimit] = useState("50");
@@ -188,8 +127,8 @@ export default function AgentWalletForm({
       return;
     }
 
-    if (step < 3) {
-      setStep(3);
+    if (step < 2) {
+      setStep(2);
       playCue("tick");
       return;
     }
@@ -254,92 +193,14 @@ export default function AgentWalletForm({
 
   function goBack() {
     setPolicyError(null);
-    setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s));
+    setStep((s) => (s > 1 ? 1 : s));
     playCue("tick");
   }
 
   return (
-    <div className="rounded-2xl border border-[#E5E9F2] bg-white p-5">
-      {step === 1 && (
-        <form onSubmit={submitFunding} className="space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-[#0B1E3F]">Fund the vault</h2>
-            <p className="mt-1 text-xs text-[#7C8CA6]">
-              Move USDC from a bucket into the agent vault. You can come back and fund it again
-              at any time.
-            </p>
-          </div>
-
-          {fundError && (
-            <p className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-              {fundError}
-            </p>
-          )}
-          {fundResult && (
-            <div className="space-y-1 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800">
-              <p className="font-semibold">Funded {fundResult.amount} USDC - bucket debited.</p>
-              <a
-                href={fundResult.explorerUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="block break-all text-xs underline"
-              >
-                {fundResult.fundTxHash}
-              </a>
-            </div>
-          )}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="agent-bucket" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
-                Bucket
-              </label>
-              <select
-                id="agent-bucket"
-                value={bucketId}
-                onChange={(e) => setBucketId(e.target.value)}
-                disabled={funding || buckets.length === 0}
-                className={inputClass}
-              >
-                {buckets.length === 0 && <option value="">No buckets</option>}
-                {buckets.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} - {b.balance} USDC
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="agent-amount" className="mb-2 block text-sm font-semibold text-[#0B1E3F]">
-                Amount (USDC)
-              </label>
-              <input
-                id="agent-amount"
-                type="text"
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                disabled={funding}
-                placeholder="0.00"
-                className={inputClass}
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={funding || buckets.length === 0}
-            className="btn-3d w-full"
-            style={primaryButtonStyle}
-          >
-            {funding ? "Funding…" : "Fund vault"}
-          </button>
-        </form>
-      )}
-
-      {step > 1 && (
-        <form onSubmit={submitPolicy} className="space-y-4">
-          {step === 2 && (
+    <div className="space-y-5">
+      <form onSubmit={submitPolicy} className="space-y-5">
+        {step === 1 && (
             <>
               <div>
                 <h2 className="text-sm font-semibold text-[#0B1E3F]">Spending limits</h2>
@@ -435,7 +296,7 @@ export default function AgentWalletForm({
             </>
           )}
 
-          {step === 3 && (
+        {step === 2 && (
             <>
               <div>
                 <h2 className="text-sm font-semibold text-[#0B1E3F]">Safety rules</h2>
@@ -528,42 +389,27 @@ export default function AgentWalletForm({
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <button
-              type="button"
-              onClick={goBack}
-              disabled={saving}
-              className="text-sm font-semibold text-[#7C8CA6] hover:text-[#0B1E3F] disabled:opacity-50"
-            >
-              Back
-            </button>
+          <div className="flex items-center justify-end gap-3 pt-1">
+            {step > 1 && (
+              <button
+                type="button"
+                onClick={goBack}
+                disabled={saving}
+                className="mr-auto text-sm font-semibold text-[#7C8CA6] hover:text-[#0B1E3F] disabled:opacity-50"
+              >
+                Back
+              </button>
+            )}
             <button
               type="submit"
               disabled={saving || !isOwner}
               className="btn-3d"
               style={{ ...primaryButtonStyle, minWidth: "10rem" }}
             >
-              {step === 2 ? "Continue" : saving ? "Saving…" : "Save policy"}
+              {step === 1 ? "Continue" : saving ? "Saving…" : "Save policy"}
             </button>
           </div>
         </form>
-      )}
-
-      {step === 1 && (
-        <div className="flex justify-end pt-4">
-          <button
-            type="button"
-            onClick={() => {
-              setStep(2);
-              playCue("tick");
-            }}
-            className="btn-3d"
-            style={{ ...primaryButtonStyle, minWidth: "10rem" }}
-          >
-            Continue
-          </button>
-        </div>
-      )}
     </div>
   );
 }
