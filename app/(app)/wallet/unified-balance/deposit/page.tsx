@@ -37,7 +37,7 @@ export default async function UnifiedBalanceDepositPage() {
   return (
     <div className="mx-auto w-full max-w-[1000px] pb-16 pt-2 sm:pt-4">
       <header>
-        <h1 className="text-[26px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] sm:text-[30px]">
+        <h1 className="text-[20px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] sm:text-[22px]">
           Fund Unified Balance
         </h1>
         <p className="mt-4 text-sm text-[#7C8CA6]">
