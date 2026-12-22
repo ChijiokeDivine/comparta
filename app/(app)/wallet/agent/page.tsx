@@ -26,7 +26,7 @@ function VaultStat({ label, value, usdc }: { label: string; value: string; usdc?
   return (
     <div className="min-w-0">
       <p className="text-xs text-[#7C8CA6]">{label}</p>
-      <p className="mt-3 flex items-center gap-2 text-[26px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] tabular-nums sm:text-[28px]">
+      <p className="mt-3 flex items-center gap-2 text-[20px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] tabular-nums sm:text-[22px]">
         {usdc ? (
           <Image
             src="/usdc.png"
