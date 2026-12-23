@@ -34,6 +34,18 @@
   from { opacity: 0; transform: translateY(100%); }
   to   { opacity: 1; transform: translateY(0); }
 }
+@keyframes cookieNoticeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.cookie-notice-enter {
+  animation: cookieNoticeIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cookie-notice-enter {
+    animation: none;
+  }
+}
 @keyframes wheelEnter {
   from { opacity: 0; transform: translateY(0.35em); }
   to   { opacity: 1; transform: translateY(0); }

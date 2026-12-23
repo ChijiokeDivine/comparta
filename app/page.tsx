@@ -5,6 +5,7 @@ import { useState, useSyncExternalStore, useRef, useEffect } from "react";
 import Lenis from "lenis";
 import { Header } from "./components/Header";
 import { Footer } from "./components/Footer";
+import { CookieNotice } from "./components/CookieNotice";
 import Link from "next/link";
 
 function useIsClient() {
@@ -910,6 +911,7 @@ export default function Home() {
         </div>
       </section>
       <Footer />
+      <CookieNotice />
 
     </div>
     </>
