@@ -4,9 +4,20 @@
 import type { ReactNode } from "react";
 import { Info } from "lucide-react";
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Card({
+  children,
+  className = "",
+  id,
+}: {
+  children: ReactNode;
+  className?: string;
+  id?: string;
+}) {
   return (
-    <div className={`rounded-[0.35rem] border border-neutral-200 bg-white ${className}`}>
+    <div
+      id={id}
+      className={`rounded-[0.35rem] border border-neutral-200 bg-white ${className}`}
+    >
       {children}
     </div>
   );

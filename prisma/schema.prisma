@@ -2410,3 +2410,83 @@ model AgentWallet {
   @@index([orgId])
   @@map("agent_wallets")
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// ADMIN EMAIL CAMPAIGNS
+// ─────────────────────────────────────────────────────────────────────────
+
+enum EmailCampaignStatus {
+  SENDING
+  SENT
+  PARTIAL
+  FAILED
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// Editable copy for the four admin campaign templates. Missing rows are
+// lazily seeded from lib/campaigns/shared.ts, so no separate seed step is
+// needed. `key` maps to TEMPLATE_KEYS in code.
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  subject   String
+  body      String   @db.Text
+  ctaLabel  String?
+  ctaUrl    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("email_templates")
+}
+
+// One admin send action. Snapshots the exact copy used so the history stays
+// accurate after a template is edited later. The 85-recipient cap is
+// enforced in lib/campaigns/service.ts.
+model EmailCampaign {
+  id             String              @id @default(cuid())
+  templateKey    String
+  templateName   String
+  subject        String
+  body           String              @db.Text
+  ctaLabel       String?
+  ctaUrl         String?
+  mode           String
+  filters        Json?
+  recipientCount Int
+  sentCount      Int                 @default(0)
+  failedCount    Int                 @default(0)
+  status         EmailCampaignStatus @default(SENDING)
+  createdBy      String
+  createdAt      DateTime            @default(now())
+  completedAt    DateTime?
+  sends          EmailSend[]
+
+  @@index([createdAt])
+  @@map("email_campaigns")
+}
+
+// Per-recipient delivery tracking: provider id, status, error and time sent.
+model EmailSend {
+  id         String              @id @default(cuid())
+  campaignId String
+  campaign   EmailCampaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  userId     String?
+  email      String
+  name       String?
+  status     EmailDeliveryStatus @default(PENDING)
+  resendId   String?
+  error      String?             @db.Text
+  sentAt     DateTime?
+  createdAt  DateTime            @default(now())
+
+  @@index([campaignId])
+  @@index([email, createdAt])
+  @@index([createdAt])
+  @@index([sentAt])
+  @@map("email_sends")
+}

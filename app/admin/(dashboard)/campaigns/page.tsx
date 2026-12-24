@@ -1,11 +1,24 @@
 // app/admin/(dashboard)/campaigns/page.tsx
 
 import type { Metadata } from "next";
-import { Download, Users, MailCheck, Globe2 } from "lucide-react";
-import { getCampaignAudience, type CampaignFilters } from "@/lib/admin/queries";
-import { formatDate, percent } from "@/lib/admin/format";
+import { Download, Mail } from "lucide-react";
+import { getCampaignAudience } from "@/lib/admin/queries";
+import { percent } from "@/lib/admin/format";
 import {
-  Badge,
+  getAppUrl,
+  getCampaignEmailStats,
+  getRecentCampaigns,
+  isResendConfigured,
+  listCampaignTemplates,
+} from "@/lib/campaigns/service";
+import {
+  ACCOUNT_TYPE_VALUES,
+  type AccountTypeValue,
+  type CampaignAudienceFilters,
+} from "@/lib/campaigns/shared";
+import CampaignHistory from "../_components/CampaignHistory";
+import CampaignWorkspace from "../_components/CampaignWorkspace";
+import {
   Card,
   EmptyState,
   ProgressBar,
@@ -15,11 +28,32 @@ import {
 
 export const metadata: Metadata = { title: "Campaigns" };
 
-const ACCOUNT_TYPES = ["STUDENT", "PERSONAL", "BUSINESS", "ORGANIZATION"];
-
 function single(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
   return value ?? undefined;
+}
+
+function readFilters(
+  sp: Record<string, string | string[] | undefined>
+): CampaignAudienceFilters {
+  const q = single(sp.q)?.trim().slice(0, 200) || undefined;
+
+  const rawVerified = single(sp.verified);
+  const verified =
+    rawVerified === "1" || rawVerified === "0" ? rawVerified : undefined;
+
+  const rawAccountType = single(sp.accountType);
+  const accountType = ACCOUNT_TYPE_VALUES.includes(
+    rawAccountType as AccountTypeValue
+  )
+    ? (rawAccountType as AccountTypeValue)
+    : undefined;
+
+  const rawCountry = single(sp.country)?.trim().toUpperCase();
+  const country =
+    rawCountry && /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : undefined;
+
+  return { q, verified, accountType, country };
 }
 
 export default async function AdminCampaignsPage({
@@ -28,38 +62,68 @@ export default async function AdminCampaignsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const filters: CampaignFilters = {
-    q: single(sp.q),
-    verified: single(sp.verified),
-    accountType: single(sp.accountType),
-    country: single(sp.country),
-  };
+  const filters = readFilters(sp);
 
-  const audience = await getCampaignAudience(filters);
-  const { summary, recipients } = audience;
+  const [audience, templates, campaigns, emailStats] = await Promise.all([
+    getCampaignAudience(filters),
+    listCampaignTemplates(),
+    getRecentCampaigns(10),
+    getCampaignEmailStats(),
+  ]);
+  const { summary } = audience;
 
   const query = new URLSearchParams();
   if (filters.q) query.set("q", filters.q);
   if (filters.verified) query.set("verified", filters.verified);
   if (filters.accountType) query.set("accountType", filters.accountType);
   if (filters.country) query.set("country", filters.country);
-  const exportHref = `/api/admin/export/users${query.toString() ? `?${query.toString()}` : ""}`;
+  const exportHref = `/api/admin/export/users${
+    query.toString() ? `?${query.toString()}` : ""
+  }`;
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Audience size" value={summary.total.toLocaleString()} sub="Matching users" />
-        <StatCard label="Reachable" value={summary.verified.toLocaleString()} sub="Email verified" accent tooltip="Verified users are safe to include in email campaigns." />
-        <StatCard label="Unverified" value={summary.unverified.toLocaleString()} sub="Excluded from verified sends" />
-        <StatCard label="Countries" value={summary.countries.length.toLocaleString()} sub="Distinct markets in this audience" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard
+          label="Audience size"
+          value={summary.total.toLocaleString()}
+          sub="Matching users"
+        />
+        <StatCard
+          label="Reachable"
+          value={summary.verified.toLocaleString()}
+          sub="Email verified"
+          accent
+          tooltip="Verified users can receive announcements, updates and conversational emails."
+        />
+        <StatCard
+          label="Unverified"
+          value={summary.unverified.toLocaleString()}
+          sub="Can get verification nudges"
+        />
+        <StatCard
+          label="Emails sent"
+          value={emailStats.totalSent.toLocaleString()}
+          sub={`${emailStats.last30Days.toLocaleString()} in the last 30 days`}
+          accent
+          tooltip="Individual emails accepted by Resend for admin campaigns. Full tracking lives in Recent sends below."
+        />
+        <StatCard
+          label="Countries"
+          value={summary.countries.length.toLocaleString()}
+          sub="Distinct markets in this audience"
+        />
       </div>
 
-      <Card className="p-4">
+      <Card id="audience-filters" className="scroll-mt-20 p-4">
         <SectionHeader
           title="Build an audience"
-          description="Filter users, then export their name, email and profile data as CSV (opens in Excel)."
+          description="Filter users, export the list as CSV, or send a personalised email to the people who match."
         />
-        <form method="get" className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <form
+          method="get"
+          className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5"
+        >
           <input
             name="q"
             defaultValue={filters.q ?? ""}
@@ -81,7 +145,7 @@ export default async function AdminCampaignsPage({
             className="rounded-[0.35rem] border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-700 outline-none focus:border-[#2A5CE6]"
           >
             <option value="">Any account type</option>
-            {ACCOUNT_TYPES.map((type) => (
+            {ACCOUNT_TYPE_VALUES.map((type) => (
               <option key={type} value={type}>
                 {type.charAt(0) + type.slice(1).toLowerCase()}
               </option>
@@ -94,7 +158,7 @@ export default async function AdminCampaignsPage({
             placeholder="Country (NG)"
             className="rounded-[0.35rem] border border-neutral-300 bg-white px-3 py-2 text-sm uppercase outline-none focus:border-[#2A5CE6] focus:ring-2 focus:ring-[#2A5CE6]/15"
           />
-          <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-5">
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-5">
             <button
               type="submit"
               className="rounded-[0.35rem] bg-black px-4 py-2 text-xs font-semibold text-white transition hover:bg-neutral-800"
@@ -107,16 +171,42 @@ export default async function AdminCampaignsPage({
             >
               <Download size={14} /> Download CSV
             </a>
+            <a
+              href="#campaign-composer"
+              className="inline-flex items-center gap-1.5 rounded-[0.35rem] border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-800 transition hover:border-neutral-500"
+            >
+              <Mail size={14} /> Email this audience
+            </a>
             <span className="text-[11px] text-neutral-500">
-              {summary.total.toLocaleString()} recipients · {summary.verified.toLocaleString()} verified
+              {summary.total.toLocaleString()} recipients ·{" "}
+              {summary.verified.toLocaleString()} verified ·{" "}
+              {summary.unverified.toLocaleString()} unverified
             </span>
           </div>
         </form>
       </Card>
 
+      <CampaignWorkspace
+        key={query.toString() || "all-users"}
+        recipients={audience.recipients.slice(0, 300)}
+        totalRecipients={summary.total}
+        summary={{
+          total: summary.total,
+          verified: summary.verified,
+          unverified: summary.unverified,
+        }}
+        filters={filters}
+        templates={templates}
+        appUrl={getAppUrl()}
+        emailConfigured={isResendConfigured()}
+      />
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="p-4">
-          <SectionHeader title="Top countries" description="Audience distribution by country" />
+          <SectionHeader
+            title="Top countries"
+            description="Audience distribution by country"
+          />
           <div className="mt-4 space-y-3">
             {summary.countries.slice(0, 8).map((item) => (
               <ProgressBar
@@ -124,15 +214,23 @@ export default async function AdminCampaignsPage({
                 label={item.country}
                 value={item.count}
                 total={summary.total}
-                caption={`${item.count} · ${percent(item.count, summary.total)}%`}
+                caption={`${item.count} · ${percent(
+                  item.count,
+                  summary.total
+                )}%`}
               />
             ))}
-            {summary.countries.length === 0 && <EmptyState message="No recipients match." />}
+            {summary.countries.length === 0 && (
+              <EmptyState message="No recipients match." />
+            )}
           </div>
         </Card>
 
         <Card className="p-4">
-          <SectionHeader title="Account types" description="Audience distribution by account type" />
+          <SectionHeader
+            title="Account types"
+            description="Audience distribution by account type"
+          />
           <div className="mt-4 space-y-3">
             {summary.accountTypes.map((item) => (
               <ProgressBar
@@ -140,69 +238,24 @@ export default async function AdminCampaignsPage({
                 label={item.type}
                 value={item.count}
                 total={summary.total}
-                caption={`${item.count} · ${percent(item.count, summary.total)}%`}
+                caption={`${item.count} · ${percent(
+                  item.count,
+                  summary.total
+                )}%`}
               />
             ))}
-            {summary.accountTypes.length === 0 && <EmptyState message="No recipients match." />}
+            {summary.accountTypes.length === 0 && (
+              <EmptyState message="No recipients match." />
+            )}
           </div>
         </Card>
       </div>
 
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-neutral-900">
-            <Users size={16} /> Recipients
-          </div>
-          <div className="flex items-center gap-2 text-[11px] text-neutral-500">
-            <span className="inline-flex items-center gap-1"><MailCheck size={13} /> {summary.verified} verified</span>
-            <span className="inline-flex items-center gap-1"><Globe2 size={13} /> {summary.countries.length} countries</span>
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left text-xs">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-[10px] uppercase tracking-wide text-neutral-500">
-              <tr>
-                <th className="px-4 py-2.5 font-semibold">Name</th>
-                <th className="px-4 py-2.5 font-semibold">Email</th>
-                <th className="px-4 py-2.5 font-semibold">Organization</th>
-                <th className="px-4 py-2.5 font-semibold">Country</th>
-                <th className="px-4 py-2.5 font-semibold">Account</th>
-                <th className="px-4 py-2.5 font-semibold">Verified</th>
-                <th className="px-4 py-2.5 font-semibold">Joined</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {recipients.slice(0, 300).map((r) => (
-                <tr key={r.id} className="transition hover:bg-neutral-50">
-                  <td className="px-4 py-2.5 font-medium text-neutral-900">{r.name ?? "Unnamed"}</td>
-                  <td className="px-4 py-2.5 text-neutral-700">{r.email}</td>
-                  <td className="px-4 py-2.5 text-neutral-600">{r.orgName}</td>
-                  <td className="px-4 py-2.5 text-neutral-600">{r.country ?? "—"}</td>
-                  <td className="px-4 py-2.5 text-neutral-600">{r.accountType ?? "—"}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge tone={r.emailVerified ? "success" : "neutral"}>
-                      {r.emailVerified ? "yes" : "no"}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-2.5 text-neutral-500">{formatDate(r.createdAt)}</td>
-                </tr>
-              ))}
-              {recipients.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-neutral-500">
-                    No recipients match the current filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {recipients.length > 300 && (
-          <div className="border-t border-neutral-100 px-4 py-2 text-[11px] text-neutral-500">
-            Showing the first 300 of {recipients.length.toLocaleString()}. Export the CSV for the full audience.
-          </div>
-        )}
-      </Card>
+      <CampaignHistory
+        key={campaigns[0]?.id ?? "empty"}
+        campaigns={campaigns}
+        stats={emailStats}
+      />
     </div>
   );
 }

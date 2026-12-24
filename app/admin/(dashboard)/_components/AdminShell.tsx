@@ -34,7 +34,7 @@ function titleFor(pathname: string | null): { title: string; subtitle: string } 
     return { title: "Money", subtitle: "Platform-wide inflows, outflows and balances" };
   }
   if (pathname?.startsWith("/admin/campaigns")) {
-    return { title: "Campaigns", subtitle: "Build audiences and export user data" };
+    return { title: "Campaigns", subtitle: "Build audiences, send emails and track delivery" };
   }
   return { title: "Overview", subtitle: "A live read on users, money and engagement" };
 }
