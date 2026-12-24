@@ -1,7 +1,8 @@
 // app/api/admin/users/[id]/route.ts
 //
 // Admin-only user/org editor. The admin identity is not a Prisma User, so
-// this route is guarded by the standalone admin cookie + IP allowlist.
+// this route is guarded by the standalone admin cookie issued after the
+// password + TOTP sign-in.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";

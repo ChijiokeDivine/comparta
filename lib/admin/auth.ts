@@ -3,22 +3,22 @@
 // Standalone admin-console authentication. Deliberately separate from the
 // customer NextAuth setup: the admin is a single operator identity (not a
 // Prisma User / Organization), so it cannot inherit a tenant session or be
-// reached by a customer login. Access is gated by BOTH an IP allowlist and
-// a signed, HttpOnly cookie.
+// reached by a customer login. Access is gated by a password + TOTP
+// authenticator code at sign-in and a signed, HttpOnly cookie afterwards.
 //
-// Credentials and the IP allowlist are environment-driven so more addresses
-// can be added later without a code change:
-//   ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_ALLOWED_IPS (comma-separated).
+// Credentials and the TOTP secret are environment-driven so the operator can
+// rotate them without a code change:
+//   ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_TOTP_SECRET (base32, RFC 6238).
 
 import { createHmac, timingSafeEqual } from "crypto";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isValidTotpSecret, verifyTotp } from "./totp";
 
 export const ADMIN_COOKIE = "comparta_admin";
 export const ADMIN_MAX_AGE_SECONDS = 60 * 60 * 8; // 8 hours
 
 const DEFAULT_ADMIN_EMAIL = "tekdiverse@gmail.com";
-const DEFAULT_ALLOWED_IPS = "127.0.0.1,::1,::ffff:127.0.0.1";
 
 export class AdminAuthError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -35,27 +35,15 @@ export function getAdminEmail(): string {
   return (process.env.ADMIN_EMAIL ?? DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
 }
 
-export function getAllowedIps(): string[] {
-  return (process.env.ADMIN_ALLOWED_IPS ?? DEFAULT_ALLOWED_IPS)
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+export function isTotpConfigured(): boolean {
+  const secret = process.env.ADMIN_TOTP_SECRET;
+  return typeof secret === "string" && isValidTotpSecret(secret);
 }
 
-function normalizeIp(ip: string): string {
-  return ip.trim().replace(/^::ffff:/, "");
-}
-
-/** Best-effort client IP: proxy headers first, then loopback for local dev. */
-export function getRequestIp(h: Headers): string {
-  const forwarded = h.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return h.get("x-real-ip")?.trim() || "127.0.0.1";
-}
-
-export function isIpAllowed(ip: string): boolean {
-  const candidate = normalizeIp(ip);
-  return getAllowedIps().some((allowed) => normalizeIp(allowed) === candidate);
+export function verifyAdminTotp(code: string): boolean {
+  const secret = process.env.ADMIN_TOTP_SECRET;
+  if (!secret || !isValidTotpSecret(secret)) return false;
+  return verifyTotp(code, secret);
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -111,24 +99,18 @@ function readCookie(cookieHeader: string | null, name: string): string | undefin
   return undefined;
 }
 
-/** Guard for route handlers. Throws AdminAuthError on IP/session failure. */
+/** Guard for route handlers. Throws AdminAuthError when the cookie is invalid. */
 export function assertAdminRequest(request: Request): void {
-  const ip = getRequestIp(request.headers);
-  if (!isIpAllowed(ip)) {
-    throw new AdminAuthError(403, "This IP address is not allowed to access the admin console.");
-  }
   const token = readCookie(request.headers.get("cookie"), ADMIN_COOKIE);
   if (!verifyAdminToken(token)) {
     throw new AdminAuthError(401, "Admin authentication required.");
   }
 }
 
-export type AdminAccess = "ok" | "ip" | "auth";
+export type AdminAccess = "ok" | "auth";
 
 /** Guard for server components. Returns the reason instead of throwing. */
 export async function checkAdminAccess(): Promise<AdminAccess> {
-  const h = await headers();
-  if (!isIpAllowed(getRequestIp(h))) return "ip";
   const store = await cookies();
   if (!verifyAdminToken(store.get(ADMIN_COOKIE)?.value)) return "auth";
   return "ok";
@@ -137,9 +119,6 @@ export async function checkAdminAccess(): Promise<AdminAccess> {
 /** Layout helper: redirects unauthenticated operators to the login page. */
 export async function requireAdminPage(): Promise<void> {
   const access = await checkAdminAccess();
-  if (access === "ip") {
-    throw new Error("ADMIN_IP_BLOCKED");
-  }
   if (access === "auth") {
     redirect("/admin/login");
   }

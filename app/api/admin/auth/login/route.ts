@@ -5,29 +5,45 @@ import {
   ADMIN_COOKIE,
   ADMIN_MAX_AGE_SECONDS,
   createAdminToken,
-  getRequestIp,
-  isIpAllowed,
+  isTotpConfigured,
+  verifyAdminTotp,
   verifyCredentials,
 } from "@/lib/admin/auth";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const ip = getRequestIp(request.headers);
-  if (!isIpAllowed(ip)) {
-    return NextResponse.json({ error: "This IP address is not allowed." }, { status: 403 });
-  }
-
   const body = (await request.json().catch(() => null)) as
-    | { email?: string; password?: string }
+    | { email?: unknown; password?: unknown; totp?: unknown }
     | null;
 
-  if (!body?.email || !body?.password) {
-    return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
+  const email = typeof body?.email === "string" ? body.email : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  const totp = typeof body?.totp === "string" ? body.totp : "";
+
+  if (!email || !password || !totp) {
+    return NextResponse.json(
+      { error: "Email, password, and authenticator code are required." },
+      { status: 400 }
+    );
   }
 
-  if (!verifyCredentials(body.email, body.password)) {
+  if (!isTotpConfigured()) {
+    return NextResponse.json(
+      { error: "Admin two-factor authentication is not configured." },
+      { status: 503 }
+    );
+  }
+
+  if (!verifyCredentials(email, password)) {
     return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+  }
+
+  if (!verifyAdminTotp(totp)) {
+    return NextResponse.json(
+      { error: "Invalid or expired authenticator code." },
+      { status: 401 }
+    );
   }
 
   const response = NextResponse.json({ ok: true });

@@ -7,6 +7,7 @@
     "prisma:clean": "node -e \"try{require('fs').rmSync('app/generated/prisma',{recursive:true,force:true})}catch(e){process.exit(0)}\"",
     "prisma:generate": "pnpm run prisma:clean && prisma generate",
     "postinstall": "pnpm run prisma:generate",
+    "admin:totp": "tsx scripts/admin-totp.ts",
     "build": "pnpm run prisma:generate && next build",
     "start": "next start",
     "lint": "eslint"
