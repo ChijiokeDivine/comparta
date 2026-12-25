@@ -667,19 +667,26 @@ export default function TransferForm({
 
   if (type === "bank") {
     return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => {
-            cue("back");
-            setType(null);
-            setStep("intent");
-          }}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#3E4A6B] hover:text-[#0B1E3F]"
-        >
-          <ArrowLeft size={16} /> Back
-        </button>
-        <BankPayoutForm buckets={buckets} disabled={disabled} />
+      <div className="space-y-7 md:space-y-4">
+        <div className="flex items-center gap-3 md:block">
+          <button
+            type="button"
+            onClick={() => {
+              cue("back");
+              setType(null);
+              setStep("intent");
+            }}
+            aria-label="Back"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E9F2] bg-white text-[#3E4A6B] transition-colors active:bg-[#F2F4F8] md:h-auto md:w-auto md:justify-start md:gap-1.5 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:text-sm md:font-medium md:hover:text-[#0B1E3F]"
+          >
+            <ArrowLeft size={16} />
+            <span className="hidden md:inline">Back</span>
+          </button>
+          <span className="text-lg font-semibold text-[#0B1E3F] md:hidden">
+            Bank transfer
+          </span>
+        </div>
+        <BankPayoutForm buckets={buckets} disabled={disabled} mobileClean />
       </div>
     );
   }
