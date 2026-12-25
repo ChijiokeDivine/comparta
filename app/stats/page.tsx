@@ -45,12 +45,6 @@ export default async function StatsPage() {
 
   const moneyStats = [
     {
-      label: "Total held on Comparta",
-      value: `$${formatUsdc(stats.totals.held)}`,
-      note: "Net ledger balance across every organization",
-      accent: true,
-    },
-    {
       label: "Total sent by users",
       value: `$${formatUsdc(stats.totals.sent)}`,
       note: "Confirmed on-chain outflows",
@@ -122,7 +116,7 @@ export default async function StatsPage() {
             Comparta in numbers
           </h1>
           <p className="mt-5 max-w-md text-sm leading-relaxed text-[#7C8CA6]">
-            Platform balances, confirmed on-chain flows, and growth.
+            Confirmed on-chain flows, payouts, and platform growth.
           </p>
           <p className="mt-2 text-[11px] text-[#7C8CA6]">
             Updated {updatedAt} UTC
@@ -131,18 +125,14 @@ export default async function StatsPage() {
 
         <div className="mt-12 space-y-16 sm:mt-16 sm:space-y-20">
           <section aria-label="Money">
-            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[4px] border border-[#E5E9F2] bg-[#E5E9F2] sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[4px] border border-[#E5E9F2] bg-[#E5E9F2] sm:grid-cols-3">
               {moneyStats.map((stat) => (
                 <div
                   key={stat.label}
                   className="bg-white px-7 py-8 sm:px-8 sm:py-9"
                 >
                   <p className="text-xs text-[#7C8CA6]">{stat.label}</p>
-                  <p
-                    className={`mt-5 text-[30px] font-medium leading-none tracking-[-0.03em] tabular-nums ${
-                      stat.accent ? "text-[#2A5CE6]" : "text-[#0B1E3F]"
-                    }`}
-                  >
+                  <p className="mt-5 text-[30px] font-medium leading-none tracking-[-0.03em] text-[#0B1E3F] tabular-nums">
                     {stat.value}
                   </p>
                   <p className="mt-3 text-[11px] text-[#7C8CA6]">{stat.note}</p>
