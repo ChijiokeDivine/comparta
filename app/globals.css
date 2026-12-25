@@ -1023,6 +1023,42 @@ body {
 }
 
 /* ==========================================================
+   MOBILE BANK TRANSFER — dark mode overrides
+   The mobile-only layout uses max-md: prefixed color utilities,
+   which the global [class~="..."] dark rules above don't match.
+   ========================================================== */
+@media (max-width: 767px) {
+  [data-theme="dark"] [class~="max-md:bg-white"] {
+    background-color: #111a2c !important;
+  }
+  [data-theme="dark"] [class~="max-md:bg-transparent"] {
+    background-color: transparent !important;
+  }
+  [data-theme="dark"] [class~="max-md:border-0"] {
+    border-width: 0 !important;
+  }
+  [data-theme="dark"] [class~="max-md:border-[#E5E9F2]"] {
+    border-color: #243049 !important;
+  }
+  [data-theme="dark"] [class~="max-md:divide-[#F2F4F8]"] > :not(:last-child),
+  [data-theme="dark"] [class~="max-md:divide-[#F2F4F8]"] > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1a2337 !important;
+  }
+  [data-theme="dark"] [class~="max-md:text-[#7C8CA6]"] {
+    color: #8b99b3 !important;
+  }
+  [data-theme="dark"] [class~="max-md:active:bg-[#F2F4F8]"]:active {
+    background-color: #1a2337 !important;
+  }
+  [data-theme="dark"] [class~="max-md:placeholder:text-[#D8DEE9]"]::placeholder {
+    color: #4a5875 !important;
+  }
+  [data-theme="dark"] [class~="max-md:placeholder:text-[#A0AEC0]"]::placeholder {
+    color: #7f8ca6 !important;
+  }
+}
+
+/* ==========================================================
    PRINT — invoice detail (Download PDF via window.print)
    ========================================================== */
 @media print {
