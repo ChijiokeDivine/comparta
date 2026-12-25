@@ -308,8 +308,9 @@ export default function RegisterForm() {
         <div
           className="absolute inset-0 w-full h-full object-cover object-center"
           style={{
-            backgroundImage: `url('/skywoma.webp')`,
-              backgroundSize: "contain",
+            backgroundImage: `url('/rou-bue1.jpg')`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
               backgroundRepeat: "no-repeat",
  
             }}
