@@ -192,10 +192,10 @@ export default function LoginPage() {
 
         <div className="w-full max-w-md mx-auto">
           <div className="anim-form-header">
-            <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-[#0B1E3F] mb-3">
+            <h1 className="text-2xl md:text-2xl font-normal tracking-tight text-[#0B1E3F] mb-3">
               Log in
             </h1>
-            <p className="text-[#7C8CA6] mb-8 md:mb-10 text-sm md:text-base leading-relaxed">
+            <p className="text-[#7C8CA6] mb-8 md:mb-7 text-sm md:text-sm leading-relaxed">
               Welcome back. Sign in to your account.
             </p>
           </div>
@@ -221,15 +221,15 @@ export default function LoginPage() {
             <div className="anim-form-field ">
               <label htmlFor="email" className="block text-sm font-semibold text-[#0B1E3F] mb-2">Email</label>
               <input id="email" name="email" type="email"
-                className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] transition-all focus:border-[#2A5CE6] text-[#0B1E3F] placeholder:text-[#7C8CA6]/60 text-sm md:text-base"
-                placeholder="you@company.com" required />
+                className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] transition-all focus:border-[#2A5CE6] text-[#0B1E3F] placeholder:text-[#7C8CA6]/60 text-sm md:text-sm"
+                placeholder="" required />
             </div>
 
             <div className="anim-form-field">
               <label htmlFor="password" className="block text-sm font-semibold text-[#0B1E3F] mb-2">Password</label>
               <input id="password" name="password" type="password"
                 className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] transition-all focus:border-[#2A5CE6] text-[#0B1E3F] placeholder:text-[#7C8CA6]/60 text-sm md:text-base"
-                placeholder="Enter your password" required />
+                placeholder="" required />
             </div>
 
             <button type="submit" disabled={loading}
@@ -279,7 +279,7 @@ export default function LoginPage() {
             )}
           </button>
 
-          <p className="anim-form-link mt-8 md:mt-10 text-center text-[#7C8CA6] text-sm md:text-base">
+          <p className="anim-form-link mt-8 md:mt-10 text-center text-[#7C8CA6] text-sm md:text-sm">
             Don&apos;t have an account?{" "}
             <Link href="/register" className="font-semibold text-[#0B1E3F] hover:underline">Sign up</Link>
           </p>

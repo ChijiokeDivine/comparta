@@ -29,13 +29,13 @@ const KIND_OPTIONS: {
   {
     value: "BUSINESS",
     label: "Business",
-    description: "Freelancers, startups, and companies",
+    description: "",
     icon: Briefcase,
   },
   {
     value: "INDIVIDUAL",
     label: "Individual",
-    description: "Personal and everyday money",
+    description: "",
     icon: User,
   },
 ];
@@ -342,7 +342,7 @@ export default function RegisterForm() {
 
         <div className="w-full max-w-md mx-auto">
           <div className="anim-form-header">
-            <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-[#0B1E3F] mb-2">
+            <h1 className="text-2xl md:text-2xl font-normal tracking-tight text-[#0B1E3F] mb-2">
               Create account
             </h1>
 
@@ -387,7 +387,7 @@ export default function RegisterForm() {
                               className={active ? "text-[#2A5CE6] mt-0.5" : "text-[#7C8CA6] mt-0.5"}
                             />
                             <span>
-                              <span className={`block text-sm md:text-base font-medium ${active ? "text-[#0B1E3F]" : "text-[#4A5A78]"}`}>
+                              <span className={`block text-sm md:text-md font-medium ${active ? "text-[#0B1E3F]" : "text-[#4A5A78]"}`}>
                                 {label}
                               </span>
                               <span className="block text-xs text-[#7C8CA6]">{description}</span>
@@ -544,7 +544,7 @@ export default function RegisterForm() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="btn-3d"
+                  className="btn-3d md:text-md"
                   style={{
                     '--btn-bg': '#2A5CE6',
                     '--btn-bg-hover': '#2450d1',

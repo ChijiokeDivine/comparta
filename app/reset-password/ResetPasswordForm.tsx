@@ -148,10 +148,10 @@ export default function ResetPasswordForm() {
 
         <div className="w-full max-w-md mx-auto">
           <div className="anim-form-header">
-            <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-[#0B1E3F] mb-3">
+            <h1 className="text-2xl md:text-2xl font-normal tracking-tight text-[#0B1E3F] mb-3">
               Set a new password
             </h1>
-            <p className="text-[#7C8CA6] mb-8 md:mb-10 text-sm md:text-base leading-relaxed">
+            <p className="text-[#7C8CA6] mb-8 md:mb-7 text-sm md:text-sm leading-relaxed">
               {done
                 ? "Your password has been updated. You can now sign in with your new password."
                 : "Choose a strong password you don't use elsewhere. Minimum 10 characters."}

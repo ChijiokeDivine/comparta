@@ -275,10 +275,10 @@ export default function VerifyOtpForm() {
         <div className="w-full max-w-md mx-auto">
           <div className="anim-form-header">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7C8CA6] mb-3 md:mb-4">{copy.eyebrow}</p>
-            <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-[#0B1E3F] mb-3">
+            <h1 className="text-2xl md:text-2xl font-normal tracking-tight text-[#0B1E3F] mb-3">
               {copy.title}
             </h1>
-            <p className="text-[#7C8CA6] mb-8 md:mb-10 text-sm md:text-base leading-relaxed">
+            <p className="text-[#7C8CA6] mb-8 md:mb-7 text-sm md:text-sm leading-relaxed">
               {copy.hint}
             </p>
           </div>
@@ -296,7 +296,7 @@ export default function VerifyOtpForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] transition-all focus:border-[#2A5CE6] text-[#0B1E3F] placeholder:text-[#7C8CA6]/60 text-sm md:text-base"
-                placeholder="you@company.com" required />
+                placeholder="" required />
             </div>
 
             <div className="anim-form-field">

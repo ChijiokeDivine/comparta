@@ -133,10 +133,10 @@ export default function ForgotPasswordForm() {
 
         <div className="w-full max-w-md mx-auto">
           <div className="anim-form-header">
-            <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-[#0B1E3F] mb-3">
+            <h1 className="text-2xl md:text-2xl font-normal tracking-tight text-[#0B1E3F] mb-3">
               Reset password
             </h1>
-            <p className="text-[#7C8CA6] mb-8 md:mb-10 text-sm md:text-base leading-relaxed">
+            <p className="text-[#7C8CA6] mb-8 md:mb-7 text-sm md:text-base leading-relaxed">
               {sent
                 ? "We've emailed a 6-digit reset code. Enter it on the next screen to set a new password."
                 : "Enter the email you use to sign in. We'll send a 6-digit code to verify your account."}
@@ -163,7 +163,7 @@ export default function ForgotPasswordForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] transition-all focus:border-[#2A5CE6] text-[#0B1E3F] placeholder:text-[#7C8CA6]/60 text-sm md:text-base disabled:bg-[#F7F8FB] disabled:text-[#7C8CA6]"
-                placeholder="you@company.com" required />
+                placeholder="" required />
             </div>
 
             <button type="submit" disabled={loading || !!retryCooldown}
