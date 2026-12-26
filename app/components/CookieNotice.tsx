@@ -106,7 +106,7 @@ export function CookieNotice() {
       {visible && (
         <aside
           aria-label="Cookie notice"
-          className="cookie-notice-enter fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-[100] w-[calc(100vw-2rem)] max-w-[352px] border border-[#D9D6CC] bg-[#F4F3EE] p-5 text-[#1B1B18] sm:bottom-6 sm:left-6 sm:p-6"
+          className="cookie-notice-enter fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-[100] w-[calc(100vw-2rem)] max-w-[352px] border border-[#D9D6CC] bg-[#F4F3EE] p-5 text-[#1B1B18] sm:bottom-6 sm:left-6 sm:p-6 rounded-sm"
         >
           <p className="text-[10px] font-semibold uppercase leading-none tracking-[0.18em] text-[#77746A]">
             Cookie notice
@@ -121,14 +121,14 @@ export function CookieNotice() {
             <button
               type="button"
               onClick={() => choose("declined")}
-              className="h-10 cursor-pointer border border-[#C7C4B9] bg-transparent px-4 text-[12px] font-semibold text-[#1B1B18] transition-colors duration-200 hover:border-[#1B1B18] hover:bg-[#EAE8E0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1B18]"
+              className="h-10 rounded-[12px] cursor-pointer border border-[#C7C4B9] bg-transparent px-4 text-[12px] font-semibold text-[#1B1B18] transition-colors duration-200 hover:border-[#1B1B18] hover:bg-[#EAE8E0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1B18]"
             >
               Decline
             </button>
             <button
               type="button"
               onClick={() => choose("accepted")}
-              className="h-10 cursor-pointer border border-[#1B1B18] bg-[#1B1B18] px-4 text-[12px] font-semibold text-[#F4F3EE] transition-colors duration-200 hover:border-[#33322D] hover:bg-[#33322D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1B18]"
+              className="h-10 rounded-[12px] cursor-pointer border border-[#2a5ce6] bg-[#2a5ce6] px-4 text-[12px] font-semibold text-[#F4F3EE] transition-colors duration-200 "
             >
               Accept
             </button>

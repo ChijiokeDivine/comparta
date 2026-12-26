@@ -196,13 +196,13 @@ export default function LoginPage() {
               Log in
             </h1>
             <p className="text-[#7C8CA6] mb-8 md:mb-10 text-sm md:text-base leading-relaxed">
-              Welcome back. Sign in to your Comparta account.
+              Welcome back. Sign in to your account.
             </p>
           </div>
 
           {verifiedBanner && (
             <div className="mb-6 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-              Email verified. You can now sign in to your Comparta account.
+              Email verified. You can now sign in to your account.
             </div>
           )}
           {passwordChangedBanner && !verifiedBanner && (

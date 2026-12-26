@@ -406,7 +406,7 @@ export default function RegisterForm() {
                         <input
                           id="legalName"
                           type="text"
-                          placeholder="Acme Inc."
+                          placeholder=""
                           value={legalName}
                           onChange={(e) => { setLegalName(e.target.value); if (stepErrors.legalName) setStepErrors((s) => ({ ...s, legalName: "" })); }}
                           required
@@ -416,12 +416,12 @@ export default function RegisterForm() {
                       </div>
 
                       <div className="anim-form-field">
-                        <label htmlFor="ownerName" className="block text-sm font-semibold text-[#0B1E3F] mb-2">Your full name <span className="font-normal text-[#7C8CA6]">(optional)</span></label>
+                        <label htmlFor="ownerName" className="block text-sm font-semibold text-[#0B1E3F] mb-2">Your full name </label>
                         <input
                           id="ownerName"
                           type="text"
                           autoComplete="name"
-                          placeholder="Jane Doe"
+                          placeholder=""
                           value={ownerName}
                           onChange={(e) => setOwnerName(e.target.value)}
                           className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] transition-all focus:border-[#2A5CE6] text-[#0B1E3F] placeholder:text-[#7C8CA6]/60 text-sm md:text-base"
@@ -445,7 +445,7 @@ export default function RegisterForm() {
                     </div>
                   ) : (
                     <p className="mt-4 text-xs text-[#7C8CA6]">
-                      Choose an account type to continue.
+                      
                     </p>
                   )}
 

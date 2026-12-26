@@ -197,7 +197,7 @@ comparta/
 │   │   ├── StatusPill.tsx        ← Reusable status badge (INVOICE / RUN / TX states)
 │   │   ├── ActivityFeed.tsx · BucketCards.tsx · QuickActions.tsx  ← Marketing/dashboard shared cards
 │   │   └── icons.tsx             ← Brand icon set used in NavDropdown
-│   ├── login/  register/         ← Split-screen auth (left: /skywoma.webp + 30% dark overlay · right: form)
+│   ├── login/  register/         ← Split-screen auth (left: /rou-bue1.jpg + 30% dark overlay · right: form)
 │   ├── pay/[slug]/page.tsx       ← Public payment-link checkout page (card + wallet tabs)
 │   ├── invoices/
 │   │   ├── _components/          ← Invoice display + formatting (formatMoney · formatDate · STATUS_CLASSES)
