@@ -5,8 +5,6 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import {
-  Ban,
-  CalendarDays,
   Check,
   CheckCircle2,
   Copy,
@@ -24,7 +22,6 @@ import {
   type InvoiceStatus,
 } from "@/app/invoices/_components/format";
 import { formatNaira, PAJ_NGN_BANK_NAME } from "@/lib/config/pajChains";
-import { SETTLEMENT_CHAIN_LABEL } from "@/lib/config/clientChains";
 import WalletPayPanel from "./_components/WalletPayPanel";
 
 interface LineItem {
@@ -63,43 +60,35 @@ type PayMethod = "fiat" | "wallet";
 const POLL_INTERVAL_MS = 8000;
 const PAYABLE_STATUSES: InvoiceStatus[] = ["SENT", "VIEWED", "OVERDUE"];
 
-const PRIMARY_BTN_STYLE = {
-  "--btn-bg": "#2A5CE6",
-  "--btn-bg-hover": "#2450d1",
-  "--btn-edge": "#1A3FA8",
-  "--btn-edge-hover": "#17358f",
-  color: "#ffffff",
-} as React.CSSProperties;
+const METHOD_TAB_BASE =
+  "group flex h-11 items-center gap-1.5 rounded-lg border px-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1E3F] disabled:cursor-not-allowed disabled:opacity-45 sm:gap-2.5 sm:px-3";
+const METHOD_TAB_IDLE =
+  "border-[#E5E9F2] bg-white hover:border-[#C9D4E8]";
+const METHOD_TAB_ACTIVE =
+  "border-[#0B1E3F] bg-[#F7F8FB]";
+const METHOD_ICON_BASE =
+  "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors sm:h-7 sm:w-7";
+const METHOD_ICON_IDLE =
+  "bg-[#F2F5FA] text-[#3E4A6B] group-hover:bg-[#E9EDF4]";
+const METHOD_ICON_ACTIVE = "bg-[#0B1E3F] text-white";
+
+const PRIMARY_BTN =
+  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#0B1E3F] px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[#172A4D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1E3F] disabled:cursor-not-allowed disabled:opacity-60";
 
 function invoiceNumber(id: string): string {
   return `INV-${id.slice(-6).toUpperCase()}`;
 }
 
-/* ---------- Shell: ambient background, brand header, tiny footer ---------- */
+/* ---------- Shell: brand header, flat card container ---------- */
 function PayShell({ children }: { children: ReactNode }) {
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#F5F7FB] px-4 py-8 sm:py-12">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-24 -top-24 h-72 w-72 animate-[payDrift_16s_ease-in-out_infinite] rounded-full bg-[#DCE9FF] opacity-70 blur-3xl motion-reduce:animate-none" />
-        <div className="absolute -right-24 top-1/4 h-80 w-80 animate-[payDrift_20s_ease-in-out_infinite_reverse] rounded-full bg-[#E4E4FF] opacity-60 blur-3xl motion-reduce:animate-none" />
-        <div className="absolute -bottom-24 left-1/4 h-72 w-72 animate-[payDrift_18s_ease-in-out_infinite] rounded-full bg-[#D9F3FF] opacity-60 blur-3xl motion-reduce:animate-none" />
-      </div>
-
-      <div className="relative mx-auto w-full max-w-[500px] animate-[payRise_.46s_cubic-bezier(.22,1,.36,1)_both] motion-reduce:animate-none">
-        <header className="mb-5 flex items-center justify-between px-1">
-          <Image src="/img5.png" alt="Comparta" height={28} width={100} priority />
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E9F2] bg-white/80 px-3 py-1.5 text-[11px] font-medium text-[#5B6B85] backdrop-blur">
-            <ShieldCheck size={12} aria-hidden="true" className="text-[#2A5CE6]" />
-            Secure payment
-          </span>
+    <div className="min-h-screen bg-[#F7F8FB] px-4 py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-[460px] animate-[payRise_.4s_cubic-bezier(.22,1,.36,1)_both] motion-reduce:animate-none">
+        <header className="mb-5 flex items-center px-1">
+          <Image src="/logo.png" alt="Comparta" height={28} width={100} priority />
         </header>
 
         {children}
-
-        <p className="mt-4 text-center text-[11px] leading-relaxed text-[#8A98B0]">
-          Payments settle in USDC on {SETTLEMENT_CHAIN_LABEL}. This page updates
-          automatically.
-        </p>
       </div>
     </div>
   );
@@ -263,37 +252,19 @@ export default function PayInvoicePage() {
     return (
       <PayShell>
         <div
-          className="rounded-[28px] border border-white/80 bg-white p-6 shadow-[0_28px_70px_-36px_rgba(11,30,63,0.35)] sm:p-7"
+          className="rounded-lg border border-[#E5E9F2] bg-white p-5"
           role="status"
           aria-busy="true"
           aria-label="Loading invoice"
         >
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-2">
-              <div className="h-2.5 w-20 animate-pulse rounded bg-[#E5E9F2]" />
-              <div className="h-4 w-40 animate-pulse rounded bg-[#E5E9F2]" />
-            </div>
-            <div className="h-6 w-16 animate-pulse rounded-full bg-[#E5E9F2]" />
+          <div className="space-y-2">
+            <div className="h-2.5 w-24 animate-pulse rounded bg-[#E5E9F2]" />
+            <div className="h-8 w-36 animate-pulse rounded bg-[#E5E9F2]" />
           </div>
-
-          <div className="mt-6 space-y-2.5">
-            <div className="h-9 w-44 animate-pulse rounded-lg bg-[#E5E9F2]" />
-            <div className="h-3 w-32 animate-pulse rounded bg-[#E5E9F2]" />
+          <div className="mt-6 grid grid-cols-2 gap-2.5">
+            <div className="h-11 animate-pulse rounded-lg bg-[#E5E9F2]" />
+            <div className="h-11 animate-pulse rounded-lg bg-[#E5E9F2]" />
           </div>
-
-          <div className="mt-7 space-y-3.5 border-t border-dashed border-[#E5E9F2] pt-5">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="flex items-center justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="h-3.5 w-36 animate-pulse rounded bg-[#E5E9F2]" />
-                  <div className="h-2.5 w-20 animate-pulse rounded bg-[#E5E9F2]" />
-                </div>
-                <div className="h-3.5 w-14 animate-pulse rounded bg-[#E5E9F2]" />
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 h-24 animate-pulse rounded-2xl bg-[#F2F4F8]" />
         </div>
       </PayShell>
     );
@@ -304,12 +275,12 @@ export default function PayInvoicePage() {
   if (notFound || !invoice) {
     return (
       <PayShell>
-        <div className="rounded-[28px] border border-white/80 bg-white px-6 py-12 text-center shadow-[0_28px_70px_-36px_rgba(11,30,63,0.35)]">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F2F4F8] text-[#7C8CA6]">
-            <ShieldCheck size={22} aria-hidden="true" />
+        <div className="rounded-lg border border-[#E5E9F2] bg-white px-6 py-10 text-center">
+          <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-[#F2F5FA] text-[#7C8CA6]">
+            <ShieldCheck size={20} aria-hidden="true" />
           </span>
-          <p className="mt-4 text-sm font-semibold text-[#0B1E3F]">Invoice unavailable</p>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#7C8CA6]">
+          <p className="mt-3 text-sm font-semibold text-[#0B1E3F]">Invoice unavailable</p>
+          <p className="mt-1 text-xs text-[#7C8CA6]">
             This invoice doesn&apos;t exist or hasn&apos;t been sent yet.
           </p>
         </div>
@@ -333,75 +304,68 @@ export default function PayInvoicePage() {
             ? "wallet"
             : null;
 
-  const tileBase =
-    "group flex h-full w-full flex-col items-start gap-2 rounded-2xl border p-3 text-left transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A5CE6] disabled:cursor-not-allowed disabled:opacity-45 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5";
-  const tileSelected =
-    "border-[#2A5CE6] bg-[#F3F7FF] shadow-[0_10px_26px_-18px_rgba(42,92,230,0.65)]";
-  const tileIdle =
-    "border-[#E5E9F2] bg-white hover:-translate-y-0.5 hover:border-[#C9D4E8] hover:shadow-[0_12px_26px_-20px_rgba(11,30,63,0.4)]";
+  const showStatusBadge = invoice.status !== "SENT" && invoice.status !== "VIEWED";
+  const dateLine =
+    invoice.status === "PAID"
+      ? invoice.paidAt
+        ? `Paid ${formatDate(invoice.paidAt)}`
+        : "Paid"
+      : invoice.status === "VOID"
+        ? "Void"
+        : `Due ${formatDate(invoice.dueDate)}`;
+  const showBreakdown =
+    Number(invoice.taxAmount) > 0 || Number(invoice.subtotal) !== Number(invoice.total);
 
   return (
     <PayShell>
-      <div className="overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_28px_70px_-36px_rgba(11,30,63,0.35)]">
-        {/* Invoice header */}
-        <div className="relative px-5 pb-5 pt-6 sm:px-7">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#EEF4FF] to-transparent"
-          />
-          <div className="relative flex items-start justify-between gap-4">
+      <div className="overflow-hidden rounded-lg border border-[#E5E9F2] bg-white">
+        {/* Header */}
+        <div className="px-5 pb-4 pt-5">
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#8A98B0]">
-                Invoice from
-              </p>
-              <p className="mt-1 truncate text-base font-semibold text-[#0B1E3F]">
+              <p className="truncate text-xs font-medium text-[#7C8CA6]">
                 {invoice.orgLegalName}
               </p>
+              <p className="mt-2 text-[32px] font-bold leading-none tracking-[-0.03em] text-[#0B1E3F] tabular-nums">
+                {formatMoney(invoice.total)}
+                <span className="ml-1.5 align-baseline text-sm font-semibold tracking-normal text-[#7C8CA6]">
+                  {invoice.currency}
+                </span>
+              </p>
             </div>
-            <span
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${STATUS_CLASSES[invoice.status]}`}
-            >
-              {invoice.status === "PAID" && (
-                <CheckCircle2 size={12} aria-hidden="true" />
-              )}
-              {STATUS_LABEL[invoice.status]}
-            </span>
+            {showStatusBadge && (
+              <span
+                className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${STATUS_CLASSES[invoice.status]}`}
+              >
+                {invoice.status === "PAID" && (
+                  <CheckCircle2 size={12} aria-hidden="true" />
+                )}
+                {STATUS_LABEL[invoice.status]}
+              </span>
+            )}
           </div>
 
-          <div className="relative mt-5">
-            <p className="text-[36px] font-bold leading-none tracking-[-0.035em] text-[#0B1E3F] tabular-nums sm:text-[42px]">
-              {formatMoney(invoice.total)}
-              <span className="ml-2 align-baseline text-sm font-semibold tracking-normal text-[#7C8CA6]">
-                {invoice.currency}
-              </span>
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#7C8CA6]">
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarDays size={13} aria-hidden="true" />
-                {invoice.status === "PAID" && invoice.paidAt
-                  ? `Paid ${formatDate(invoice.paidAt)}`
-                  : `Due ${formatDate(invoice.dueDate)}`}
-              </span>
-              <span className="font-mono text-[11px] tracking-wide text-[#9AA8BE]">
-                {invoiceNumber(invoice.id)}
-              </span>
-            </div>
+          <div className="mt-3 flex items-center gap-2 text-xs text-[#7C8CA6]">
+            <span>{dateLine}</span>
+            <span aria-hidden="true" className="text-[#D5DCE8]">
+              ·
+            </span>
+            <span className="font-mono text-[11px] tracking-wide text-[#9AA8BE]">
+              {invoiceNumber(invoice.id)}
+            </span>
           </div>
         </div>
 
-        {/* Line items + totals */}
-        <div className="border-t border-dashed border-[#E5E9F2] px-5 py-5 sm:px-7">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8A98B0]">
-            Invoice summary
-          </p>
-          <ul className="mt-3.5 space-y-3">
+        {/* Line items */}
+        <div className="border-t border-[#EEF2F7] px-5 py-4">
+          <ul className="space-y-3">
             {invoice.lineItems.map((li, i) => {
               const lineTotal = (Number(li.quantity) * Number(li.unitPrice)).toFixed(2);
               return (
-                <li key={i} className="flex items-start justify-between gap-4 text-sm">
+                <li key={i} className="flex items-start justify-between gap-4 text-[13px]">
                   <div className="min-w-0">
                     <p className="break-words text-[#0B1E3F]">{li.description}</p>
-                    <p className="mt-0.5 text-xs text-[#7C8CA6]">
+                    <p className="mt-0.5 text-[11px] text-[#7C8CA6]">
                       {li.quantity} × {formatMoney(li.unitPrice)}
                     </p>
                   </div>
@@ -413,63 +377,27 @@ export default function PayInvoicePage() {
             })}
           </ul>
 
-          <div className="mt-4 space-y-2 border-t border-dashed border-[#E5E9F2] pt-4 text-[13px]">
-            <div className="flex justify-between text-[#5B6B85]">
-              <span>Subtotal</span>
-              <span className="tabular-nums">{formatMoney(invoice.subtotal)}</span>
+          {showBreakdown && (
+            <div className="mt-4 space-y-2 border-t border-[#EEF2F7] pt-3.5 text-xs text-[#5B6B85]">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span className="tabular-nums">{formatMoney(invoice.subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Tax</span>
+                <span className="tabular-nums">{formatMoney(invoice.taxAmount)}</span>
+              </div>
             </div>
-            <div className="flex justify-between text-[#5B6B85]">
-              <span>Tax</span>
-              <span className="tabular-nums">{formatMoney(invoice.taxAmount)}</span>
-            </div>
-            <div className="flex justify-between pt-1 text-sm font-semibold text-[#0B1E3F]">
-              <span>Total</span>
-              <span className="tabular-nums">{formatUSDC(invoice.total)}</span>
-            </div>
-          </div>
+          )}
         </div>
-
-        {/* Paid */}
-        {invoice.status === "PAID" && (
-          <div className="mx-5 mb-5 flex animate-[payPop_.32s_cubic-bezier(.22,1,.36,1)] items-center gap-3 rounded-2xl border border-emerald-200/70 bg-emerald-50 px-4 py-3.5 motion-reduce:animate-none sm:mx-7">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-              <Check size={17} strokeWidth={3} aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-emerald-900">Payment received</p>
-              <p className="mt-0.5 text-xs text-emerald-700">
-                This invoice has been paid. Thank you!
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Void */}
-        {invoice.status === "VOID" && (
-          <div className="mx-5 mb-5 flex items-center gap-3 rounded-2xl border border-[#E5E9F2] bg-[#F7F8FB] px-4 py-3.5 sm:mx-7">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#7C8CA6]">
-              <Ban size={16} aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-[#0B1E3F]">Invoice voided</p>
-              <p className="mt-0.5 text-xs text-[#7C8CA6]">
-                This invoice is no longer payable.
-              </p>
-            </div>
-          </div>
-        )}
 
         {/* Pay */}
         {isPayable && (
-          <div className="border-t border-[#F2F4F8] px-5 py-5 sm:px-7">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8A98B0]">
-              Choose how to pay
-            </p>
-
+          <div className="border-t border-[#EEF2F7] px-5 py-4">
             <div
               role="tablist"
               aria-label="Payment method"
-              className="mt-3 grid grid-cols-2 gap-2.5"
+              className="grid grid-cols-2 gap-2.5"
             >
               <button
                 type="button"
@@ -483,26 +411,19 @@ export default function PayInvoicePage() {
                   setMethod("fiat");
                   setTransferError(null);
                 }}
-                className={`${tileBase} ${
-                  activeMethod === "fiat" ? tileSelected : tileIdle
+                className={`${METHOD_TAB_BASE} ${
+                  activeMethod === "fiat" ? METHOD_TAB_ACTIVE : METHOD_TAB_IDLE
                 }`}
               >
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
-                    activeMethod === "fiat"
-                      ? "bg-[#2A5CE6] text-white"
-                      : "bg-[#F2F5FA] text-[#3E4A6B] group-hover:bg-[#E9EFFA]"
+                  className={`${METHOD_ICON_BASE} ${
+                    activeMethod === "fiat" ? METHOD_ICON_ACTIVE : METHOD_ICON_IDLE
                   }`}
                 >
-                  <Landmark size={16} aria-hidden="true" />
+                  <Landmark size={15} aria-hidden="true" />
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-[12.5px] font-semibold leading-tight text-[#0B1E3F] sm:text-[13px]">
-                    Pay with fiat
-                  </span>
-                  <span className="mt-0.5 block text-[11px] text-[#7C8CA6]">
-                    Bank transfer
-                  </span>
+                <span className="min-w-0 text-[11px] font-semibold leading-tight text-[#0B1E3F] sm:text-[13px]">
+                  Pay with fiat
                 </span>
               </button>
 
@@ -515,33 +436,26 @@ export default function PayInvoicePage() {
                 disabled={!walletAvailable}
                 title={!walletAvailable ? "Wallet payments aren't set up yet" : undefined}
                 onClick={() => setMethod("wallet")}
-                className={`${tileBase} ${
-                  activeMethod === "wallet" ? tileSelected : tileIdle
+                className={`${METHOD_TAB_BASE} ${
+                  activeMethod === "wallet" ? METHOD_TAB_ACTIVE : METHOD_TAB_IDLE
                 }`}
               >
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
-                    activeMethod === "wallet"
-                      ? "bg-[#2A5CE6] text-white"
-                      : "bg-[#F2F5FA] text-[#3E4A6B] group-hover:bg-[#E9EFFA]"
+                  className={`${METHOD_ICON_BASE} ${
+                    activeMethod === "wallet" ? METHOD_ICON_ACTIVE : METHOD_ICON_IDLE
                   }`}
                 >
-                  <Wallet size={16} aria-hidden="true" />
+                  <Wallet size={15} aria-hidden="true" />
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-[12.5px] font-semibold leading-tight text-[#0B1E3F] sm:text-[13px]">
-                    Pay from a wallet
-                  </span>
-                  <span className="mt-0.5 block text-[11px] text-[#7C8CA6]">
-                    USDC · Arc + more
-                  </span>
+                <span className="min-w-0 text-[11px] font-semibold leading-tight text-[#0B1E3F] sm:text-[13px]">
+                  Pay from a wallet
                 </span>
               </button>
             </div>
 
             {!activeMethod && (
-              <p className="mt-4 rounded-2xl border border-[#E5E9F2] bg-[#FBFCFE] px-4 py-3.5 text-xs leading-relaxed text-[#7C8CA6]">
-                This merchant hasn&apos;t finished setting up payments yet. Check back soon.
+              <p className="mt-4 rounded-lg border border-[#E5E9F2] bg-[#FBFCFE] px-4 py-3.5 text-xs leading-relaxed text-[#7C8CA6]">
+                Payments aren&apos;t set up for this invoice yet. Check back soon.
               </p>
             )}
 
@@ -556,7 +470,7 @@ export default function PayInvoicePage() {
                 {transferError && (
                   <div
                     role="alert"
-                    className="mb-3 rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-xs leading-relaxed text-red-700"
+                    className="mb-3 rounded-lg border border-red-100 bg-red-50 px-3.5 py-2.5 text-xs leading-relaxed text-red-700"
                   >
                     {transferError}
                   </div>
@@ -564,16 +478,16 @@ export default function PayInvoicePage() {
 
                 {transferSession ? (
                   <div className="space-y-3">
-                    <div className="rounded-2xl border border-[#E5E9F2] bg-[#FBFCFE] p-4">
-                      <span className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5B6B85]">
-                        <span className="relative flex h-2 w-2">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2A5CE6] opacity-60 motion-reduce:hidden" />
-                          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#2A5CE6]" />
+                    <div className="rounded-lg border border-[#E5E9F2] bg-[#FBFCFE] p-4">
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-[#5B6B85]">
+                        <span className="relative flex h-1.5 w-1.5">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#0B1E3F] opacity-40 motion-reduce:hidden" />
+                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#0B1E3F]" />
                         </span>
                         Waiting for transfer
-                      </span>
+                      </div>
 
-                      <dl className="mt-3.5 space-y-2.5 text-[13px]">
+                      <dl className="mt-3 space-y-2.5 text-[13px]">
                         <div className="flex items-start justify-between gap-4">
                           <dt className="text-[#7C8CA6]">Bank</dt>
                           <dd className="text-right font-semibold text-[#0B1E3F]">
@@ -582,14 +496,14 @@ export default function PayInvoicePage() {
                         </div>
                         {transferSession.accountName && (
                           <div className="flex items-start justify-between gap-4">
-                            <dt className="text-[#7C8CA6]">Account name</dt>
+                            <dt className="text-[#7C8CA6]">Name</dt>
                             <dd className="text-right font-semibold text-[#0B1E3F]">
                               {transferSession.accountName}
                             </dd>
                           </div>
                         )}
                         <div className="flex items-start justify-between gap-4">
-                          <dt className="pt-1 text-[#7C8CA6]">Account number</dt>
+                          <dt className="pt-1 text-[#7C8CA6]">Account</dt>
                           <dd className="flex items-center gap-2">
                             <span className="font-mono font-semibold tabular-nums text-[#0B1E3F]">
                               {transferSession.accountNumber}
@@ -604,7 +518,7 @@ export default function PayInvoicePage() {
                               className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border bg-white transition-colors ${
                                 copiedAccount
                                   ? "border-emerald-200 text-emerald-600"
-                                  : "border-[#E5E9F2] text-[#3E4A6B] hover:border-[#2A5CE6] hover:text-[#2A5CE6]"
+                                  : "border-[#E5E9F2] text-[#3E4A6B] hover:border-[#0B1E3F] hover:text-[#0B1E3F]"
                               }`}
                             >
                               {copiedAccount ? (
@@ -615,7 +529,7 @@ export default function PayInvoicePage() {
                             </button>
                           </dd>
                         </div>
-                        <div className="flex items-start justify-between gap-4 border-t border-dashed border-[#E5E9F2] pt-2.5">
+                        <div className="flex items-start justify-between gap-4 border-t border-[#EEF2F7] pt-2.5">
                           <dt className="text-[#7C8CA6]">Amount</dt>
                           <dd className="font-semibold tabular-nums text-[#0B1E3F]">
                             {formatNaira(transferSession.amountNgn)}
@@ -625,38 +539,27 @@ export default function PayInvoicePage() {
                     </div>
 
                     <p className="text-[11px] leading-relaxed text-[#7C8CA6]">
-                      Send exactly {formatNaira(transferSession.amountNgn)} from your bank
-                      app. This page updates automatically once the transfer is received.
+                      Send {formatNaira(transferSession.amountNgn)} from your bank app. This page
+                      updates automatically.
                       {transferSession.expiresAt && (
-                        <>
-                          {" "}
-                          The account expires{" "}
-                          {new Date(transferSession.expiresAt).toLocaleTimeString()}.
-                        </>
+                        <> Expires {new Date(transferSession.expiresAt).toLocaleTimeString()}.</>
                       )}
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={handleStartTransfer}
-                      disabled={startingTransfer}
-                      className="btn-3d w-full"
-                      style={PRIMARY_BTN_STYLE}
-                    >
-                      {startingTransfer ? (
-                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                      ) : (
-                        <Landmark size={16} aria-hidden="true" />
-                      )}
-                      {startingTransfer ? "Starting…" : "Pay with fiat"}
-                    </button>
-                    <p className="text-center text-[11px] leading-relaxed text-[#7C8CA6]">
-                      Get a Nigerian bank account for this invoice. Pay in naira and the
-                      invoice settles automatically.
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleStartTransfer}
+                    disabled={startingTransfer}
+                    className={PRIMARY_BTN}
+                  >
+                    {startingTransfer ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Landmark size={16} aria-hidden="true" />
+                    )}
+                    {startingTransfer ? "Starting…" : "Get bank account"}
+                  </button>
                 )}
               </div>
             )}

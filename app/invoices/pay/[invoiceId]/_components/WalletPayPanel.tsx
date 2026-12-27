@@ -33,18 +33,16 @@ const OPTIONS: Array<{
   label: string;
   icon: typeof Copy;
 }> = [
-  { value: "address", label: "Copy address", icon: Copy },
+  { value: "address", label: "Address", icon: Copy },
   { value: "qr", label: "QR code", icon: QrCode },
-  { value: "connect", label: "Connect wallet", icon: Wallet },
+  { value: "connect", label: "Connect", icon: Wallet },
 ];
 
-const PRIMARY_BTN_STYLE = {
-  "--btn-bg": "#2A5CE6",
-  "--btn-bg-hover": "#2450d1",
-  "--btn-edge": "#1A3FA8",
-  "--btn-edge-hover": "#17358f",
-  color: "#ffffff",
-} as React.CSSProperties;
+const PRIMARY_BTN =
+  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#0B1E3F] px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[#172A4D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1E3F]";
+
+const OPTION_TAB =
+  "flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-[11px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1E3F] sm:text-xs";
 
 interface WalletPayPanelProps {
   /** Merchant's Arc receive address, or null if payouts aren't set up. */
@@ -113,7 +111,7 @@ export default function WalletPayPanel({
           type: "extra-rounded",
         },
         cornersDotOptions: {
-          color: "#2A5CE6",
+          color: "#0B1E3F",
           type: "dot",
         },
         image: "/chain-logos/arc.svg",
@@ -144,9 +142,8 @@ export default function WalletPayPanel({
 
   if (!address) {
     return (
-      <p className="rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] px-4 py-3 text-xs leading-relaxed text-[#7C8CA6]">
-        This merchant hasn&apos;t finished setting up wallet payments yet.
-        Check back soon.
+      <p className="rounded-lg border border-[#E5E9F2] bg-[#FBFCFE] px-4 py-3 text-xs leading-relaxed text-[#7C8CA6]">
+        Wallet payments aren&apos;t set up for this invoice yet.
       </p>
     );
   }
@@ -168,16 +165,16 @@ export default function WalletPayPanel({
               role="tab"
               aria-selected={selected}
               onClick={() => setOption(value)}
-              className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-[11px] font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A5CE6] sm:flex-row sm:gap-2 sm:text-xs ${
+              className={`${OPTION_TAB} ${
                 selected
-                  ? "border-[#2A5CE6] bg-[#EEF4FF] text-[#0B1E3F] shadow-[0_8px_20px_-14px_rgba(42,92,230,0.6)]"
+                  ? "border-[#0B1E3F] bg-[#F7F8FB] text-[#0B1E3F]"
                   : "border-[#E5E9F2] bg-white text-[#5B6B85] hover:border-[#C9D4E8] hover:text-[#0B1E3F]"
               }`}
             >
               <Icon
                 size={15}
                 aria-hidden="true"
-                className={selected ? "text-[#2A5CE6]" : "text-[#7C8CA6]"}
+                className={selected ? "text-[#0B1E3F]" : "text-[#7C8CA6]"}
               />
               {label}
             </button>
@@ -192,43 +189,37 @@ export default function WalletPayPanel({
       >
         {option === "address" && (
           <div className="space-y-2.5">
-            <div className="rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] p-3.5">
+            <div className="rounded-lg border border-[#E5E9F2] bg-[#FBFCFE] p-3.5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A98B0]">
-                Merchant wallet · {SETTLEMENT_CHAIN_LABEL}
+                {SETTLEMENT_CHAIN_LABEL} address
               </p>
-              <p className="mt-1.5 break-all font-mono text-[12.5px] leading-relaxed text-[#0B1E3F]">
+              <p className="mt-1.5 break-all font-mono text-[11px] leading-relaxed text-[#0B1E3F] sm:text-[12.5px]">
                 {address}
               </p>
             </div>
             <button
               type="button"
               onClick={handleCopyAddress}
-              className="btn-3d w-full"
-              style={PRIMARY_BTN_STYLE}
+              className={PRIMARY_BTN}
             >
               {copied ? (
                 <Check size={16} strokeWidth={3} aria-hidden="true" />
               ) : (
                 <Copy size={16} aria-hidden="true" />
               )}
-              {copied ? "Address copied" : "Copy wallet address"}
+              {copied ? "Address copied" : "Copy address"}
             </button>
-            <p className="text-center text-[11px] leading-relaxed text-[#7C8CA6]">
-              Send USDC on {SETTLEMENT_CHAIN_LABEL} to this address. Paying from
-              another chain? Use Connect wallet and we&apos;ll bridge it for
-              you.
-            </p>
           </div>
         )}
 
         {option === "qr" && (
           <div className="flex flex-col items-center">
-            <div className="relative rounded-2xl border border-[#E5E9F2] bg-white p-3.5 shadow-[0_14px_36px_-22px_rgba(11,30,63,0.35)]">
+            <div className="relative rounded-lg border border-[#E5E9F2] bg-white p-3.5">
               <div
                 ref={qrRef}
                 role="img"
                 aria-label={`QR code for the merchant's ${SETTLEMENT_CHAIN_LABEL} address`}
-                className="h-[220px] w-[220px] overflow-hidden rounded-lg [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
+                className="h-[220px] w-[220px] overflow-hidden [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
               />
               <button
                 type="button"
@@ -237,7 +228,7 @@ export default function WalletPayPanel({
                   copied ? "Address copied" : "Copy wallet address"
                 }
                 title={copied ? "Copied" : "Copy wallet address"}
-                className={`absolute -right-3 -top-3 inline-flex h-9 w-9 items-center justify-center rounded-full border bg-white shadow-sm transition-all ${
+                className={`absolute -right-3 -top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border bg-white transition-colors duration-200 active:scale-90 ${
                   copied
                     ? "border-emerald-200 text-emerald-600"
                     : "border-[#E5E9F2] text-[#3E4A6B] hover:border-[#0B1E3F] hover:text-[#0B1E3F]"
@@ -250,10 +241,8 @@ export default function WalletPayPanel({
                 )}
               </button>
             </div>
-            <p className="mt-3 text-center text-[11px] leading-relaxed text-[#7C8CA6]">
-              Scan with your wallet app to get the merchant&apos;s{" "}
-              {SETTLEMENT_CHAIN_LABEL} address. Send USDC on{" "}
-              {SETTLEMENT_CHAIN_LABEL} only.
+            <p className="mt-3 text-center text-[11px] text-[#7C8CA6]">
+              Scan with your wallet app.
             </p>
           </div>
         )}
@@ -269,33 +258,23 @@ export default function WalletPayPanel({
       </div>
 
       {/* Supported chains */}
-      <div className="mt-4 border-t border-dashed border-[#E5E9F2] pt-3.5">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A98B0]">
-          Supported chains
-        </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {SUPPORTED_CHAIN_MARKS.map((chain) => (
-            <span
-              key={chain.label}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E9F2] bg-white px-2.5 py-1 text-[11px] font-medium text-[#3E4A6B]"
-            >
-              <Image
-                src={chain.logo}
-                alt=""
-                width={14}
-                height={14}
-                unoptimized
-                className="h-3.5 w-3.5 shrink-0 rounded-full object-contain"
-              />
-              {chain.label}
-            </span>
-          ))}
-        </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-[#7C8CA6]">
-          Send USDC on {SETTLEMENT_CHAIN_LABEL} directly, or connect a wallet
-          on any other supported chain and we&apos;ll bridge it to{" "}
-          {SETTLEMENT_CHAIN_LABEL} for you.
-        </p>
+      <div
+        className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-[#EEF2F7] pt-3.5"
+        role="img"
+        aria-label={`Supported chains: ${SUPPORTED_CHAIN_MARKS.map((chain) => chain.label).join(", ")}`}
+      >
+        {SUPPORTED_CHAIN_MARKS.map((chain) => (
+          <Image
+            key={chain.label}
+            src={chain.logo}
+            alt=""
+            width={16}
+            height={16}
+            unoptimized
+            title={chain.label}
+            className="h-4 w-4 rounded-full object-contain opacity-80"
+          />
+        ))}
       </div>
     </div>
   );
