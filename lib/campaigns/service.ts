@@ -8,6 +8,7 @@ import { Resend } from "resend";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { getAdminEmail } from "@/lib/admin/auth";
 import { prisma } from "@/lib/db/prisma";
+import { getEmailSender, senderPurposeForTemplate } from "@/lib/notifications/addresses";
 import {
   DEFAULT_TEMPLATES,
   MAX_EMAIL_RECIPIENTS,
@@ -32,8 +33,6 @@ import {
 } from "./shared";
 
 const DEFAULT_APP_URL = "https://www.comparta.xyz";
-const DEFAULT_FROM = "Comparta <hello@comparta.xyz>";
-const DEFAULT_REPLY_TO = "hello@comparta.xyz";
 
 export class CampaignSendError extends Error {
   constructor(
@@ -77,12 +76,8 @@ export function isResendConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY?.trim());
 }
 
-function getEmailFrom(): string {
-  return process.env.RESEND_FROM?.trim() || DEFAULT_FROM;
-}
-
-function getReplyTo(): string {
-  return process.env.RESEND_REPLY_TO?.trim() || DEFAULT_REPLY_TO;
+export function getCampaignSender(templateKey: TemplateKey) {
+  return getEmailSender(senderPurposeForTemplate(templateKey));
 }
 
 // ── Templates ────────────────────────────────────────────────────────────
@@ -483,8 +478,7 @@ export async function sendCampaign(
   }
 
   const appUrl = getAppUrl();
-  const from = getEmailFrom();
-  const replyTo = getReplyTo();
+  const { from, replyTo } = getCampaignSender(input.templateKey);
   const resend = new Resend(apiKey);
 
   const payload = recipients.map((recipient) => {

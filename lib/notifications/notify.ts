@@ -9,8 +9,8 @@
 // operation (creation, sending, payment). Catch at the call site.
 
 import { Resend } from "resend";
+import { getEmailSender } from "@/lib/notifications/addresses";
 
-const RESEND_FROM = "Comparta <hello@comparta.xyz>";
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
 export interface InvoiceEmailContext {
@@ -177,7 +177,8 @@ async function sendInvoiceEmail(
   }
 
   const { data, error } = await resend.emails.send({
-    from: RESEND_FROM,
+    from: getEmailSender("transactional").from,
+    replyTo: getEmailSender("transactional").replyTo,
     to: [ctx.recipientEmail],
     subject,
     html: buildInvoiceEmailHtml(ctx, opts),
@@ -444,7 +445,8 @@ async function sendOtpEmail(
       : `Verify your Comparta email: ${ctx.code}`;
 
   const { data, error } = await resend.emails.send({
-    from: RESEND_FROM,
+    from: getEmailSender("transactional").from,
+    replyTo: getEmailSender("transactional").replyTo,
     to: [ctx.recipientEmail],
     subject,
     html: buildOtpEmailHtml(ctx, kind),
@@ -573,7 +575,8 @@ export async function sendPaymentReceivedEmail(ctx: PaymentReceivedEmailContext)
   const subject = `Payment received: ${formatMoneyEmail(ctx.amount)} ${ctx.currency}`;
 
   const { data, error } = await resend.emails.send({
-    from: RESEND_FROM,
+    from: getEmailSender("transactional").from,
+    replyTo: getEmailSender("transactional").replyTo,
     to: ctx.recipientEmails,
     subject,
     html: buildPaymentReceivedEmailHtml(ctx),
