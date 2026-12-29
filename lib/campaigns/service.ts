@@ -8,7 +8,11 @@ import { Resend } from "resend";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { getAdminEmail } from "@/lib/admin/auth";
 import { prisma } from "@/lib/db/prisma";
-import { getEmailSender, senderPurposeForTemplate } from "@/lib/notifications/addresses";
+import {
+  getEmailSender,
+  getRecipientEmailIssue,
+  senderPurposeForTemplate,
+} from "@/lib/notifications/addresses";
 import {
   DEFAULT_TEMPLATES,
   MAX_EMAIL_RECIPIENTS,
@@ -505,79 +509,119 @@ export async function sendCampaign(
     };
   });
 
-  let providerIds: Array<string | null> = [];
-  let providerError: string | null = null;
+  type DeliveryOutcome = { providerId: string | null; error: string | null };
+  const outcomes = new Map<string, DeliveryOutcome>();
 
-  try {
-    const { data, error } = await resend.batch.send(payload, {
-      idempotencyKey: `campaign-${campaign.id}`,
-    });
-    if (error || !data) {
-      providerError = error?.message ?? "Resend did not accept the batch.";
+  const sendable: Array<{
+    index: number;
+    recipient: ResolvedRecipient;
+    payload: (typeof payload)[number];
+  }> = [];
+
+  recipients.forEach((recipient, index) => {
+    const issue = getRecipientEmailIssue(recipient.email);
+    if (issue) {
+      outcomes.set(recipient.id, { providerId: null, error: issue });
     } else {
-      const returned = Array.isArray(data.data) ? data.data : [];
-      providerIds = recipients.map((_, index) => returned[index]?.id ?? null);
-      if (returned.length === 0) {
-        providerError = "Resend returned no email confirmations.";
-      }
+      sendable.push({ index, recipient, payload: payload[index] });
     }
-  } catch (err) {
-    providerError =
-      err instanceof Error ? err.message : "The Resend request failed.";
-  }
+  });
 
-  if (providerError) {
-    const failedMessage = providerError.slice(0, 1000);
-    await prisma.$transaction([
-      prisma.emailSend.updateMany({
-        where: { campaignId: campaign.id, status: "PENDING" },
-        data: { status: "FAILED", error: failedMessage },
-      }),
-      prisma.emailCampaign.update({
-        where: { id: campaign.id },
-        data: {
-          sentCount: 0,
-          failedCount: recipients.length,
-          status: "FAILED",
-          completedAt: new Date(),
-        },
-      }),
-    ]);
+  if (sendable.length > 0) {
+    // Resend validates batch.send atomically: one bad recipient rejects every
+    // address in the batch. Try the fast path first, then fall back to
+    // one-by-one delivery so valid recipients still get their email and each
+    // failure carries its own error.
+    let batchCompleted = false;
+    try {
+      const { data, error } = await resend.batch.send(
+        sendable.map((item) => item.payload),
+        { idempotencyKey: `campaign-${campaign.id}` }
+      );
+      if (!error && data && Array.isArray(data.data) && data.data.length > 0) {
+        const returned = data.data;
+        sendable.forEach((item, index) => {
+          const providerId = returned[index]?.id ?? null;
+          outcomes.set(
+            item.recipient.id,
+            providerId
+              ? { providerId, error: null }
+              : {
+                  providerId: null,
+                  error: "Resend didn't return a confirmation for this recipient.",
+                }
+          );
+        });
+        batchCompleted = true;
+      }
+    } catch {
+      // Fall through to individual delivery below.
+    }
 
-    return {
-      ok: false,
-      campaignId: campaign.id,
-      total: recipients.length,
-      sent: 0,
-      failed: recipients.length,
-      errors: recipients.map((recipient) => ({
-        email: recipient.email,
-        error: failedMessage,
-      })),
-    };
+    if (!batchCompleted) {
+      const concurrency = 4;
+      let cursor = 0;
+      const workers = Array.from(
+        { length: Math.min(concurrency, sendable.length) },
+        async () => {
+          while (cursor < sendable.length) {
+            const item = sendable[cursor++];
+            const sendId = sendIdByUser.get(item.recipient.id) as string;
+            try {
+              const { data, error } = await resend.emails.send(item.payload, {
+                idempotencyKey: `campaign-${campaign.id}-${sendId}`,
+              });
+              if (error || !data?.id) {
+                outcomes.set(item.recipient.id, {
+                  providerId: null,
+                  error: (error?.message ??
+                    "Resend didn't return a confirmation for this recipient.").slice(0, 1000),
+                });
+              } else {
+                outcomes.set(item.recipient.id, {
+                  providerId: data.id,
+                  error: null,
+                });
+              }
+            } catch (err) {
+              outcomes.set(item.recipient.id, {
+                providerId: null,
+                error: (
+                  err instanceof Error ? err.message : "The Resend request failed."
+                ).slice(0, 1000),
+              });
+            }
+          }
+        }
+      );
+      await Promise.all(workers);
+    }
   }
 
   const sentAt = new Date();
   const errors: Array<{ email: string; error: string }> = [];
   let sent = 0;
 
-  const updates = recipients.map((recipient, index) => {
+  const updates = recipients.map((recipient) => {
     const sendId = sendIdByUser.get(recipient.id) as string;
-    const providerId = providerIds[index];
-    if (providerId) {
+    const outcome = outcomes.get(recipient.id) ?? {
+      providerId: null,
+      error: "Resend didn't return a confirmation for this recipient.",
+    };
+    if (outcome.providerId) {
       sent += 1;
       return prisma.emailSend.update({
         where: { id: sendId },
         data: {
           status: "SENT",
-          resendId: providerId,
+          resendId: outcome.providerId,
           sentAt,
           error: null,
         },
       });
     }
 
-    const error = "Resend didn't return a confirmation for this recipient.";
+    const error = outcome.error ?? "Resend didn't return a confirmation for this recipient.";
     errors.push({ email: recipient.email, error });
     return prisma.emailSend.update({
       where: { id: sendId },

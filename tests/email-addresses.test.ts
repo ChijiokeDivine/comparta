@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   getEmailSender,
+  getRecipientEmailIssue,
   senderPurposeForTemplate,
 } from "@/lib/notifications/addresses";
 
@@ -57,5 +58,20 @@ describe("email sender identities", () => {
       "Comparta <updates@comparta.xyz>"
     );
     expect(getEmailSender("personal").replyTo).toBe("support@comparta.xyz");
+  });
+});
+
+describe("campaign recipient validation", () => {
+  it("flags reserved test domains that Resend rejects", () => {
+    expect(getRecipientEmailIssue("ada@example.com")).toMatch(/reserved test domains/i);
+    expect(getRecipientEmailIssue("test@sub.example.org")).toMatch(/reserved test domains/i);
+    expect(getRecipientEmailIssue("user@foo.test")).toMatch(/reserved test domains/i);
+    expect(getRecipientEmailIssue("broken")).toMatch(/invalid recipient/i);
+  });
+
+  it("accepts normal deliverable addresses", () => {
+    expect(getRecipientEmailIssue("allan.stocaf@gmail.com")).toBeNull();
+    expect(getRecipientEmailIssue("hello@comparta.xyz")).toBeNull();
+    expect(getRecipientEmailIssue("njhtzlim@guerrillamailblock.com")).toBeNull();
   });
 });

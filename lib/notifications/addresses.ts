@@ -70,3 +70,43 @@ export function senderPurposeForTemplate(templateKey: string): EmailSenderPurpos
     ? "personal"
     : "transactional";
 }
+
+const RESERVED_RECIPIENT_DOMAINS = new Set([
+  "example.com",
+  "example.net",
+  "example.org",
+  "test.com",
+  "test.net",
+  "test.org",
+]);
+
+/**
+ * Resend rejects reserved/example domains at send time. Returning a clear
+ * issue lets campaigns fail only those rows instead of the whole batch.
+ */
+export function getRecipientEmailIssue(email: string): string | null {
+  const normalized = email.trim().toLowerCase();
+  const atIndex = normalized.lastIndexOf("@");
+  if (atIndex <= 0 || atIndex === normalized.length - 1) {
+    return "Invalid recipient email address.";
+  }
+  const local = normalized.slice(0, atIndex);
+  const domain = normalized.slice(atIndex + 1);
+  if (/\s|[<>]/.test(local) || !domain.includes(".")) {
+    return "Invalid recipient email address.";
+  }
+  const isReserved = [...RESERVED_RECIPIENT_DOMAINS].some(
+    (reserved) => domain === reserved || domain.endsWith(`.${reserved}`)
+  );
+  if (
+    isReserved ||
+    domain === "localhost" ||
+    domain.endsWith(".localhost") ||
+    domain.endsWith(".example") ||
+    domain.endsWith(".test") ||
+    domain.endsWith(".invalid")
+  ) {
+    return "Resend can't deliver to reserved test domains like example.com. Use a real recipient address.";
+  }
+  return null;
+}
