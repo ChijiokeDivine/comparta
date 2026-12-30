@@ -7,16 +7,18 @@
 // Chain support is driven by lib/config/pajChains.ts (Arc only today).
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Check,
+  ChevronDown,
   Copy,
   Landmark,
   Loader2,
 } from "lucide-react";
 import PajKycPanel from "@/app/components/PajKycPanel";
-import { formatNaira, PAJ_NGN_BANK_NAME } from "@/lib/config/pajChains";
+import { formatNaira, PAJ_CHAINS, PAJ_NGN_BANK_NAME } from "@/lib/config/pajChains";
 import {
   PAJ_ONRAMP_MAX_PER_ORDER_NGN,
   PAJ_ONRAMP_VERIFY_ABOVE_NGN,
@@ -48,6 +50,7 @@ interface Order {
 }
 
 const QUICK_AMOUNTS = [5000, 10000, 20000, 50000];
+const CHAIN_MENU_ID = "bank-deposit-chain-menu";
 
 const CHAIN_LOGOS: Record<string, string> = {
   ARC: "/chain-logos/arc.svg",
@@ -146,6 +149,18 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
   const [verification, setVerification] = useState<PajKycView | null>(null);
   const [showKyc, setShowKyc] = useState(false);
 
+  const [chainMenuOpen, setChainMenuOpen] = useState(false);
+  const [activeChainIndex, setActiveChainIndex] = useState(0);
+  const [chainMenuPosition, setChainMenuPosition] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
+  const chainMenuRef = useRef<HTMLDivElement>(null);
+  const chainMenuListRef = useRef<HTMLDivElement>(null);
+  const chainButtonRef = useRef<HTMLButtonElement>(null);
+  const chainOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
   useEffect(() => {
     let cancelled = false;
     fetch("/api/paj/kyc", { cache: "no-store" })
@@ -235,6 +250,37 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
     }
   }, [order?.status, router]);
 
+  // Chain dropdown: close on outside click and handle Escape before the
+  // parent deposit modal's Escape listener can close the whole sheet.
+  useEffect(() => {
+    if (!chainMenuOpen) return;
+
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (
+        !chainMenuRef.current?.contains(target) &&
+        !chainMenuListRef.current?.contains(target)
+      ) {
+        setChainMenuOpen(false);
+      }
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setChainMenuOpen(false);
+      chainButtonRef.current?.focus();
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [chainMenuOpen]);
+
   const fiat = Number(amount);
   const receive = useMemo(() => {
     if (!rate || !Number.isFinite(fiat) || fiat <= 0) return null;
@@ -269,6 +315,117 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
   }
 
   const enabledChains = availability?.chains.filter((chain) => chain.enabled) ?? [];
+  const enabledChainCount = enabledChains.length;
+  const selectedChainLabel =
+    enabledChains.find((chain) => chain.id === chainId)?.label ??
+    availability?.chains.find((chain) => chain.id === chainId)?.label ??
+    availability?.chain?.label ??
+    chainId;
+  const selectedTokenSymbol =
+    PAJ_CHAINS.find((chain) => chain.id === chainId)?.tokenSymbol ??
+    availability?.chain?.tokenSymbol ??
+    "USDC";
+
+  // The dropdown renders in a portal so the modal's overflow-hidden shell
+  // can't clip it. Anchor it to the trigger and flip above when needed.
+  useEffect(() => {
+    if (!chainMenuOpen) return;
+    const button = chainButtonRef.current;
+    if (!button) return;
+
+    function updatePosition() {
+      const rect = button!.getBoundingClientRect();
+      const width = Math.min(
+        Math.max(rect.width, 220),
+        window.innerWidth - 24
+      );
+      const menuHeight = Math.min(enabledChainCount * 44 + 12, 280);
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const openUp =
+        spaceBelow < menuHeight + 16 && spaceAbove > spaceBelow;
+      const top = openUp
+        ? Math.max(12, rect.top - menuHeight - 8)
+        : Math.min(
+            window.innerHeight - menuHeight - 12,
+            rect.bottom + 8
+          );
+      const left = Math.min(
+        Math.max(12, rect.right - width),
+        window.innerWidth - width - 12
+      );
+      setChainMenuPosition({ top, left, width });
+    }
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [chainMenuOpen, enabledChainCount]);
+
+  // Keep keyboard focus on the active option while the menu is open.
+  useEffect(() => {
+    if (!chainMenuOpen || !chainMenuPosition) return;
+    const option = chainOptionRefs.current[activeChainIndex];
+    option?.focus({ preventScroll: true });
+  }, [chainMenuOpen, chainMenuPosition, activeChainIndex]);
+
+  function openChainMenu() {
+    const selectedIndex = enabledChains.findIndex(
+      (chain) => chain.id === chainId
+    );
+    setActiveChainIndex(Math.max(0, selectedIndex));
+    setChainMenuOpen(true);
+  }
+
+  function selectChain(id: string) {
+    setChainId(id);
+    setChainMenuOpen(false);
+    requestAnimationFrame(() => chainButtonRef.current?.focus());
+  }
+
+  function onChainMenuKeyDown(e: React.KeyboardEvent) {
+    if (enabledChainCount === 0) return;
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setActiveChainIndex((index) => (index + 1) % enabledChainCount);
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        setActiveChainIndex(
+          (index) => (index - 1 + enabledChainCount) % enabledChainCount
+        );
+        break;
+      case "Home":
+        e.preventDefault();
+        setActiveChainIndex(0);
+        break;
+      case "End":
+        e.preventDefault();
+        setActiveChainIndex(enabledChainCount - 1);
+        break;
+      case "Enter":
+      case " ": {
+        e.preventDefault();
+        const chain = enabledChains[activeChainIndex];
+        if (chain) selectChain(chain.id);
+        break;
+      }
+      case "Escape":
+        e.preventDefault();
+        e.stopPropagation();
+        setChainMenuOpen(false);
+        chainButtonRef.current?.focus();
+        break;
+      case "Tab":
+        setChainMenuOpen(false);
+        break;
+    }
+  }
 
   async function handleCopy(key: string, value: string) {
     try {
@@ -530,29 +687,128 @@ export default function BankOnrampPanel({ onClose }: { onClose: () => void }) {
             className="h-[18px] w-[18px] object-contain"
           />
           <span className="text-sm text-[#0B1E3F]">
-            Deliver on {availability.chain?.label ?? chainId}
+            Deliver on {selectedChainLabel}
           </span>
         </div>
         {enabledChains.length > 1 ? (
-          <div className="flex gap-1 rounded-full bg-[#FAF9F6] p-0.5">
-            {enabledChains.map((chain) => (
-              <button
-                key={chain.id}
-                type="button"
-                onClick={() => setChainId(chain.id)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  chainId === chain.id
-                    ? "bg-[#2A5CE6] text-white"
-                    : "text-[#3E4A6B] hover:bg-white"
+          <div ref={chainMenuRef}>
+            <button
+              ref={chainButtonRef}
+              type="button"
+              onClick={() => {
+                if (chainMenuOpen) {
+                  setChainMenuOpen(false);
+                } else {
+                  openChainMenu();
+                }
+              }}
+              onKeyDown={(e) => {
+                if (
+                  !chainMenuOpen &&
+                  (e.key === "ArrowDown" || e.key === "ArrowUp")
+                ) {
+                  e.preventDefault();
+                  openChainMenu();
+                }
+              }}
+              aria-haspopup="listbox"
+              aria-expanded={chainMenuOpen}
+              aria-controls={CHAIN_MENU_ID}
+              aria-label={`Delivery chain: ${selectedChainLabel}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E9F2] bg-white py-1.5 pl-2.5 pr-2 text-[11px] font-semibold text-[#0B1E3F] transition-colors hover:border-[#2A5CE6] hover:text-[#2A5CE6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A5CE6]"
+            >
+              <Image
+                src={CHAIN_LOGOS[chainId] ?? "/chain-logos/arc.svg"}
+                alt=""
+                width={14}
+                height={14}
+                unoptimized
+                className="h-3.5 w-3.5 object-contain"
+              />
+              <span>{selectedChainLabel}</span>
+              <ChevronDown
+                aria-hidden="true"
+                size={13}
+                className={`text-[#7C8CA6] transition-transform duration-150 ${
+                  chainMenuOpen ? "rotate-180" : ""
                 }`}
-              >
-                {chain.label}
-              </button>
-            ))}
+              />
+            </button>
+
+            {chainMenuOpen &&
+              chainMenuPosition &&
+              createPortal(
+                <div
+                  ref={chainMenuListRef}
+                  id={CHAIN_MENU_ID}
+                  role="listbox"
+                  aria-label="Delivery chain"
+                  className="fixed z-[10000] rounded-xl border border-[#E5E9F2] bg-white p-1.5 shadow-[0_18px_50px_-12px_rgba(11,30,63,0.3)]"
+                  style={{
+                    top: chainMenuPosition.top,
+                    left: chainMenuPosition.left,
+                    width: chainMenuPosition.width,
+                  }}
+                  onKeyDown={onChainMenuKeyDown}
+                >
+                  {enabledChains.map((chain, index) => {
+                    const selected = chain.id === chainId;
+                    const active = index === activeChainIndex;
+                    const tokenSymbol =
+                      PAJ_CHAINS.find((c) => c.id === chain.id)?.tokenSymbol ??
+                      "USDC";
+                    return (
+                      <button
+                        key={chain.id}
+                        ref={(node) => {
+                          chainOptionRefs.current[index] = node;
+                        }}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        tabIndex={active ? 0 : -1}
+                        onMouseEnter={() => setActiveChainIndex(index)}
+                        onClick={() => selectChain(chain.id)}
+                        className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-none ${
+                          active ? "bg-[#F2F4F8]" : ""
+                        } ${
+                          selected ? "text-[#2A5CE6]" : "text-[#0B1E3F]"
+                        }`}
+                      >
+                        <Image
+                          src={
+                            CHAIN_LOGOS[chain.id] ?? "/chain-logos/arc.svg"
+                          }
+                          alt=""
+                          width={16}
+                          height={16}
+                          unoptimized
+                          className="h-4 w-4 shrink-0 object-contain"
+                        />
+                        <span className="flex-1 truncate">
+                          {chain.label}
+                        </span>
+                        <span className="text-[10px] font-medium uppercase tracking-wider text-[#7C8CA6]">
+                          {tokenSymbol}
+                        </span>
+                        {selected && (
+                          <Check
+                            aria-hidden="true"
+                            size={14}
+                            strokeWidth={2.5}
+                            className="shrink-0 text-[#2A5CE6]"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>,
+                document.body
+              )}
           </div>
         ) : (
           <span className="rounded-full bg-[#F2F4F8] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#7C8CA6]">
-            {availability.chain?.tokenSymbol ?? "USDC"}
+            {selectedTokenSymbol}
           </span>
         )}
       </div>
