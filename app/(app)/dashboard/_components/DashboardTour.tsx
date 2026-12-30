@@ -146,7 +146,7 @@ function buildTourSteps(): DriveStep[] {
       selectors: ['[data-tour="financial-summary"]'],
       title: "Your 30-day snapshot",
       description:
-        "See money in, money out, and your net cash flow at a glance — along with the chains Comparta supports.",
+        "See money in, money out, and your net cash flow at a glance, along with the chains Comparta supports.",
       side: "bottom",
       align: "start",
     },
@@ -154,7 +154,7 @@ function buildTourSteps(): DriveStep[] {
       selectors: ['[data-tour="buckets"]'],
       title: "Buckets keep you organised",
       description:
-        "Split your balance by purpose — operating, reserve, payroll or savings. Open any bucket to see its details.",
+        "Split your balance by purpose: operating, reserve, payroll or savings. Open any bucket to see its details.",
       side: "bottom",
       align: "start",
     },
@@ -182,7 +182,7 @@ function buildTourSteps(): DriveStep[] {
       ],
       title: "You're all set",
       description:
-        "Use the menu to reach your wallet, invoices, contacts, insights and settings anytime. That's it — you're ready to go.",
+        "Use the menu to reach your wallet, invoices, contacts, insights and settings anytime. That's it. You're ready to go.",
       side: isDesktop ? "right" : "top",
       align: "center",
     },
