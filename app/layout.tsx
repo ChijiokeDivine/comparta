@@ -49,6 +49,12 @@ export const metadata: Metadata = {
   category: "Finance",
   classification: "Finance / Payments / SaaS",
 
+  appleWebApp: {
+    capable: true,
+    title: "Comparta",
+    statusBarStyle: "default",
+  },
+
   icons: {
     icon: [
       {
@@ -65,6 +71,16 @@ export const metadata: Metadata = {
         sizes: "32x32",
         type: "image/png",
       },
+      {
+        url: "/favicon_io/android-chrome-192x192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        url: "/favicon_io/android-chrome-512x512.png",
+        sizes: "512x512",
+        type: "image/png",
+      },
     ],
     apple: [
       {
@@ -74,12 +90,6 @@ export const metadata: Metadata = {
       },
     ],
     shortcut: ["/favicon_io/favicon.ico"],
-    other: [
-      {
-        rel: "manifest",
-        url: "/favicon_io/site.webmanifest",
-      },
-    ],
   },
 
   manifest: "/favicon_io/site.webmanifest",
