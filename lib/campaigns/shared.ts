@@ -3,6 +3,14 @@
 // Pure campaign helpers shared by the admin browser UI, API routes and the
 // Resend sender. Keep this file free of Prisma, Node APIs and secrets.
 
+import {
+  BRAND_HOME_URL,
+  emailButton,
+  emailHeading,
+  emailParagraph,
+  renderEmailLayout,
+} from "@/lib/notifications/email-layout";
+
 export const MAX_EMAIL_RECIPIENTS = 85;
 
 export const TEMPLATE_KEYS = [
@@ -417,27 +425,6 @@ export function validateTemplateCopy(
 
 // ── Email rendering ──────────────────────────────────────────────────────
 
-const FONT_STACK =
-  "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const BRAND_LOGO_URL = "https://www.comparta.xyz/logo.png";
-const BRAND_HOME_URL = "https://www.comparta.xyz";
-const EMAIL_BACKGROUND = "#f2f2f7";
-const EMAIL_HEADING_COLOR = "#0B1E3F";
-const EMAIL_BODY_COLOR = "#52617A";
-const EMAIL_MUTED_COLOR = "#7C8CA6";
-const EMAIL_ACCENT_COLOR = "#2A5CE6";
-const PARAGRAPH_STYLE = `margin:0 0 16px;font-family:${FONT_STACK};font-size:14px;line-height:1.65;color:${EMAIL_BODY_COLOR};`;
-const SIGNOFF_STYLE = `margin:24px 0 0;font-family:${FONT_STACK};font-size:14px;line-height:1.65;color:${EMAIL_HEADING_COLOR};`;
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function splitBlocks(text: string): string[] {
   return text
     .replace(/\r\n?/g, "\n")
@@ -494,23 +481,9 @@ function prepareMessage(
 function paragraphHtml(
   text: string,
   vars: PersonalizationVars,
-  style = PARAGRAPH_STYLE
+  tone: "body" | "signoff" = "body"
 ): string {
-  const html = personalizeText(text, vars)
-    .split("\n")
-    .map((line) => escapeHtml(line))
-    .join("<br />");
-  return `<p style="${style}">${html}</p>`;
-}
-
-function ctaHtml(cta: { label: string; url: string }): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0;border-collapse:separate;line-height:100%;">
-<tr>
-<td align="center" bgcolor="${EMAIL_ACCENT_COLOR}" style="background-color:${EMAIL_ACCENT_COLOR};border-radius:8px;">
-<a href="${escapeHtml(cta.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;font-family:${FONT_STACK};font-size:14px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(cta.label)}</a>
-</td>
-</tr>
-</table>`;
+  return emailParagraph(personalizeText(text, vars), tone);
 }
 
 export function buildCampaignEmailHtml(
@@ -522,72 +495,21 @@ export function buildCampaignEmailHtml(
   const messageHtml = blocks
     .map((block) => paragraphHtml(block, vars))
     .join("");
-  const buttonHtml = cta ? ctaHtml(cta) : "";
-  const signOffHtml = signOff
-    ? paragraphHtml(signOff, vars, SIGNOFF_STYLE)
-    : "";
-  const previewText = personalizeText(blocks[1] ?? blocks[0] ?? "", vars)
-    .replace(/\s+/g, " ")
-    .slice(0, 120);
+  const buttonHtml = cta ? emailButton({ label: cta.label, url: cta.url }) : "";
+  const signOffHtml = signOff ? paragraphHtml(signOff, vars, "signoff") : "";
+  const previewText = personalizeText(blocks[1] ?? blocks[0] ?? "", vars);
   const title = personalizeText(value.subject, vars);
 
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="x-apple-disable-message-reformatting" />
-<title>${escapeHtml(title)}</title>
-<style>
-@media only screen and (max-width: 480px) {
-  .email-wrap { padding: 16px 8px !important; }
-  .email-pad { padding-left: 22px !important; padding-right: 22px !important; }
-}
-</style>
-</head>
-<body style="margin:0;padding:0;background-color:${EMAIL_BACKGROUND};-webkit-text-size-adjust:100%;">
-<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${escapeHtml(previewText)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${EMAIL_BACKGROUND}" style="background-color:${EMAIL_BACKGROUND};border-collapse:collapse;">
-<tr>
-<td class="email-wrap" align="center" style="padding:24px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;background-color:#ffffff;">
-<tr>
-<td class="email-pad" align="left" style="padding:28px 32px 20px;">
-<a href="${BRAND_HOME_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-<img src="${BRAND_LOGO_URL}" width="132" alt="Comparta" style="display:block;border:0;outline:none;text-decoration:none;height:auto;width:132px;font-family:${FONT_STACK};font-size:18px;font-weight:700;color:${EMAIL_HEADING_COLOR};" />
-</a>
-</td>
-</tr>
-<tr>
-<td class="email-pad" style="padding:0 32px;">
-<div style="border-top:1px solid #eeeeee;font-size:1px;line-height:1px;">&nbsp;</div>
-</td>
-</tr>
-<tr>
-<td class="email-pad" align="left" style="padding:26px 32px 30px;">
-<h1 style="margin:0 0 24px;font-family:${FONT_STACK};font-size:24px;font-weight:600;line-height:1.25;letter-spacing:-0.02em;color:${EMAIL_HEADING_COLOR};">${escapeHtml(title)}</h1>
+  return renderEmailLayout({
+    title,
+    previewText,
+    contentHtml: `${emailHeading(title)}
 ${messageHtml}
 ${buttonHtml}
-${signOffHtml}
-</td>
-</tr>
-<tr>
-<td class="email-pad" align="center" style="padding:0 32px;">
-<div style="border-top:1px solid #eeeeee;font-size:1px;line-height:1px;">&nbsp;</div>
-</td>
-</tr>
-<tr>
-<td class="email-pad" align="left" style="padding:20px 32px 28px;font-family:${FONT_STACK};font-size:12px;line-height:1.6;color:${EMAIL_MUTED_COLOR};">
-<a href="${BRAND_HOME_URL}" target="_blank" rel="noopener noreferrer" style="color:${EMAIL_ACCENT_COLOR};text-decoration:none;">Comparta</a> · You're receiving this because you have a Comparta account.<br />
-Questions or feedback? Just reply to this email.
-</td>
-</tr>
-</table>
-</td>
-</tr>
-</table>
-</body>
-</html>`;
+${signOffHtml}`,
+    footerHtml: `<a href="${BRAND_HOME_URL}" target="_blank" rel="noopener noreferrer" style="color:#2A5CE6;text-decoration:none;">Comparta</a> · You're receiving this because you have a Comparta account.<br />
+Questions or feedback? Just reply to this email.`,
+  });
 }
 
 export function buildCampaignEmailText(

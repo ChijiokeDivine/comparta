@@ -10,6 +10,18 @@
 
 import { Resend } from "resend";
 import { getEmailSender } from "@/lib/notifications/addresses";
+import {
+  BRAND_HOME_URL,
+  emailAmountCard,
+  emailButton,
+  emailCodeCard,
+  emailHeading,
+  emailMetaTable,
+  emailParagraph,
+  emailPill,
+  escapeHtml,
+  renderEmailLayout,
+} from "@/lib/notifications/email-layout";
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
@@ -46,11 +58,6 @@ function formatDateEmail(d: Date): string {
   return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
-/**
- * Table-based layout with fully inline styles. Email clients (Outlook,
- * Gmail app, etc.) strip or mangle <style> blocks and modern CSS
- * (flexbox, gap) unpredictably, so every rule lives on the element.
- */
 function buildInvoiceEmailHtml(ctx: InvoiceEmailContext, opts?: { reminder?: boolean; daysPastDue?: number }): string {
   const amountLine = `${formatMoneyEmail(ctx.total)} ${ctx.currency}`;
   const dueLine = formatDateEmail(ctx.dueDate);
@@ -63,83 +70,33 @@ function buildInvoiceEmailHtml(ctx: InvoiceEmailContext, opts?: { reminder?: boo
       : `New invoice from ${ctx.orgLegalName}`;
 
   const pill = isOverdue
-    ? `<span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#FEF2F2;color:#B91C1C;font-size:12px;font-weight:600;border:1px solid #FECACA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">Overdue</span>`
+    ? emailPill("Overdue", "danger")
     : opts?.reminder
-      ? `<span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#FFFBEB;color:#92400E;font-size:12px;font-weight:600;border:1px solid #FDE68A;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">Reminder</span>`
+      ? emailPill("Reminder", "warning")
       : "";
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${heading}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#F7F8FB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" >
-  <tr>
-    <td align="center" style="padding:40px 6px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#FFFFFF;border:1px solid #E5E9F2;border-radius:16px;">
-        <tr>
-          <td style="padding:40px 36px 32px;">
+  const intro = isOverdue
+    ? `This invoice from ${ctx.orgLegalName} is now overdue. Please review it and settle the balance as soon as you can.`
+    : opts?.reminder
+      ? `A quick reminder that your invoice from ${ctx.orgLegalName} is due on ${dueLine}.`
+      : `Here's your invoice from ${ctx.orgLegalName}. Review the details and pay when you're ready.`;
 
-            <!-- Wordmark -->
-            <p style="margin:0 0 24px;font-size:13px;font-weight:700;color:#2A5CE6;letter-spacing:0.02em;">Comparta</p>
+  const invoiceRef = `${ctx.invoiceId.slice(0, 8)}…${ctx.invoiceId.slice(-5)}`;
+  const content = `${pill}${emailHeading(heading)}${emailParagraph(intro)}${emailAmountCard({
+    label: "Amount due",
+    value: amountLine,
+  })}${emailMetaTable([
+    { label: "From", value: ctx.orgLegalName },
+    { label: "Due date", value: dueLine },
+    { label: "Invoice", value: invoiceRef },
+  ])}${emailButton({ label: "View & pay invoice", url: ctx.publicUrl })}`;
 
-            <!-- Status pill -->
-            ${pill ? `<div style="margin-bottom:14px;">${pill}</div>` : ""}
-
-            <!-- Heading -->
-            <h1 style="margin:0 0 28px;font-size:20px;font-weight:700;color:#0B1E3F;line-height:1.3;">${heading}</h1>
-
-            <!-- Amount -->
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F7F8FB;border-radius:12px;margin-bottom:24px;">
-              <tr>
-                <td style="padding:18px 10px;">
-                  <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#7C8CA6;text-transform:uppercase;letter-spacing:0.05em;">Amount due</p>
-                  <p style="margin:0;font-size:28px;font-weight:700;color:#0B1E3F;font-variant-numeric:tabular-nums;">${amountLine}</p>
-                </td>
-              </tr>
-            </table>
-
-            <!-- Meta -->
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
-              <tr>
-                <td style="padding:0 0 10px;font-size:13px;color:#7C8CA6;">From</td>
-                <td style="padding:0 0 10px;font-size:13px;color:#0B1E3F;font-weight:600;text-align:right;">${ctx.orgLegalName}</td>
-              </tr>
-              <tr>
-                <td style="padding:0 0 10px;border-top:1px solid #F2F4F8;padding-top:10px;font-size:13px;color:#7C8CA6;">Due date</td>
-                <td style="padding:0 0 10px;border-top:1px solid #F2F4F8;padding-top:10px;font-size:13px;color:#0B1E3F;font-weight:600;text-align:right;">${dueLine}</td>
-              </tr>
-              <tr>
-                <td style="border-top:1px solid #F2F4F8;padding-top:10px;font-size:13px;color:#7C8CA6;">Invoice</td>
-                <td style="border-top:1px solid #F2F4F8;padding-top:10px;font-size:13px;color:#0B1E3F;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;">${ctx.invoiceId.slice(0, 8)}&hellip;${ctx.invoiceId.slice(-5)}</td>
-              </tr>
-            </table>
-
-            <!-- CTA -->
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-              <tr>
-                <td align="center" style="background-color:#2A5CE6;border-radius:10px;">
-                  <a href="${ctx.publicUrl}" target="_blank" rel="noopener noreferrer" style="display:block;padding:13px 24px;font-size:14px;font-weight:600;color:#FFFFFF;text-decoration:none;">View &amp; pay invoice</a>
-                </td>
-              </tr>
-            </table>
-
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:20px 36px 28px;border-top:1px solid #F2F4F8;">
-            <p style="margin:0;font-size:11px;color:#B3BDD1;line-height:1.6;"> Comparta</p>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
-</body>
-</html>`;
+  return renderEmailLayout({
+    title: heading,
+    previewText: `${amountLine} due ${dueLine} — ${ctx.orgLegalName}`,
+    contentHtml: content,
+    footerHtml: `You're receiving this because ${escapeHtml(ctx.orgLegalName)} sent you an invoice on <a href="${BRAND_HOME_URL}" target="_blank" rel="noopener noreferrer" style="color:#2A5CE6;text-decoration:none;">Comparta</a>.`,
+  });
 }
 
 function buildInvoiceEmailText(ctx: InvoiceEmailContext, opts?: { reminder?: boolean; daysPastDue?: number }): string {
@@ -313,10 +270,7 @@ function buildOtpEmailHtml(
       ? "Reset your password"
       : "Verify your email";
 
-  const eyebrow =
-    kind === "reset"
-      ? "Password reset requested"
-      : "Welcome to Comparta";
+  const eyebrow = kind === "reset" ? "Password reset" : "Welcome to Comparta";
 
   // One short, clear paragraph — no wall of text.
   const bodyLine =
@@ -330,64 +284,19 @@ function buildOtpEmailHtml(
       ? "If you didn't request a password reset, you can safely ignore this email."
       : "If you didn't create a Comparta account, you can safely ignore this email.";
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${heading}</title>
-</head>
-<body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" >
-  <tr>
-    <td align="center" style="padding:48px 6px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#FFFFFF;border:1px solid #E5E9F2;border-radius:16px;">
-        <tr>
-          <td style="padding:48px 20px 44px;">
+  const content = `${emailPill(eyebrow, kind === "reset" ? "warning" : "info")}${emailHeading(
+    heading
+  )}${emailParagraph(bodyLine)}${emailCodeCard(displayCode)}${emailParagraph(
+    expiryHint,
+    "muted"
+  )}`;
 
-            <!-- Wordmark -->
-            <p style="margin:0 0 40px;font-size:13px;font-weight:700;color:#2A5CE6;letter-spacing:0.02em;">Comparta</p>
-
-            <!-- Eyebrow / tiny meta -->
-            <p style="margin:0 0 12px;font-size:11px;font-weight:600;color:#7C8CA6;text-transform:uppercase;letter-spacing:0.06em;">${eyebrow}</p>
-
-            <!-- Heading (generous bottom space before the body) -->
-            <h1 style="margin:0 0 28px;font-size:24px;font-weight:600;color:#0B1E3F;line-height:1.25;">${heading}</h1>
-
-            <!-- Single body paragraph, light weight, good line height -->
-            <p style="margin:0 0 36px;font-size:14px;color:#52617A;line-height:1.65;">${bodyLine}</p>
-
-            <!--
-              OTP code block:
-                - large, generously padded card
-                - monospaced numerals
-                - generous letter-spacing for scannability
-                - soft accent background, not screaming red/blue
-            -->
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
-              <tr>
-                <td align="center" style="background-color:#F0F4FF;border-radius:12px;border:1px solid #DCE4F9;padding:28px 20px;">
-                  <p style="margin:0;font-size:36px;font-weight:700;color:#0B1E3F;letter-spacing:0.25em;font-variant-numeric:tabular-nums;font-family:'SF Mono',Menlo,Consolas,monospace;">${displayCode}</p>
-                </td>
-              </tr>
-            </table>
-
-            <!-- Expiry / safety line -->
-            <p style="margin:0 0 0;font-size:12px;color:#7C8CA6;line-height:1.6;">${expiryHint}</p>
-
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:20px 40px 32px;border-top:1px solid #F2F4F8;">
-            <p style="margin:0;font-size:11px;color:#B3BDD1;line-height:1.6;">${footerLine}</p>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
-</body>
-</html>`;
+  return renderEmailLayout({
+    title: heading,
+    previewText: `${heading} — ${displayCode}`,
+    contentHtml: content,
+    footerHtml: `${escapeHtml(footerLine)}<br /><a href="${BRAND_HOME_URL}" target="_blank" rel="noopener noreferrer" style="color:#2A5CE6;text-decoration:none;">Comparta</a>`,
+  });
 }
 
 function buildOtpEmailText(
@@ -480,71 +389,35 @@ function buildPaymentReceivedEmailHtml(ctx: PaymentReceivedEmailContext): string
   const amountLine = `${formatMoneyEmail(ctx.amount)} ${ctx.currency}`;
   const when = formatDateEmail(ctx.confirmedAt);
   const desc = ctx.description?.trim() || "Payment link";
+  const methodLabel =
+    ctx.method === "WALLET"
+      ? "Wallet"
+      : ctx.method === "TRANSFER"
+        ? "Bank transfer"
+        : "Card / bank";
+  const reference = `${ctx.paymentId.slice(0, 8)}…${ctx.paymentId.slice(-4)}`;
 
-  return `<!DOCTYPE html>
-    <html lang="en">
-    <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Payment received</title>
-    </head>
-    <body style="margin:0;padding:0;background-color:#F7F8FB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-      <tr>
-        <td align="center" style="padding:40px 6px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#FFFFFF;border:1px solid #E5E9F2;border-radius:16px;">
-            <tr>
-              <td style="padding:40px 36px 32px;">
-                <p style="margin:0 0 24px;font-size:13px;font-weight:700;color:#2A5CE6;letter-spacing:0.02em;">Comparta</p>
-                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#ECFDF5;color:#047857;font-size:12px;font-weight:600;border:1px solid #A7F3D0;">Payment received</span>
-                <h1 style="margin:14px 0 28px;font-size:20px;font-weight:700;color:#0B1E3F;line-height:1.3;">You received ${amountLine}</h1>
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F7F8FB;border-radius:12px;margin-bottom:24px;">
-                  <tr>
-                    <td style="padding:18px 10px;">
-                      <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#7C8CA6;text-transform:uppercase;letter-spacing:0.05em;">Amount</p>
-                      <p style="margin:0;font-size:28px;font-weight:700;color:#0B1E3F;font-variant-numeric:tabular-nums;">${amountLine}</p>
-                    </td>
-                  </tr>
-                </table>
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
-                  <tr>
-                    <td style="padding:0 0 10px;font-size:13px;color:#7C8CA6;">For</td>
-                    <td style="padding:0 0 10px;font-size:13px;color:#0B1E3F;font-weight:600;text-align:right;">${desc}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding:10px 0;border-top:1px solid #F2F4F8;font-size:13px;color:#7C8CA6;">Confirmed</td>
-                    <td style="padding:10px 0;border-top:1px solid #F2F4F8;font-size:13px;color:#0B1E3F;font-weight:600;text-align:right;">${when}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding:10px 0;border-top:1px solid #F2F4F8;font-size:13px;color:#7C8CA6;">Method</td>
-                    <td style="padding:10px 0;border-top:1px solid #F2F4F8;font-size:13px;color:#0B1E3F;font-weight:600;text-align:right;">${ctx.method === "WALLET" ? "Wallet" : ctx.method === "TRANSFER" ? "Bank transfer" : "Card / bank"}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding-top:10px;border-top:1px solid #F2F4F8;font-size:13px;color:#7C8CA6;">Reference</td>
-                    <td style="padding-top:10px;border-top:1px solid #F2F4F8;font-size:12px;color:#0B1E3F;font-weight:600;text-align:right;font-family:Menlo,Consolas,monospace;">${ctx.paymentId.slice(0, 8)}…${ctx.paymentId.slice(-4)}</td>
-                  </tr>
-                </table>
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                  <tr>
-                    <td align="center" style="background-color:#2A5CE6;border-radius:10px;">
-                      <a href="${ctx.dashboardUrl}" target="_blank" rel="noopener noreferrer" style="display:block;padding:13px 24px;font-size:14px;font-weight:600;color:#FFFFFF;text-decoration:none;">View in Comparta</a>
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:20px 36px 28px;border-top:1px solid #F2F4F8;">
-                <p style="margin:0;font-size:11px;color:#B3BDD1;line-height:1.6;">Comparta · Payment confirmed on-chain</p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-    </body>
-    </html>`;
-  }
+  const content = `${emailPill("Payment received", "success")}${emailHeading(
+    `You received ${amountLine}`
+  )}${emailParagraph(
+    `A payment for ${ctx.orgLegalName || "your business"} has been confirmed on Comparta.`
+  )}${emailAmountCard({
+    label: "Amount",
+    value: amountLine,
+  })}${emailMetaTable([
+    { label: "For", value: desc },
+    { label: "Confirmed", value: when },
+    { label: "Method", value: methodLabel },
+    { label: "Reference", value: reference, mono: true },
+  ])}${emailButton({ label: "View in Comparta", url: ctx.dashboardUrl })}`;
+
+  return renderEmailLayout({
+    title: `You received ${amountLine}`,
+    previewText: `${amountLine} payment received from ${ctx.orgLegalName}`,
+    contentHtml: content,
+    footerHtml: `You're receiving this because a payment was confirmed on your <a href="${BRAND_HOME_URL}" target="_blank" rel="noopener noreferrer" style="color:#2A5CE6;text-decoration:none;">Comparta</a> account.`,
+  });
+}
 
 function buildPaymentReceivedEmailText(ctx: PaymentReceivedEmailContext): string {
   return `Payment received — ${formatMoneyEmail(ctx.amount)} ${ctx.currency}
