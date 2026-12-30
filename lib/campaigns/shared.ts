@@ -419,8 +419,15 @@ export function validateTemplateCopy(
 
 const FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const PARAGRAPH_STYLE = `margin:0 0 16px;font-family:${FONT_STACK};font-size:15px;line-height:1.65;color:#3f3f46;`;
-const SIGNOFF_STYLE = `margin:22px 0 0;font-family:${FONT_STACK};font-size:15px;line-height:1.65;color:#27272a;`;
+const BRAND_LOGO_URL = "https://www.comparta.xyz/logo.png";
+const BRAND_HOME_URL = "https://www.comparta.xyz";
+const EMAIL_BACKGROUND = "#f2f2f7";
+const EMAIL_HEADING_COLOR = "#0B1E3F";
+const EMAIL_BODY_COLOR = "#52617A";
+const EMAIL_MUTED_COLOR = "#7C8CA6";
+const EMAIL_ACCENT_COLOR = "#2A5CE6";
+const PARAGRAPH_STYLE = `margin:0 0 16px;font-family:${FONT_STACK};font-size:14px;line-height:1.65;color:${EMAIL_BODY_COLOR};`;
+const SIGNOFF_STYLE = `margin:24px 0 0;font-family:${FONT_STACK};font-size:14px;line-height:1.65;color:${EMAIL_HEADING_COLOR};`;
 
 function escapeHtml(value: string): string {
   return value
@@ -497,10 +504,10 @@ function paragraphHtml(
 }
 
 function ctaHtml(cta: { label: string; url: string }): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 0;border-collapse:separate;">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0;border-collapse:separate;line-height:100%;">
 <tr>
-<td bgcolor="#2A5CE6" style="background-color:#2A5CE6;border-radius:8px;">
-<a href="${escapeHtml(cta.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 20px;font-family:${FONT_STACK};font-size:14px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(cta.label)}</a>
+<td align="center" bgcolor="${EMAIL_ACCENT_COLOR}" style="background-color:${EMAIL_ACCENT_COLOR};border-radius:8px;">
+<a href="${escapeHtml(cta.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;font-family:${FONT_STACK};font-size:14px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(cta.label)}</a>
 </td>
 </tr>
 </table>`;
@@ -533,30 +540,45 @@ export function buildCampaignEmailHtml(
 <title>${escapeHtml(title)}</title>
 <style>
 @media only screen and (max-width: 480px) {
-  .email-wrap { padding: 20px 10px !important; }
-  .email-card { padding: 24px 20px !important; }
+  .email-wrap { padding: 16px 8px !important; }
+  .email-pad { padding-left: 22px !important; padding-right: 22px !important; }
 }
 </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f4f4f5;-webkit-text-size-adjust:100%;">
+<body style="margin:0;padding:0;background-color:${EMAIL_BACKGROUND};-webkit-text-size-adjust:100%;">
 <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${escapeHtml(previewText)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f4f5" style="background-color:#f4f4f5;border-collapse:collapse;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${EMAIL_BACKGROUND}" style="background-color:${EMAIL_BACKGROUND};border-collapse:collapse;">
 <tr>
-<td class="email-wrap" align="center" style="padding:32px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;">
+<td class="email-wrap" align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;background-color:#ffffff;">
 <tr>
-<td style="padding:0 4px 14px;font-family:${FONT_STACK};font-size:15px;line-height:1.4;font-weight:700;color:#111111;letter-spacing:-0.01em;">Comparta<span style="color:#2A5CE6;">.</span></td>
+<td class="email-pad" align="left" style="padding:28px 32px 20px;">
+<a href="${BRAND_HOME_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+<img src="${BRAND_LOGO_URL}" width="132" alt="Comparta" style="display:block;border:0;outline:none;text-decoration:none;height:auto;width:132px;font-family:${FONT_STACK};font-size:18px;font-weight:700;color:${EMAIL_HEADING_COLOR};" />
+</a>
+</td>
 </tr>
 <tr>
-<td class="email-card" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #e4e4e7;border-radius:10px;padding:32px 36px;">
+<td class="email-pad" style="padding:0 32px;">
+<div style="border-top:1px solid #eeeeee;font-size:1px;line-height:1px;">&nbsp;</div>
+</td>
+</tr>
+<tr>
+<td class="email-pad" align="left" style="padding:26px 32px 30px;">
+<h1 style="margin:0 0 24px;font-family:${FONT_STACK};font-size:24px;font-weight:600;line-height:1.25;letter-spacing:-0.02em;color:${EMAIL_HEADING_COLOR};">${escapeHtml(title)}</h1>
 ${messageHtml}
 ${buttonHtml}
 ${signOffHtml}
 </td>
 </tr>
 <tr>
-<td style="padding:16px 4px 0;font-family:${FONT_STACK};font-size:12px;line-height:1.6;color:#71717a;">
-You're receiving this because you have a Comparta account.<br />
+<td class="email-pad" align="center" style="padding:0 32px;">
+<div style="border-top:1px solid #eeeeee;font-size:1px;line-height:1px;">&nbsp;</div>
+</td>
+</tr>
+<tr>
+<td class="email-pad" align="left" style="padding:20px 32px 28px;font-family:${FONT_STACK};font-size:12px;line-height:1.6;color:${EMAIL_MUTED_COLOR};">
+<a href="${BRAND_HOME_URL}" target="_blank" rel="noopener noreferrer" style="color:${EMAIL_ACCENT_COLOR};text-decoration:none;">Comparta</a> · You're receiving this because you have a Comparta account.<br />
 Questions or feedback? Just reply to this email.
 </td>
 </tr>

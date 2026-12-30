@@ -83,6 +83,7 @@ describe("campaign email rendering", () => {
     expect(signOffPosition).toBeGreaterThan(ctaPosition);
     expect(html).toContain('role="presentation"');
     expect(html).toContain("max-width:600px");
+    expect(html).toContain("https://www.comparta.xyz/logo.png");
     expect(html).toContain("Hi Ada,");
     expect(html).toContain("https://www.comparta.xyz/verify-otp?purpose=verify&amp;email=ada%40example.com");
     expect(html).not.toContain("{{firstName}}");
