@@ -37,7 +37,7 @@ export default function BucketCards({
   const visibleBuckets = sortedBuckets.slice(0, 3);
 
   return (
-    <div className="rounded-2xl border border-[#E5E9F2] bg-white p-6">
+    <div className="rounded-2xl border border-[#E5E9F2] bg-white p-6" data-tour="buckets">
       <div className="flex items-center justify-between mb-6">
         <h3 className="md:text-lg text-lg font-medium text-[#0B1E3F]">Buckets</h3>
 

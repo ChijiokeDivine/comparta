@@ -451,7 +451,12 @@ model User {
   emailVerified DateTime?
   name          String?
   role          UserRole  @default(MEMBER)
+  // Profile setup at signup (org details collected). Kept separate from the
+  // post-signup dashboard tour below so existing signup flows stay intact.
   onboardingCompleted Boolean @default(false)
+  // Dashboard product tour (Driver.js). Flips to true only after the user
+  // clicks Finish on the final step, so returning users aren't toured again.
+  onboardingTourCompleted Boolean @default(false)
 
   payrollRunsInitiated PayrollRun[] @relation("PayrollRunInitiator")
   payrollRunsApproved  PayrollRun[] @relation("PayrollRunApprover")

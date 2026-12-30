@@ -78,7 +78,10 @@ export default function ActivityFeed({ items }: { items: ActivityItem[] }) {
   const visible = items.slice(0, MAX_VISIBLE);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
+    <div
+      className="overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white"
+      data-tour="activity"
+    >
       {/* Card header */}
       <div className="flex items-center justify-between gap-3 border-b border-[#F2F4F8] px-5 py-4">
         <div>

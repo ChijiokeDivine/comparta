@@ -184,7 +184,7 @@ export default function QuickActions({
   return (
     <>
       {/* Mobile quick actions: 4-up grid with a collapsing "More" reveal */}
-      <div className="md:hidden">
+      <div className="md:hidden" data-tour="quick-actions">
         <div className="grid grid-cols-4 gap-2.5">
           {mobilePrimary.map((item) => (
             <MobileTile
@@ -283,7 +283,7 @@ export default function QuickActions({
       </div>
 
       {/* Desktop quick actions (unchanged) */}
-      <div className="hidden md:flex md:flex-wrap gap-3">
+      <div className="hidden md:flex md:flex-wrap gap-3" data-tour="quick-actions">
         {actions.map((action, idx) => {
           const Icon = action.icon;
           const isActive = idx === 0 && hoveredIdx === null;

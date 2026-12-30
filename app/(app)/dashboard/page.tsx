@@ -21,7 +21,7 @@ export default async function DashboardPage() {
     redirect("/onboarding");
   }
 
-  const [org, wallet] = await Promise.all([
+  const [org, wallet, user] = await Promise.all([
     prisma.organization.findUnique({
       where: { id: session.user.orgId },
       select: { id: true },
@@ -30,6 +30,10 @@ export default async function DashboardPage() {
       where: { orgId: session.user.orgId },
       select: { arcAddress: true, chain: true },
     }),
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { onboardingTourCompleted: true },
+    }),
   ]);
   if (!org) redirect(SIGNOUT_REDIRECT);
 
@@ -37,6 +41,7 @@ export default async function DashboardPage() {
   const financialActionsDisabled = false;
   const canManage =
     session.user.role === "OWNER" || session.user.role === "ADMIN";
+  const showOnboardingTour = Boolean(user && !user.onboardingTourCompleted);
 
   return (
     <DashboardRealtimeClient
@@ -44,6 +49,7 @@ export default async function DashboardPage() {
       financialActionsDisabled={financialActionsDisabled}
       wallet={wallet}
       canManage={canManage}
+      showOnboardingTour={showOnboardingTour}
     />
   );
 }

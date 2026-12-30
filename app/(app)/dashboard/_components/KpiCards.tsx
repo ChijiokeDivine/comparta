@@ -22,7 +22,10 @@ export default function KpiCards({
   const netCashflow = inflow - outflow;
 
   return (
-    <div className="rounded-2xl border border-[#E5E9F2] bg-white p-6 h-full flex flex-col">
+    <div
+      className="rounded-2xl border border-[#E5E9F2] bg-white p-6 h-full flex flex-col"
+      data-tour="financial-summary"
+    >
       <div className="flex items-center justify-between mb-8">
         <div className="flex flex-row justify-between items-baseline w-full">
           <h3 className="md:text-md text-md font-medium text-[#0B1E3F]">

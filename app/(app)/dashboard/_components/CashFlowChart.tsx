@@ -204,7 +204,10 @@ export default function CashFlowChart({
   const displayPrior = maskBalance(formatUsd(priorHeadline), hideBalances);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
+    <div
+      className="overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white"
+      data-tour="cash-flow"
+    >
       {/* Details / controls */}
       <div className="px-5 pb-4 pt-5 md:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

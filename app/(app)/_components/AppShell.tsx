@@ -168,7 +168,10 @@ export default function AppShell({
   return (
     <div className="min-h-screen flex bg-[#F7F8FB]">
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0  border-r border-[#E5E9F2] bg-white">
+      <aside
+        className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0  border-r border-[#E5E9F2] bg-white"
+        data-tour="navigation"
+      >
         <div className="h-16 flex items-center px-6 border-b border-gray-200">
           <Link href="/dashboard" className="flex items-center">
             <img src="/logo.png" alt="Comparta" height={50} width={110} />
@@ -381,6 +384,7 @@ export default function AppShell({
           aria-label="Mobile navigation"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5E9F2] bg-white/95 backdrop-blur md:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          data-tour="navigation-mobile"
         >
           <div className="grid grid-cols-4">
             {MOBILE_NAV_ITEMS.map((item) => {

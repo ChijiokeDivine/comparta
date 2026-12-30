@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import localFont from "next/font/local";
+import "driver.js/dist/driver.css";
 import "./globals.css";
 import { Providers } from "./(app)/_components/Providers";
 import { getServerSession } from "next-auth";

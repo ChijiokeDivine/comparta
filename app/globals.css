@@ -1103,3 +1103,187 @@ body {
     color: #7c8ca6 !important;
   }
 }
+
+/* ==========================================================
+   ONBOARDING TOUR — Driver.js (Comparta theme)
+   ========================================================== */
+.driver-popover.comparta-tour-popover {
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 20px 20px 16px;
+  border: 1px solid #E5E9F2;
+  border-radius: 18px;
+  background-color: #ffffff;
+  color: #0B1E3F;
+  font-family: var(--font-Manrope), ui-sans-serif, system-ui, sans-serif;
+  box-shadow:
+    0 22px 55px -18px rgba(11, 30, 63, 0.32),
+    0 4px 14px -4px rgba(11, 30, 63, 0.08);
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-title {
+  margin: 0;
+  padding-right: 26px;
+  color: #0B1E3F;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-description {
+  margin-top: 6px;
+  margin-bottom: 0;
+  color: #4B5B76;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.6;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-close-btn {
+  top: 14px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  color: #7C8CA6;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-close-btn:hover,
+.driver-popover.comparta-tour-popover .driver-popover-close-btn:focus-visible {
+  background-color: #F2F4F8;
+  color: #0B1E3F;
+  outline: none;
+}
+
+.comparta-tour-progress {
+  display: flex;
+  width: 100%;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.comparta-tour-progress-segment {
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: 9999px;
+  background-color: #E5E9F2;
+  transition: background-color 0.25s ease;
+}
+
+.comparta-tour-progress-segment[data-complete="true"] {
+  background-color: #A9BDF7;
+}
+
+.comparta-tour-progress-segment[data-current="true"] {
+  background-color: #2A5CE6;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-progress-text {
+  flex-shrink: 0;
+  color: #7C8CA6;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-navigation-btns {
+  display: flex;
+  flex-grow: 1;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-navigation-btns button + button {
+  margin-inline-start: 0;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-prev-btn {
+  border-color: #E5E9F2;
+  background-color: #ffffff;
+  color: #3E4A6B;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-prev-btn:hover,
+.driver-popover.comparta-tour-popover .driver-popover-prev-btn:focus-visible {
+  border-color: #D5DCEA;
+  background-color: #F7F8FB;
+  color: #0B1E3F;
+  outline: none;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-next-btn {
+  padding: 8px 16px;
+  border-color: #2A5CE6;
+  background-color: #2A5CE6;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(11, 30, 63, 0.08);
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-next-btn:hover,
+.driver-popover.comparta-tour-popover .driver-popover-next-btn:focus-visible {
+  border-color: #1E4FD4;
+  background-color: #1E4FD4;
+  color: #ffffff;
+  outline: 2px solid rgba(42, 92, 230, 0.28);
+  outline-offset: 2px;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-prev-btn.driver-popover-btn-disabled {
+  display: none;
+}
+
+.driver-popover.comparta-tour-popover .driver-popover-next-btn.driver-popover-btn-disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 480px) {
+  .driver-popover.comparta-tour-popover {
+    padding: 18px 18px 14px;
+    border-radius: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-popover.comparta-tour-popover *,
+  .comparta-tour-progress-segment {
+    transition: none !important;
+  }
+}

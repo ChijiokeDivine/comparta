@@ -23,6 +23,7 @@ import MaskedTotalBalance from "./MaskedTotalBalance";
 import QuickActions from "./QuickActions";
 import { useHideBalances, maskBalance } from "../../_components/HideBalancesProvider";
 import CashFlowChart from "./CashFlowChart";
+import DashboardTour from "./DashboardTour";
 
 
 type Wallet = { arcAddress: string; chain: string | null } | null;
@@ -32,6 +33,7 @@ type Props = {
   financialActionsDisabled: boolean;
   wallet: Wallet;
   canManage: boolean;
+  showOnboardingTour: boolean;
 };
 
 function formatBalanceHero(decimalString: string): string {
@@ -104,6 +106,7 @@ export default function DashboardRealtimeClient({
   financialActionsDisabled,
   wallet,
   canManage,
+  showOnboardingTour,
 }: Props) {
   const [summary, setSummary] = useState<DashboardSummary>(initialSummary);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -193,7 +196,9 @@ export default function DashboardRealtimeClient({
   return (
     <div className="space-y-6">
 
-      <div className="md:mt-5 relative">
+      <DashboardTour enabled={showOnboardingTour} />
+
+      <div className="md:mt-5 relative" data-tour="balance">
         <p className="md:text-sm text-xs font-medium text-[#7C8CA6] mb-2">Total balance</p>
         <div className="flex items-center gap-3">
           <MaskedTotalBalance formatted={heroFormatted} />
