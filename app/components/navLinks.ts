@@ -75,7 +75,6 @@ export const MARKETING_NAV: MarketingNavSection[] = [
     columns: 1,
     items: [
       { label: "API documentation", icon: BookOpen, comingSoon: true },
-      { label: "Webhooks & events", icon: Webhook, comingSoon: true },
       { label: "API keys & team", href: "/settings", icon: Settings },
     ],
   },

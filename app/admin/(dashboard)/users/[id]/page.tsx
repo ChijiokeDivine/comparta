@@ -57,9 +57,18 @@ export default async function AdminUserDetailPage({
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-[0.35rem] bg-neutral-900 text-sm font-bold text-white">
-              {initials(user.name, user.email)}
-            </span>
+            {user.image ? (
+              <img
+                src={user.image}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="h-12 w-12 shrink-0 rounded-[0.35rem] object-cover"
+              />
+            ) : (
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[0.35rem] bg-neutral-900 text-sm font-bold text-white">
+                {initials(user.name, user.email)}
+              </span>
+            )}
             <div>
               <h2 className="text-lg font-semibold text-neutral-900">{user.name ?? "Unnamed user"}</h2>
               <p className="text-sm text-neutral-500">{user.email}</p>

@@ -186,7 +186,6 @@ export default function FundVault({ buckets }: { buckets: Bucket[] }) {
                           onChange={(e) => setAmount(e.target.value)}
                           disabled={funding}
                           placeholder="0.00"
-                          autoFocus
                           className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-2xl font-semibold tabular-nums text-[#0B1E3F] placeholder:text-[#B7C2D6] focus:border-[#2A5CE6] focus:outline-none disabled:opacity-50"
                         />
                       </div>

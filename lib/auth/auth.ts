@@ -44,6 +44,7 @@ function CompartaAuthAdapter(): Adapter {
     email: string;
     name?: string | null;
     emailVerified?: Date | null;
+    image?: string | null;
   }) => {
     return prisma.$transaction(async (tx) => {
       const emailName = user.email?.split("@")[0] ?? "Unnamed";
@@ -61,6 +62,7 @@ function CompartaAuthAdapter(): Adapter {
           email: user.email,
           emailVerified: user.emailVerified ?? null,
           name: user.name ?? null,
+          image: user.image ?? null,
           orgId: org.id,
           role: "OWNER",
         },
@@ -116,7 +118,7 @@ function buildProviders() {
           id: user.id,
           email: user.email,
           name: user.name ?? undefined,
-          image: null,
+          image: user.image,
           orgId: user.orgId,
           role: user.role,
           kybStatus: user.organization.kybStatus,
@@ -228,6 +230,10 @@ export const authOptions: AuthOptions = {
         if (typeof (updateSession as { kybStatus?: string }).kybStatus === "string") {
           token.kybStatus = (updateSession as { kybStatus: string }).kybStatus as never;
         }
+        if (Object.prototype.hasOwnProperty.call(updateSession, "image")) {
+          const nextImage = (updateSession as { image?: unknown }).image;
+          token.image = typeof nextImage === "string" ? nextImage : null;
+        }
       }
 
       if (user) {
@@ -241,6 +247,7 @@ export const authOptions: AuthOptions = {
         token.orgId = user.orgId;
         token.role = user.role;
         token.onboardingCompleted = user.onboardingCompleted;
+        token.image = user.image ?? null;
 
         if (typeof user.kybStatus !== "undefined") {
           // Credentials flow already passed kybStatus via authorize()
@@ -268,6 +275,7 @@ export const authOptions: AuthOptions = {
         if (typeof token.onboardingCompleted === "boolean") {
           session.user.onboardingCompleted = token.onboardingCompleted;
         }
+        session.user.image = token.image ?? null;
       }
       return session;
     },

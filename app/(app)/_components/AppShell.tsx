@@ -29,6 +29,7 @@ import {
 import { useHideBalances } from "./HideBalancesProvider";
 import ThemeModal from "./ThemeModal";
 import { useTheme } from "./theme";
+import { getInitials } from "@/lib/ui/initials";
 
 
 const ROLE_LABEL: Record<UserRole, string> = {
@@ -149,6 +150,7 @@ export default function AppShell({
   const userEmail = session?.user?.email ?? "";
   const role = session?.user?.role ?? "MEMBER";
   const initials = getInitials(session?.user?.name, session?.user?.email);
+  const userImage = session?.user?.image ?? null;
 
   const { displayName, greeting } = useMemo(() => {
     const name = formatDisplayName(rawUserName);
@@ -252,9 +254,7 @@ export default function AppShell({
               aria-expanded={mobileNavOpen}
               className="md:hidden w-9 h-9 -ml-1 flex items-center justify-center rounded-full hover:bg-[#F2F4F8] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2A5CE6] cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-full bg-[#0B1E3F] text-white text-[11px] font-semibold flex items-center justify-center">
-                {initials}
-              </span>
+              <Avatar initials={initials} image={userImage} className="w-8 h-8 text-[11px]" />
             </button>
             <div className="flex flex-col min-w-0">
               <span className="font-semibold text-[#0B1E3F] leading-none mb-1 md:block hidden">
@@ -320,6 +320,7 @@ export default function AppShell({
                 userEmail={userEmail}
                 role={role}
                 initials={initials}
+                image={userImage}
                 isOpen={activeDropdown === "user-menu"}
                 onToggle={() => toggleDropdown("user-menu")}
                 onClose={closeDropdowns}
@@ -352,9 +353,7 @@ export default function AppShell({
             aria-expanded={mobileNavOpen}
             className="fixed left-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-sm ring-1 ring-[#E5E9F2] md:hidden cursor-pointer"
           >
-            <span className="w-8 h-8 rounded-full bg-[#0B1E3F] text-white text-[11px] font-semibold flex items-center justify-center">
-              {initials}
-            </span>
+            <Avatar initials={initials} image={userImage} className="w-8 h-8 text-[11px]" />
           </button>
         )}
 
@@ -612,6 +611,7 @@ function UserMenu({
   userEmail,
   role,
   initials,
+  image,
   isOpen,
   onToggle,
   onClose,
@@ -621,6 +621,7 @@ function UserMenu({
   userEmail: string;
   role: UserRole;
   initials: string;
+  image: string | null;
   isOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
@@ -644,9 +645,7 @@ function UserMenu({
         aria-haspopup="true"
         aria-expanded={isOpen}
       >
-        <span className="w-7 h-7 rounded-full bg-[#0B1E3F] text-white text-xs font-semibold flex items-center justify-center">
-          {initials}
-        </span>
+        <Avatar initials={initials} image={image} className="w-7 h-7 text-xs" />
         <ChevronDownIcon className={`w-4 h-4 text-[#7C8CA6] transition-transform ${isOpen ? "rotate-180" : ""}`} />
       </button>
 
@@ -719,10 +718,29 @@ function formatDisplayName(raw: string): string {
   return first;
 }
 
-function getInitials(name?: string | null, email?: string | null): string {
-  const source = name?.trim() || email || "";
-  if (!source) return "?";
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return source.slice(0, 2).toUpperCase();
+function Avatar({
+  initials,
+  image,
+  className,
+}: {
+  initials: string;
+  image?: string | null;
+  className: string;
+}) {
+  return (
+    <span
+      className={`shrink-0 overflow-hidden rounded-full bg-[#0B1E3F] font-semibold text-white flex items-center justify-center ${className}`}
+    >
+      {image ? (
+        <img
+          src={image}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        initials
+      )}
+    </span>
+  );
 }

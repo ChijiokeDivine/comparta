@@ -2,8 +2,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useFeedback } from "@/app/(app)/_components/FeedbackProvider";
+import { getInitials } from "@/lib/ui/initials";
 import {
   ButtonSpinner,
   FormMessage,
@@ -62,6 +64,7 @@ interface MeResponse {
   user?: {
     name?: string | null;
     email?: string | null;
+    image?: string | null;
   };
 }
 
@@ -97,9 +100,14 @@ function AccountSettingsSkeleton() {
 
 export default function AccountSettingsPage() {
   const { sound, haptics, toggleSound, toggleHaptics } = useFeedback();
+  const { update: updateSession } = useSession();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [savedName, setSavedName] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingName, setSavingName] = useState(false);
@@ -170,6 +178,7 @@ export default function AccountSettingsPage() {
         setName(nextName);
         setSavedName(nextName);
         setEmail(meResult.value.user?.email ?? "");
+        setAvatarUrl(meResult.value.user?.image ?? null);
       } else {
         setNameError("Failed to load profile.");
       }
@@ -206,6 +215,63 @@ export default function AccountSettingsPage() {
       cancelled = true;
     };
   }, []);
+
+  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setAvatarError(null);
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Choose an image file.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarError("Image must be 5 MB or smaller.");
+      return;
+    }
+
+    setUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/auth/me/avatar", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setAvatarError(data?.error ?? "Could not upload photo");
+        return;
+      }
+      const nextImage = data?.user?.image ?? null;
+      setAvatarUrl(nextImage);
+      await updateSession({ image: nextImage }).catch(() => {});
+    } catch {
+      setAvatarError("Could not upload photo");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setAvatarError(null);
+    setUploadingAvatar(true);
+    try {
+      const res = await fetch("/api/auth/me/avatar", { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setAvatarError(data?.error ?? "Could not remove photo");
+        return;
+      }
+      setAvatarUrl(null);
+      await updateSession({ image: null }).catch(() => {});
+    } catch {
+      setAvatarError("Could not remove photo");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
 
   async function handleSaveName(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -347,7 +413,72 @@ export default function AccountSettingsPage() {
 
       <SettingsStack>
         <SettingsSection title="Profile">
-          <form onSubmit={handleSaveName} className="max-w-sm space-y-5">
+          <div className="max-w-sm space-y-5">
+            <div className="flex items-center gap-4">
+              <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0B1E3F] text-base font-semibold text-white">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt="Profile picture"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span aria-label="Initials avatar">
+                    {getInitials(name, email)}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <input
+                  ref={avatarInputRef}
+                  id="avatar-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleAvatarChange}
+                  disabled={uploadingAvatar}
+                  className="sr-only"
+                  aria-label="Upload profile picture"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={uploadingAvatar}
+                    className={secondaryButtonClass}
+                  >
+                    {uploadingAvatar ? (
+                      <>
+                        <ButtonSpinner />
+                        Uploading…
+                      </>
+                    ) : avatarUrl ? (
+                      "Change photo"
+                    ) : (
+                      "Upload photo"
+                    )}
+                  </button>
+                  {avatarUrl && !uploadingAvatar ? (
+                    <button
+                      type="button"
+                      onClick={handleRemoveAvatar}
+                      className="rounded-xl px-3 py-2 text-xs font-medium text-[#7C8CA6] transition-colors hover:text-red-600"
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
+                <p className="mt-1.5 text-xs text-[#7C8CA6]">
+                  JPG, PNG, WebP or GIF up to 5 MB.
+                </p>
+              </div>
+            </div>
+            {avatarError ? (
+              <FormMessage tone="error">{avatarError}</FormMessage>
+            ) : null}
+          </div>
+
+          <form onSubmit={handleSaveName} className="mt-6 max-w-sm space-y-5">
             <SettingsField htmlFor="email" label="Email">
               <input
                 id="email"

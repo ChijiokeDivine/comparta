@@ -133,6 +133,11 @@ const envSchema = z.object({
   // at https://console.groq.com.
   GROQ_API_KEY: z.string().min(1, "GROQ_API_KEY is required"),
 
+  // Cloudinary — server-side profile picture uploads.
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+
   // On-chain protocol deployment addresses. Record these after a real
   // broadcast (never invent addresses). See lib/docs/ONCHAIN_ARCHITECTURE.md
   // section 18 for the Hardhat deploy flow.

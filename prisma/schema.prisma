@@ -450,6 +450,8 @@ model User {
   passwordHash  String?
   emailVerified DateTime?
   name          String?
+  // Profile picture URL (Cloudinary). Null falls back to initials in the UI.
+  image         String?
   role          UserRole  @default(MEMBER)
   // Profile setup at signup (org details collected). Kept separate from the
   // post-signup dashboard tour below so existing signup flows stay intact.

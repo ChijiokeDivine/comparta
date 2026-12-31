@@ -357,6 +357,7 @@ export type AdminUserRow = {
   id: string;
   email: string;
   name: string | null;
+  image: string | null;
   role: string;
   emailVerified: boolean;
   onboardingCompleted: boolean;
@@ -393,6 +394,7 @@ export async function listAdminUsers(q?: string, limit = 250): Promise<AdminUser
         id: true,
         email: true,
         name: true,
+        image: true,
         role: true,
         emailVerified: true,
         onboardingCompleted: true,
@@ -418,6 +420,7 @@ export async function listAdminUsers(q?: string, limit = 250): Promise<AdminUser
     id: u.id,
     email: u.email,
     name: u.name,
+    image: u.image,
     role: u.role,
     emailVerified: Boolean(u.emailVerified),
     onboardingCompleted: u.onboardingCompleted,
@@ -440,6 +443,7 @@ export type AdminUserDetail = {
     id: string;
     email: string;
     name: string | null;
+    image: string | null;
     role: string;
     emailVerified: boolean;
     onboardingCompleted: boolean;
@@ -480,6 +484,7 @@ export async function getAdminUserDetail(userId: string): Promise<AdminUserDetai
       id: true,
       email: true,
       name: true,
+      image: true,
       role: true,
       emailVerified: true,
       onboardingCompleted: true,
@@ -556,6 +561,7 @@ export async function getAdminUserDetail(userId: string): Promise<AdminUserDetai
       id: user.id,
       email: user.email,
       name: user.name,
+      image: user.image,
       role: user.role,
       emailVerified: Boolean(user.emailVerified),
       onboardingCompleted: user.onboardingCompleted,

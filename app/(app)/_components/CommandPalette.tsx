@@ -314,9 +314,12 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(0);
 
   useEffect(() => {
+    // On mobile the search panel opens as a bottom drawer. Keep the keyboard
+    // hidden until the user taps the input; desktop can still type straight away.
+    if (isMobile) return;
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [isMobile]);
 
   const results = useMemo(() => {
     const q = query.trim();

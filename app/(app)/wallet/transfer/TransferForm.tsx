@@ -1248,7 +1248,6 @@ export default function TransferForm({
           <div className="space-y-3">
             <div className="relative">
               <input
-                autoFocus
                 value={toIdentifier}
                 onChange={(e) => {
                   const val = e.target.value;

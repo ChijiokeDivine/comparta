@@ -36,6 +36,7 @@ declare module "next-auth/jwt" {
     role: UserRole;
     kybStatus: KybStatus;
     onboardingCompleted: boolean;
+    image?: string | null;
   }
 }
 

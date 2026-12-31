@@ -5,11 +5,14 @@
 // Withdraw from Circle Gateway's Unified Balance back onto Arc and into a
 // bucket. The Gateway fee comes out of Unified Balance, so the bucket is
 // credited exactly the amount entered.
+//
+// Centered modal on desktop, bottom drawer on mobile. Inputs are never
+// auto-focused so opening the drawer on a phone doesn't summon the keyboard.
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { X, Check, ArrowDownToLine, Loader2 } from "lucide-react";
+import { X, Check, ArrowDownToLine, ChevronDown, Loader2 } from "lucide-react";
 import { SETTLEMENT_EXPLORER_URL } from "@/lib/config/clientChains";
 
 const emptySubscribe = () => () => {};
@@ -26,6 +29,205 @@ interface WithdrawUnifiedModalProps {
   onClose: () => void;
   buckets: Bucket[];
   confirmed: string;
+}
+
+function BucketSelect({
+  id,
+  value,
+  onChange,
+  buckets,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  buckets: Bucket[];
+  disabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [dropUp, setDropUp] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const selectedIndex = buckets.findIndex((b) => b.id === value);
+  const selected = selectedIndex >= 0 ? buckets[selectedIndex] : null;
+  const listId = `${id}-listbox`;
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(e: PointerEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  // Close the list without letting Escape also dismiss the whole drawer.
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open]);
+
+  function toggle() {
+    if (disabled) return;
+    if (!open) {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (rect) {
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+        setDropUp(spaceBelow < 200 && spaceAbove > spaceBelow);
+      }
+      setActive(selectedIndex);
+    }
+    setOpen((v) => !v);
+  }
+
+  function choose(nextId: string) {
+    onChange(nextId);
+    setOpen(false);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    if (disabled) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) {
+        toggle();
+        return;
+      }
+      const dir = e.key === "ArrowDown" ? 1 : -1;
+      setActive((current) => {
+        const next = current + dir;
+        if (next < 0) return buckets.length - 1;
+        if (next >= buckets.length) return 0;
+        return next;
+      });
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (open) {
+        if (active >= 0 && buckets[active]) choose(buckets[active].id);
+      } else {
+        toggle();
+      }
+      return;
+    }
+    if (e.key === "Escape" && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    if (e.key === "Tab") {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={buttonRef}
+        id={id}
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={
+          open && active >= 0 ? `${listId}-${active}` : undefined
+        }
+        aria-label="Destination bucket"
+        disabled={disabled}
+        onClick={toggle}
+        onKeyDown={onKeyDown}
+        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-left text-sm text-[#0B1E3F] transition-colors focus:border-[#2A5CE6] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <span
+            className={`truncate ${selected ? "font-medium" : "text-[#7C8CA6]"}`}
+          >
+            {selected ? selected.name : buckets.length === 0 ? "No buckets" : "Select bucket"}
+          </span>
+          {selected && (
+            <span className="shrink-0 text-xs tabular-nums text-[#7C8CA6]">
+              {selected.balance} USDC
+            </span>
+          )}
+        </span>
+        <ChevronDown
+          size={16}
+          aria-hidden="true"
+          className={`shrink-0 text-[#7C8CA6] transition-transform duration-150 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Destination bucket"
+          className={`absolute left-0 right-0 z-30 max-h-56 overflow-y-auto rounded-xl border border-[#E5E9F2] bg-white p-1 shadow-[0_16px_40px_-12px_rgba(11,30,63,0.18)] ${
+            dropUp ? "bottom-full mb-1" : "top-full mt-1"
+          }`}
+        >
+          {buckets.length === 0 ? (
+            <li className="px-3 py-2.5 text-sm text-[#7C8CA6]">No buckets</li>
+          ) : (
+            buckets.map((bucket, index) => {
+              const isSelected = bucket.id === value;
+              const isActive = index === active;
+              return (
+                <li
+                  key={bucket.id}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setActive(index)}
+                  onClick={() => choose(bucket.id)}
+                  className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                    isActive ? "bg-[#F7F8FB]" : ""
+                  } ${
+                    isSelected
+                      ? "font-medium text-[#0B1E3F]"
+                      : "text-[#3E4A6B]"
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate">{bucket.name}</span>
+                    <span className="mt-0.5 block text-xs tabular-nums text-[#7C8CA6]">
+                      {bucket.balance} USDC
+                    </span>
+                  </span>
+                  {isSelected && (
+                    <Check
+                      size={15}
+                      aria-hidden="true"
+                      className="shrink-0 text-[#0B1E3F]"
+                    />
+                  )}
+                </li>
+              );
+            })
+          )}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 export default function WithdrawUnifiedModal({
@@ -138,20 +340,26 @@ export default function WithdrawUnifiedModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="withdraw-title"
     >
       <button
+        type="button"
         aria-label="Close withdrawal modal"
         onClick={handleClose}
-        className="absolute inset-0 bg-[#0B1E3F]/50 backdrop-blur-[2px] animate-[fadeIn_.15s_ease]"
+        className="absolute inset-0 cursor-default bg-[#0B1E3F]/50 backdrop-blur-[2px] animate-[fadeIn_.15s_ease]"
         tabIndex={-1}
       />
 
-      <div className="relative w-full max-w-[420px] rounded-2xl bg-white shadow-[0_24px_80px_-20px_rgba(11,30,63,0.35)] animate-[popIn_.18s_ease]">
-        <div className="flex items-start justify-between px-6 pt-6">
+      <div className="relative max-h-[92dvh] w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-t-2xl bg-white shadow-[0_24px_80px_-20px_rgba(11,30,63,0.35)] animate-[sheetUp_.22s_cubic-bezier(0.22,1,0.36,1)] sm:max-h-[92vh] sm:rounded-2xl sm:animate-[popIn_.18s_ease]">
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-[#E5E9F2] sm:hidden"
+        />
+
+        <div className="flex items-start justify-between gap-3 px-5 pt-4 sm:px-6 sm:pt-6">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF3FF] text-[#2A5CE6]">
               <ArrowDownToLine size={18} />
@@ -164,15 +372,16 @@ export default function WithdrawUnifiedModal({
             </div>
           </div>
           <button
+            type="button"
             onClick={handleClose}
             aria-label="Close"
-            className="rounded-full p-2 text-[#7C8CA6] hover:bg-[#FAF9F6] hover:text-[#0B1E3F] transition-colors"
+            className="-mr-1 rounded-full p-2 text-[#7C8CA6] transition-colors hover:bg-[#FAF9F6] hover:text-[#0B1E3F]"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="px-6 pb-6 pt-5">
+        <div className="px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:pb-6">
           {result ? (
             <div className="space-y-4">
               <div className="flex flex-col items-center gap-3 py-4 text-center">
@@ -205,11 +414,11 @@ export default function WithdrawUnifiedModal({
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex items-baseline justify-between gap-3">
                   <label htmlFor="withdraw-amount" className="text-xs font-semibold text-[#0B1E3F]">
                     Amount
                   </label>
-                  <span className="text-[11px] text-[#7C8CA6]">
+                  <span className="text-[11px] tabular-nums text-[#7C8CA6]">
                     {available} USDC available
                   </span>
                 </div>
@@ -218,11 +427,11 @@ export default function WithdrawUnifiedModal({
                     id="withdraw-amount"
                     type="text"
                     inputMode="decimal"
+                    autoComplete="off"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     disabled={submitting}
                     placeholder="0.00"
-                    autoFocus
                     className="min-w-0 flex-1 bg-transparent py-3 text-sm text-[#0B1E3F] outline-none placeholder:text-[#B7C2D6] disabled:opacity-50"
                   />
                   <span className="text-xs font-medium text-[#7C8CA6]">USDC</span>
@@ -247,22 +456,15 @@ export default function WithdrawUnifiedModal({
 
               <div>
                 <label htmlFor="withdraw-bucket" className="mb-2 block text-xs font-semibold text-[#0B1E3F]">
-                  To bucket
+                  To
                 </label>
-                <select
+                <BucketSelect
                   id="withdraw-bucket"
                   value={bucketId}
-                  onChange={(e) => setBucketId(e.target.value)}
+                  onChange={setBucketId}
+                  buckets={buckets}
                   disabled={submitting}
-                  className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] outline-none focus:border-[#2A5CE6] disabled:opacity-50"
-                >
-                  {buckets.length === 0 && <option value="">No buckets</option>}
-                  {buckets.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} - {b.balance} USDC
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               {error && (
@@ -270,10 +472,6 @@ export default function WithdrawUnifiedModal({
                   {error}
                 </div>
               )}
-
-              <p className="text-[11px] leading-relaxed text-[#7C8CA6]">
-                The Gateway fee is taken from Unified Balance. Settles on Arc in about a minute.
-              </p>
 
               <button
                 type="submit"
@@ -286,7 +484,7 @@ export default function WithdrawUnifiedModal({
                     <Loader2 size={15} className="animate-spin" /> Withdrawing…
                   </span>
                 ) : (
-                  "Withdraw to bucket"
+                  "Withdraw"
                 )}
               </button>
             </form>
@@ -299,6 +497,10 @@ export default function WithdrawUnifiedModal({
         @keyframes popIn {
           from { opacity: 0; transform: translateY(6px) scale(.98) }
           to   { opacity: 1; transform: translateY(0)   scale(1) }
+        }
+        @keyframes sheetUp {
+          from { opacity: 0; transform: translateY(100%) }
+          to   { opacity: 1; transform: translateY(0) }
         }
       `}</style>
     </div>,

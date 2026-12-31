@@ -11,6 +11,7 @@ export type UserRow = {
   id: string;
   email: string;
   name: string | null;
+  image: string | null;
   role: string;
   emailVerified: boolean;
   onboardingCompleted: boolean;
@@ -131,9 +132,18 @@ export default function UsersTable({
               <tr key={row.id} className="transition hover:bg-neutral-50">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.35rem] bg-neutral-900 text-[10px] font-bold text-white">
-                      {initials(row.name, row.email)}
-                    </span>
+                    {row.image ? (
+                      <img
+                        src={row.image}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="h-8 w-8 shrink-0 rounded-[0.35rem] object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.35rem] bg-neutral-900 text-[10px] font-bold text-white">
+                        {initials(row.name, row.email)}
+                      </span>
+                    )}
                     <div className="min-w-0">
                       <p className="truncate font-medium text-neutral-900">{row.name ?? "Unnamed"}</p>
                       <p className="truncate text-neutral-500">{row.email}</p>
