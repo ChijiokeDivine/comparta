@@ -5,6 +5,11 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { UNIFIED_SPEND_DESTINATION_CHAINS } from "@/lib/config/clientChains";
+import SanctionsErrorDialog from "@/app/components/SanctionsErrorDialog";
+import {
+  isSanctionsErrorCode,
+  type SanctionsBlockCode,
+} from "@/lib/sanctions/shared";
 import type { Chain } from "@/app/generated/prisma/client";
 
 interface Bucket {
@@ -37,6 +42,10 @@ export default function UnifiedSpendForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [sanctionsBlock, setSanctionsBlock] = useState<{
+    code: SanctionsBlockCode;
+    message?: string;
+  } | null>(null);
 
   const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
 
@@ -76,6 +85,14 @@ export default function UnifiedSpendForm({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (isSanctionsErrorCode(data.code)) {
+          setSanctionsBlock({
+            code: data.code,
+            message: typeof data.error === "string" ? data.error : undefined,
+          });
+          setConfirming(false);
+          return;
+        }
         setError(data.error ?? "Payment failed");
         setConfirming(false);
         return;
@@ -93,6 +110,7 @@ export default function UnifiedSpendForm({
   const chainLabel = DESTINATION_CHAINS.find((c) => c.value === destinationChain)?.label ?? destinationChain;
 
   return (
+    <>
     <form onSubmit={handleReviewClick} className="space-y-5">
       {error && (
         <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
@@ -235,6 +253,12 @@ export default function UnifiedSpendForm({
         </div>
       )}
     </form>
+    <SanctionsErrorDialog
+      code={sanctionsBlock?.code ?? null}
+      message={sanctionsBlock?.message}
+      onClose={() => setSanctionsBlock(null)}
+    />
+    </>
   );
 }
 

@@ -556,9 +556,14 @@ export async function createOfframpOrder(input: {
       err instanceof Error ? err.message : "The USDC transfer could not be sent.";
     const definitive =
       err instanceof SendPaymentError &&
-      ["INSUFFICIENT_BALANCE", "INVALID_AMOUNT", "INVALID_RECIPIENT", "ACCOUNT_NOT_FOUND"].includes(
-        err.code
-      );
+      [
+        "INSUFFICIENT_BALANCE",
+        "INVALID_AMOUNT",
+        "INVALID_RECIPIENT",
+        "ACCOUNT_NOT_FOUND",
+        "SANCTIONED",
+        "SCREENING_UNAVAILABLE",
+      ].includes(err.code);
 
     await prisma.pajOrder.update({
       where: { id: local.id },
@@ -572,11 +577,15 @@ export async function createOfframpOrder(input: {
       const status =
         err.code === "INSUFFICIENT_BALANCE" || err.code === "INVALID_AMOUNT"
           ? 422
-          : err.code === "ALREADY_IN_FLIGHT"
-            ? 409
-            : err.code === "ACCOUNT_NOT_FOUND"
-              ? 404
-              : 502;
+          : err.code === "SANCTIONED"
+            ? 403
+            : err.code === "SCREENING_UNAVAILABLE"
+              ? 503
+              : err.code === "ALREADY_IN_FLIGHT"
+                ? 409
+                : err.code === "ACCOUNT_NOT_FOUND"
+                  ? 404
+                  : 502;
       throw new PajServiceError(err.message, status, err.code);
     }
     throw new PajServiceError(message, 502, "PROVIDER_ERROR");

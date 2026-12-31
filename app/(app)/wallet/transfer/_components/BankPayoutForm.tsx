@@ -30,6 +30,11 @@ import {
   isPajPlainBalanceChain,
   maskAccountNumber,
 } from "@/lib/config/pajChains";
+import SanctionsErrorDialog from "@/app/components/SanctionsErrorDialog";
+import {
+  isSanctionsErrorCode,
+  type SanctionsBlockCode,
+} from "@/lib/sanctions/shared";
 
 interface Bucket {
   id: string;
@@ -117,6 +122,10 @@ export default function BankPayoutForm({
   const [memo, setMemo] = useState("");
   const [step, setStep] = useState<Step>("form");
   const [error, setError] = useState<string | null>(null);
+  const [sanctionsBlock, setSanctionsBlock] = useState<{
+    code: SanctionsBlockCode;
+    message?: string;
+  } | null>(null);
 
   // New-beneficiary form state.
   const [addingAccount, setAddingAccount] = useState(false);
@@ -309,6 +318,14 @@ export default function BankPayoutForm({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (isSanctionsErrorCode(data.code)) {
+          setSanctionsBlock({
+            code: data.code,
+            message: typeof data.error === "string" ? data.error : undefined,
+          });
+          setStep("form");
+          return;
+        }
         setError(data.error ?? "Couldn't start the payout.");
         setStep("form");
         return;
@@ -923,6 +940,12 @@ export default function BankPayoutForm({
           </div>,
           document.body
         )}
+
+      <SanctionsErrorDialog
+        code={sanctionsBlock?.code ?? null}
+        message={sanctionsBlock?.message}
+        onClose={() => setSanctionsBlock(null)}
+      />
     </>
   );
 }

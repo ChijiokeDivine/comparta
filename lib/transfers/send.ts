@@ -47,6 +47,10 @@ import { touchContactLastPaid } from "@/lib/contacts/service";
 import { executeOutgoingPaymentSavingsRules } from "@/lib/savings/sweep";
 import { handlePayrollTransactionResolved } from "@/lib/payroll/completion";
 import { getNetworkProfile, resolveAppNetwork } from "@/lib/config/network";
+import {
+  assertAddressNotSanctioned,
+  SanctionsScreeningError,
+} from "@/lib/sanctions/screen";
 import type { Chain, LedgerReferenceType, OnchainTransaction, Prisma } from "@/app/generated/prisma/client";
 
 export class SendPaymentError extends Error {
@@ -59,6 +63,8 @@ export class SendPaymentError extends Error {
 export type SendErrorCode =
   | "INVALID_RECIPIENT"
   | "SELF_SEND"
+  | "SANCTIONED"
+  | "SCREENING_UNAVAILABLE"
   | "INVALID_AMOUNT"
   | "INSUFFICIENT_BALANCE"
   | "PROVIDER_ERROR"
@@ -142,6 +148,18 @@ export async function sendPayment(input: SendPaymentInput): Promise<SendPaymentR
   // 2. Reject self-send.
   if (resolved.orgId && resolved.orgId === input.orgId) {
     throw new SendPaymentError("You can't send a payment to yourself.", "SELF_SEND");
+  }
+
+  // 2b. Sanctions screening on the resolved destination wallet. Runs before
+  // any balance check, write-ahead row, or Circle submission so a blocked
+  // recipient never moves money or leaves a dangling transaction.
+  try {
+    await assertAddressNotSanctioned(resolved.address);
+  } catch (err) {
+    if (err instanceof SanctionsScreeningError) {
+      throw new SendPaymentError(err.message, err.code);
+    }
+    throw err;
   }
 
   // 3. Validate amount.

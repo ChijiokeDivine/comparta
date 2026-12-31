@@ -53,6 +53,10 @@ import {
   getUnifiedBalance,
 } from "@/lib/circle/unifiedBalance";
 import { toSmallestUnit, toDecimalString } from "@/lib/circle/amount";
+import {
+  assertAddressNotSanctioned,
+  SanctionsScreeningError,
+} from "@/lib/sanctions/screen";
 import type { Chain, LedgerReferenceType, OnchainTransaction } from "@/app/generated/prisma/client";
 
 export class SendUnifiedPaymentError extends Error {
@@ -64,6 +68,8 @@ export class SendUnifiedPaymentError extends Error {
 
 export type SendUnifiedErrorCode =
   | "INVALID_ADDRESS"
+  | "SANCTIONED"
+  | "SCREENING_UNAVAILABLE"
   | "UNSUPPORTED_CHAIN"
   | "INVALID_AMOUNT"
   | "INSUFFICIENT_BALANCE"
@@ -117,6 +123,17 @@ export async function sendUnifiedBalancePayment(
   const toAddress = input.toAddress.trim();
   if (!toAddress) {
     throw new SendUnifiedPaymentError("A destination address is required.", "INVALID_ADDRESS");
+  }
+
+  // 1b. Sanctions screening on the raw destination wallet before any chain
+  // read, write-ahead row, or Circle spend.
+  try {
+    await assertAddressNotSanctioned(toAddress);
+  } catch (err) {
+    if (err instanceof SanctionsScreeningError) {
+      throw new SendUnifiedPaymentError(err.message, err.code);
+    }
+    throw err;
   }
 
   // 2. Validate amount.

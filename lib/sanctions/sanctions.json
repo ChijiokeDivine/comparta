@@ -1,0 +1,3 @@
+[
+  "function isSanctioned(address addr) view returns (bool)"
+]

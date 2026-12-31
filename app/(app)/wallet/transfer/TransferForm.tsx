@@ -43,6 +43,11 @@ import AmountWheelInput from "./_components/AmountWheelInput";
 import TransferTypeOptions, {
   type TransferType,
 } from "./_components/TransferTypeOptions";
+import SanctionsErrorDialog from "@/app/components/SanctionsErrorDialog";
+import {
+  isSanctionsErrorCode,
+  type SanctionsBlockCode,
+} from "@/lib/sanctions/shared";
 import { useFeedback } from "@/app/(app)/_components/FeedbackProvider";
 import type { Chain } from "@/app/generated/prisma/client";
 
@@ -345,6 +350,10 @@ export default function TransferForm({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sanctionsBlock, setSanctionsBlock] = useState<{
+    code: SanctionsBlockCode;
+    message?: string;
+  } | null>(null);
 
   const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
 
@@ -601,7 +610,17 @@ export default function TransferForm({
           }
         );
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error ?? "Transfer failed");
+        if (!res.ok) {
+          if (isSanctionsErrorCode(data.code)) {
+            setSanctionsBlock({
+              code: data.code,
+              message:
+                typeof data.error === "string" ? data.error : undefined,
+            });
+            return;
+          }
+          throw new Error(data.error ?? "Transfer failed");
+        }
       } else if (type === "bucket") {
         const res = await fetch("/api/ledger/transfer", {
           method: "POST",
@@ -1430,6 +1449,12 @@ export default function TransferForm({
           </label>
         </div>
       </Sheet>
+
+      <SanctionsErrorDialog
+        code={sanctionsBlock?.code ?? null}
+        message={sanctionsBlock?.message}
+        onClose={() => setSanctionsBlock(null)}
+      />
     </div>
   );
 }
