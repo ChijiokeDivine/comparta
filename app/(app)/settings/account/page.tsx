@@ -3,7 +3,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
-import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  ImageUp,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { useFeedback } from "@/app/(app)/_components/FeedbackProvider";
 import { getInitials } from "@/lib/ui/initials";
 import AvatarEditor from "../_components/AvatarEditor";
@@ -485,35 +493,48 @@ export default function AccountSettingsPage() {
                       type="button"
                       onClick={handleEditAvatar}
                       disabled={uploadingAvatar}
-                      className={secondaryButtonClass}
+                      aria-label="Edit photo"
+                      title="Edit photo"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E9F2] bg-white text-[#3E4A6B] transition-colors hover:bg-[#F7F8FB] hover:text-[#0B1E3F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A5CE6]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Edit photo
+                      <Pencil size={15} />
                     </button>
                   ) : null}
                   <button
                     type="button"
                     onClick={() => avatarInputRef.current?.click()}
                     disabled={uploadingAvatar}
-                    className={secondaryButtonClass}
+                    aria-label={
+                      uploadingAvatar
+                        ? "Uploading photo"
+                        : avatarUrl
+                          ? "Change photo"
+                          : "Upload photo"
+                    }
+                    title={
+                      uploadingAvatar
+                        ? "Uploading photo"
+                        : avatarUrl
+                          ? "Change photo"
+                          : "Upload photo"
+                    }
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E9F2] bg-white text-[#3E4A6B] transition-colors hover:bg-[#F7F8FB] hover:text-[#0B1E3F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A5CE6]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {uploadingAvatar ? (
-                      <>
-                        <ButtonSpinner />
-                        Uploading…
-                      </>
-                    ) : avatarUrl ? (
-                      "Change photo"
+                      <ButtonSpinner />
                     ) : (
-                      "Upload photo"
+                      <ImageUp size={15} />
                     )}
                   </button>
                   {avatarUrl && !uploadingAvatar ? (
                     <button
                       type="button"
                       onClick={handleRemoveAvatar}
-                      className="rounded-xl px-3 py-2 text-xs font-medium text-[#7C8CA6] transition-colors hover:text-red-600"
+                      aria-label="Remove photo"
+                      title="Remove photo"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E9F2] bg-white text-[#7C8CA6] transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 focus-visible:ring-offset-2"
                     >
-                      Remove
+                      <Trash2 size={15} />
                     </button>
                   ) : null}
                 </div>
