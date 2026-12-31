@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useFeedback } from "@/app/(app)/_components/FeedbackProvider";
 import { getInitials } from "@/lib/ui/initials";
+import AvatarEditor from "../_components/AvatarEditor";
 import {
   ButtonSpinner,
   FormMessage,
@@ -107,6 +108,11 @@ export default function AccountSettingsPage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [editor, setEditor] = useState<{
+    src: string;
+    objectUrl?: string;
+  } | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [savedName, setSavedName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -216,12 +222,13 @@ export default function AccountSettingsPage() {
     };
   }, []);
 
-  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
 
     setAvatarError(null);
+    setEditorError(null);
     if (!file.type.startsWith("image/")) {
       setAvatarError("Choose an image file.");
       return;
@@ -231,24 +238,55 @@ export default function AccountSettingsPage() {
       return;
     }
 
+    if (editor?.objectUrl) URL.revokeObjectURL(editor.objectUrl);
+    const objectUrl = URL.createObjectURL(file);
+    setEditor({ src: objectUrl, objectUrl });
+  }
+
+  function handleEditAvatar() {
+    if (!avatarUrl) return;
+    setAvatarError(null);
+    setEditorError(null);
+    setEditor({ src: avatarUrl });
+  }
+
+  function handleCloseEditor() {
+    if (uploadingAvatar) return;
+    if (editor?.objectUrl) URL.revokeObjectURL(editor.objectUrl);
+    setEditor(null);
+    setEditorError(null);
+  }
+
+  async function handleAvatarApply(blob: Blob) {
+    if (blob.size > 5 * 1024 * 1024) {
+      setEditorError("Image must be 5 MB or smaller.");
+      return;
+    }
     setUploadingAvatar(true);
+    setEditorError(null);
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append(
+        "file",
+        new File([blob], "avatar.jpg", { type: blob.type || "image/jpeg" })
+      );
       const res = await fetch("/api/auth/me/avatar", {
         method: "POST",
         body: formData,
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setAvatarError(data?.error ?? "Could not upload photo");
+        setEditorError(data?.error ?? "Could not upload photo");
         return;
       }
       const nextImage = data?.user?.image ?? null;
       setAvatarUrl(nextImage);
+      if (editor?.objectUrl) URL.revokeObjectURL(editor.objectUrl);
+      setEditor(null);
+      setEditorError(null);
       await updateSession({ image: nextImage }).catch(() => {});
     } catch {
-      setAvatarError("Could not upload photo");
+      setEditorError("Could not upload photo");
     } finally {
       setUploadingAvatar(false);
     }
@@ -408,6 +446,7 @@ export default function AccountSettingsPage() {
   if (loading) return <AccountSettingsSkeleton />;
 
   return (
+    <>
     <div>
       <SettingsPageHeader title="My account" />
 
@@ -441,6 +480,16 @@ export default function AccountSettingsPage() {
                   aria-label="Upload profile picture"
                 />
                 <div className="flex flex-wrap items-center gap-2">
+                  {avatarUrl ? (
+                    <button
+                      type="button"
+                      onClick={handleEditAvatar}
+                      disabled={uploadingAvatar}
+                      className={secondaryButtonClass}
+                    >
+                      Edit photo
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => avatarInputRef.current?.click()}
@@ -757,6 +806,17 @@ export default function AccountSettingsPage() {
         </SettingsSection>
       </SettingsStack>
     </div>
+    {editor ? (
+      <AvatarEditor
+        key={editor.src}
+        src={editor.src}
+        busy={uploadingAvatar}
+        error={editorError}
+        onCancel={handleCloseEditor}
+        onApply={handleAvatarApply}
+      />
+    ) : null}
+    </>
   );
 }
 

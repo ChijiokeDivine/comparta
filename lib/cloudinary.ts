@@ -64,6 +64,7 @@ export async function uploadCloudinaryAvatar(
   const publicId = avatarPublicId(userId);
   const params: Record<string, string> = {
     folder: AVATAR_FOLDER,
+    invalidate: "true",
     overwrite: "true",
     public_id: `user-${userId}`,
     timestamp,
@@ -81,6 +82,7 @@ export async function uploadCloudinaryAvatar(
   body.append("timestamp", timestamp);
   body.append("signature", signature);
   body.append("folder", params.folder);
+  body.append("invalidate", params.invalidate);
   body.append("overwrite", params.overwrite);
   body.append("public_id", params.public_id);
 
