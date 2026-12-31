@@ -1,6 +1,8 @@
 // app/(app)/wallet/transfer/page.tsx
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
+import { ArrowLeft } from "lucide-react";
 import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
 import { toDecimalString } from "@/lib/circle/amount";
@@ -49,18 +51,41 @@ export default async function NewTransferPage({
   const isBankTransfer = initialType === "bank";
 
   return (
-    <div className="mx-auto w-full max-w-lg space-y-6">
+    <div
+      className={
+        isBankTransfer
+          ? "mx-auto w-full max-w-lg space-y-6"
+          : "mx-auto w-full max-w-[1000px] pb-16 pt-2 sm:pt-4"
+      }
+    >
       {!isBankTransfer && (
-        <h1 className="text-xl font-semibold text-[#0B1E3F]">New transfer</h1>
+        <header>
+          <Link
+            href="/wallet"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7C8CA6] transition-colors hover:text-[#0B1E3F]"
+          >
+            <ArrowLeft size={14} />
+            Wallet
+          </Link>
+          <h1 className="mt-5 text-[26px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] sm:text-[30px]">
+            Move money
+          </h1>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-[#7C8CA6]">
+            Send USDC to a wallet, move between your buckets, or schedule a
+            transfer.
+          </p>
+        </header>
       )}
-      <TransferForm
-        buckets={buckets}
-        disabled={false}
-        canManage={canManage}
-        initialType={initialType}
-        initialTo={prefillTo}
-        initialFrom={prefillFrom}
-      />
+      <div className={isBankTransfer ? "" : "mt-10"}>
+        <TransferForm
+          buckets={buckets}
+          disabled={false}
+          canManage={canManage}
+          initialType={initialType}
+          initialTo={prefillTo}
+          initialFrom={prefillFrom}
+        />
+      </div>
     </div>
   );
 }

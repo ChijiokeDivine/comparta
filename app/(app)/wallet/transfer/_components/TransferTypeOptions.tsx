@@ -6,8 +6,8 @@
 "use client";
 
 import {
+  ArrowRight,
   ArrowRightLeft,
-  ChevronRight,
   Landmark,
   Repeat,
   Send,
@@ -28,18 +28,20 @@ export default function TransferTypeOptions({
   onChoose: (type: TransferType) => void;
 }) {
   return (
-    <div className="space-y-2.5">
+    <div className="grid gap-3 sm:grid-cols-2">
       <Option
         title="To someone"
         subtitle="@username or wallet address"
-        icon={<Send size={18} strokeWidth={1.9} />}
+        icon={<Send size={19} strokeWidth={1.9} />}
+        accent="blue"
         onClick={() => onChoose("wallet")}
         disabled={disabled}
       />
       <Option
         title="Between buckets"
         subtitle="Instant, free, internal"
-        icon={<ArrowRightLeft size={18} strokeWidth={1.9} />}
+        icon={<ArrowRightLeft size={19} strokeWidth={1.9} />}
+        accent="emerald"
         onClick={() => onChoose("bucket")}
         disabled={disabled || bucketCount < 2}
         hint={bucketCount < 2 ? "Create a second bucket first" : undefined}
@@ -48,7 +50,8 @@ export default function TransferTypeOptions({
         <Option
           title="On a schedule"
           subtitle="Repeating transfer"
-          icon={<Repeat size={18} strokeWidth={1.9} />}
+          icon={<Repeat size={19} strokeWidth={1.9} />}
+          accent="violet"
           onClick={() => onChoose("recurring")}
           disabled={disabled}
         />
@@ -57,7 +60,8 @@ export default function TransferTypeOptions({
         <Option
           title="To a Nigerian bank"
           subtitle="Cash out to naira"
-          icon={<Landmark size={18} strokeWidth={1.9} />}
+          icon={<Landmark size={19} strokeWidth={1.9} />}
+          accent="sky"
           onClick={() => onChoose("bank")}
           disabled={disabled}
         />
@@ -66,10 +70,18 @@ export default function TransferTypeOptions({
   );
 }
 
+const ACCENTS = {
+  blue: "bg-[#EEF2FF] text-[#2A5CE6]",
+  emerald: "bg-emerald-50 text-emerald-700",
+  violet: "bg-violet-50 text-violet-600",
+  sky: "bg-sky-50 text-sky-600",
+} as const;
+
 function Option({
   title,
   subtitle,
   icon,
+  accent,
   onClick,
   disabled,
   hint,
@@ -77,6 +89,7 @@ function Option({
   title: string;
   subtitle: string;
   icon: React.ReactNode;
+  accent: keyof typeof ACCENTS;
   onClick: () => void;
   disabled?: boolean;
   hint?: string;
@@ -86,18 +99,24 @@ function Option({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-3 rounded-2xl border border-[#E5E9F2] bg-white p-3.5 text-left transition-all hover:border-[#C7D6F5] hover:bg-[#FAFBFE] active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[#E5E9F2] disabled:hover:bg-white"
+      className="group flex min-h-[156px] w-full flex-col rounded-2xl border border-[#E5E9F2] bg-white p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C7D6F5] hover:bg-[#FAFBFE] hover:shadow-[0_14px_34px_-22px_rgba(11,30,63,0.32)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-[#E5E9F2] disabled:hover:bg-white disabled:hover:shadow-none"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B]">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-[#0B1E3F]">{title}</span>
-        <span className="block truncate text-xs text-[#7C8CA6]">
-          {hint ?? subtitle}
+      <span className="flex w-full items-center justify-between gap-3">
+        <span
+          className={`flex h-11 w-11 items-center justify-center rounded-2xl ${ACCENTS[accent]}`}
+        >
+          {icon}
+        </span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E9F2] text-[#A0AEC0] transition-all duration-200 group-hover:border-[#2A5CE6] group-hover:bg-[#2A5CE6] group-hover:text-white">
+          <ArrowRight size={14} />
         </span>
       </span>
-      <ChevronRight size={16} className="shrink-0 text-[#C4CDDB]" />
+      <span className="mt-6 block text-[15px] font-semibold tracking-[-0.01em] text-[#0B1E3F]">
+        {title}
+      </span>
+      <span className="mt-1 block text-xs leading-relaxed text-[#7C8CA6]">
+        {hint ?? subtitle}
+      </span>
     </button>
   );
 }

@@ -716,7 +716,11 @@ export default function TransferForm({
   // ── shell ──────────────────────────────────────────────────────────────
 
   return (
-    <div className="relative">
+    <div
+      className={`relative ${
+        step === "intent" ? "" : "mx-auto w-full max-w-[560px]"
+      }`}
+    >
       <style>{`
         @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
         @keyframes popIn {
@@ -735,40 +739,109 @@ export default function TransferForm({
       `}</style>
 
       {/* Step chrome */}
-      {step !== "success" && (
+      {step !== "success" && step !== "intent" && (
         <div className="mb-4 flex items-center justify-between">
           <div className="flex min-h-8 items-center">
-            {step !== "intent" && (
-              <button
-                type="button"
-                onClick={goBack}
-                disabled={submitting}
-                className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-[#3E4A6B] transition-colors hover:bg-[#F2F4F8] hover:text-[#0B1E3F] disabled:opacity-50"
-              >
-                <ArrowLeft size={16} /> Back
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={goBack}
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-[#3E4A6B] transition-colors hover:bg-[#F2F4F8] hover:text-[#0B1E3F] disabled:opacity-50"
+            >
+              <ArrowLeft size={16} /> Back
+            </button>
           </div>
-
         </div>
       )}
 
       {/* ── intent ─────────────────────────────────────────────────────── */}
       {step === "intent" && (
-        <div className="space-y-4 animate-[fadeIn_.2s_ease]">
-          <div>
-            <h2 className="text-lg font-semibold text-[#0B1E3F]">
-              What are you moving?
+        <div className="animate-[fadeIn_.2s_ease]">
+          <div className="mb-6">
+            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#7C8CA6]">
+              New transfer
+            </p>
+            <h2 className="mt-2 text-xl font-medium tracking-[-0.02em] text-[#0B1E3F]">
+              How would you like to move it?
             </h2>
-            
           </div>
 
-          <TransferTypeOptions
-            bucketCount={buckets.length}
-            canManage={canManage}
-            disabled={disabled}
-            onChoose={chooseType}
-          />
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+            <TransferTypeOptions
+              bucketCount={buckets.length}
+              canManage={canManage}
+              disabled={disabled}
+              onChoose={chooseType}
+            />
+
+            <aside className="space-y-4">
+              <div className="rounded-2xl border border-[#E5E9F2] bg-white p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-medium text-[#0B1E3F]">
+                    Your buckets
+                  </h3>
+                  <span className="rounded-full bg-[#F2F4F8] px-2.5 py-1 text-[11px] font-medium text-[#7C8CA6]">
+                    {buckets.length}
+                  </span>
+                </div>
+
+                {buckets.length > 0 ? (
+                  <ul className="mt-4 divide-y divide-[#F2F4F8]">
+                    {buckets.slice(0, 4).map((b) => (
+                      <li
+                        key={b.id}
+                        className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
+                      >
+                        <span className="truncate text-sm text-[#3E4A6B]">
+                          {b.name}
+                        </span>
+                        <span className="shrink-0 text-sm font-medium tabular-nums text-[#0B1E3F]">
+                          {b.balance}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-4 text-sm text-[#7C8CA6]">
+                    No buckets yet.
+                  </p>
+                )}
+
+                {buckets.length > 4 && (
+                  <p className="mt-3 text-[11px] text-[#7C8CA6]">
+                    + {buckets.length - 4} more
+                  </p>
+                )}
+
+                <Link
+                  href="/buckets"
+                  className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#2A5CE6] transition-opacity hover:opacity-75"
+                >
+                  View all buckets <ArrowRight size={13} />
+                </Link>
+              </div>
+
+              <div className="rounded-2xl border border-[#E5E9F2] bg-white p-6">
+                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#7C8CA6]">
+                  Good to know
+                </p>
+                <ul className="mt-4 space-y-3 text-xs leading-relaxed text-[#3E4A6B]">
+                  <li className="flex gap-2.5">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2A5CE6]" />
+                    Wallet sends go straight to the recipient.
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2A5CE6]" />
+                    Bucket moves are instant and free.
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2A5CE6]" />
+                    You&apos;ll review every detail before sending.
+                  </li>
+                </ul>
+              </div>
+            </aside>
+          </div>
         </div>
       )}
 
