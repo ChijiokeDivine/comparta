@@ -46,21 +46,13 @@ export default async function NewTransferPage({
         ? "wallet"
         : undefined;
 
-  const isBankMobile = initialType === "bank";
+  const isBankTransfer = initialType === "bank";
 
   return (
-    <div
-      className={`mx-auto w-full max-w-lg ${
-        isBankMobile ? "md:space-y-6" : "space-y-6"
-      }`}
-    >
-      <h1
-        className={`text-xl font-semibold text-[#0B1E3F] ${
-          isBankMobile ? "hidden md:block" : ""
-        }`}
-      >
-        New transfer
-      </h1>
+    <div className="mx-auto w-full max-w-lg space-y-6">
+      {!isBankTransfer && (
+        <h1 className="text-xl font-semibold text-[#0B1E3F]">New transfer</h1>
+      )}
       <TransferForm
         buckets={buckets}
         disabled={false}

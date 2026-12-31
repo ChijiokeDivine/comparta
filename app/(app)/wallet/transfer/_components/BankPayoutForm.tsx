@@ -9,6 +9,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -72,8 +73,6 @@ interface Order {
 
 type Step = "form" | "review" | "success";
 
-const QUICK_AMOUNTS = [10, 25, 50, 100];
-
 function sanitizeAmount(value: string): string {
   return value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
 }
@@ -84,7 +83,6 @@ export default function BankPayoutForm({
   sourceChain,
   chainLabel,
   onchainBalance,
-  mobileClean = false,
 }: {
   buckets: Bucket[];
   disabled: boolean;
@@ -97,8 +95,6 @@ export default function BankPayoutForm({
   sourceChain?: string;
   chainLabel?: string;
   onchainBalance?: string;
-  /** Mobile-only clean layout for the bank transfer page. Desktop is unchanged. */
-  mobileClean?: boolean;
 }) {
   const router = useRouter();
   const usesPlainBalance = isPajPlainBalanceChain(sourceChain);
@@ -128,7 +124,7 @@ export default function BankPayoutForm({
   const [accountNumber, setAccountNumber] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [mobilePicker, setMobilePicker] = useState<"to" | "from" | null>(null);
+  const [picker, setPicker] = useState<"to" | "from" | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
@@ -194,17 +190,23 @@ export default function BankPayoutForm({
   }, []);
 
   useEffect(() => {
-    if (!mobilePicker) return;
+    if (!picker) return;
+    const previousOverflow = document.body.style.overflow;
+    // Capture Escape so it closes only the picker and never the parent
+    // OfframpModal or the browser sheet behind it.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobilePicker(null);
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPicker(null);
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey, true);
+      document.body.style.overflow = previousOverflow;
     };
-  }, [mobilePicker]);
+  }, [picker]);
 
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId) ?? null;
   const amountNumber = Number(amount);
@@ -341,7 +343,7 @@ export default function BankPayoutForm({
 
   if (loadError || !availability?.available) {
     return (
-      <div className="rounded-xl border border-[#E5E9F2] bg-[#FAF9F6] px-4 py-5 text-center">
+      <div className="rounded-2xl border border-[#E5E9F2] bg-[#FAF9F6] px-4 py-5 text-center">
         <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#7C8CA6]">
           <Landmark size={18} />
         </div>
@@ -354,8 +356,8 @@ export default function BankPayoutForm({
 
   if (step === "success" && order) {
     return (
-      <div className="space-y-4">
-        <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-5 text-center">
+      <div className="space-y-5">
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-5 text-center">
           <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-white text-emerald-600">
             <CheckCircle2 size={22} />
           </div>
@@ -369,7 +371,7 @@ export default function BankPayoutForm({
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#E5E9F2] p-4 space-y-2 text-sm">
+        <div className="space-y-2 rounded-2xl border border-[#E5E9F2] bg-white p-5 text-sm">
           <div className="flex items-center justify-between gap-3">
             <span className="text-[#7C8CA6]">To</span>
             <span className="text-right font-semibold text-[#0B1E3F]">
@@ -420,7 +422,7 @@ export default function BankPayoutForm({
 
   if (step === "review" && selectedAccount) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <button
           type="button"
           onClick={() => setStep("form")}
@@ -430,7 +432,7 @@ export default function BankPayoutForm({
           <ChevronLeft size={14} /> Back
         </button>
 
-        <div className="rounded-xl border border-[#E5E9F2] p-4 space-y-3">
+        <div className="space-y-3 rounded-2xl border border-[#E5E9F2] bg-white p-5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B]">
               <Landmark size={16} strokeWidth={1.9} />
@@ -477,7 +479,7 @@ export default function BankPayoutForm({
         </div>
 
         {memo.trim() && (
-          <p className="rounded-xl border border-[#E5E9F2] px-4 py-3 text-xs text-[#3E4A6B]">
+          <p className="rounded-2xl border border-[#E5E9F2] bg-white px-4 py-3 text-xs text-[#3E4A6B]">
             <span className="font-semibold text-[#0B1E3F]">Note:</span>{" "}
             {memo.trim()}
           </p>
@@ -515,125 +517,54 @@ export default function BankPayoutForm({
 
   return (
     <>
-      <form
-        onSubmit={handleReview}
-        className={`space-y-5 ${mobileClean ? "max-md:space-y-7" : ""}`}
-      >
+      <form onSubmit={handleReview} className="space-y-6">
         {error && (
           <div
-            className={`rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700 ${
-              mobileClean ? "max-md:rounded-2xl" : ""
-            }`}
+            className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700"
             role="alert"
           >
             {error}
           </div>
         )}
 
-        <div
-          className={
-            mobileClean
-              ? "space-y-5 max-md:space-y-0 max-md:divide-y max-md:divide-[#F2F4F8] max-md:rounded-2xl max-md:border max-md:border-[#E5E9F2] max-md:bg-white max-md:px-5 max-md:py-1"
-              : "space-y-5"
-          }
-        >
-          <div
-            className={`space-y-2 ${
-              mobileClean ? "max-md:space-y-3 max-md:py-5" : ""
-            }`}
-          >
-            <label
-              className={`block text-sm font-semibold text-[#0B1E3F] ${
-                mobileClean
-                  ? "max-md:text-[11px] max-md:font-medium max-md:text-[#7C8CA6]"
-                  : ""
-              }`}
-            >
+        <div className="divide-y divide-[#F2F4F8] rounded-2xl border border-[#E5E9F2] bg-white px-5 py-1 md:px-6">
+          {/* Pay to */}
+          <div className="space-y-3 py-5">
+            <label className="block text-[11px] font-medium text-[#7C8CA6]">
               Pay to
             </label>
 
-            {accounts.length > 0 && (
-              <>
-                <div
-                  className={`space-y-2 ${mobileClean ? "max-md:hidden" : ""}`}
-                >
-                  {accounts.map((account) => {
-                    const active = selectedAccountId === account.id;
-                    return (
-                      <button
-                        key={account.id}
-                        type="button"
-                        onClick={() => setSelectedAccountId(account.id)}
-                        disabled={disabled}
-                        className={`w-full flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors disabled:opacity-50 ${
-                          active
-                            ? "border-[#2A5CE6] bg-[#F7FAFF]"
-                            : "border-[#E5E9F2] bg-white hover:bg-[#F7F8FB]"
-                        }`}
-                      >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B]">
-                          <Landmark size={16} strokeWidth={1.9} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-[#0B1E3F]">
-                            {account.accountName}
-                          </span>
-                          <span className="block truncate text-[11px] text-[#7C8CA6]">
-                            {account.bankName} ·{" "}
-                            {maskAccountNumber(account.accountNumber)}
-                          </span>
-                        </span>
-                        {active && (
-                          <Check
-                            size={16}
-                            strokeWidth={3}
-                            className="shrink-0 text-[#3E4A6B]"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {mobileClean && !addingAccount && (
-                  <button
-                    type="button"
-                    onClick={() => setMobilePicker("to")}
-                    disabled={disabled}
-                    aria-haspopup="dialog"
-                    className="flex w-full items-center gap-3 text-left transition-opacity active:opacity-70 disabled:opacity-50 md:hidden"
-                  >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B]">
-                      <Landmark size={16} strokeWidth={1.9} />
+            {accounts.length > 0 && !addingAccount && (
+              <button
+                type="button"
+                onClick={() => setPicker("to")}
+                disabled={disabled}
+                aria-haspopup="dialog"
+                className="flex w-full items-center gap-3 text-left transition-opacity hover:opacity-80 active:opacity-70 disabled:opacity-50"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F4F8] text-[#3E4A6B]">
+                  <Landmark size={16} strokeWidth={1.9} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-[#0B1E3F]">
+                    {selectedAccount?.accountName ?? "Choose bank account"}
+                  </span>
+                  {selectedAccount && (
+                    <span className="mt-0.5 block truncate text-[11px] text-[#7C8CA6]">
+                      {selectedAccount.bankName} ·{" "}
+                      {maskAccountNumber(selectedAccount.accountNumber)}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-[#0B1E3F]">
-                        {selectedAccount?.accountName ?? "Choose bank account"}
-                      </span>
-                      {selectedAccount && (
-                        <span className="mt-0.5 block truncate text-[11px] text-[#7C8CA6]">
-                          {selectedAccount.bankName} ·{" "}
-                          {maskAccountNumber(selectedAccount.accountNumber)}
-                        </span>
-                      )}
-                    </span>
-                    <ChevronDown
-                      size={16}
-                      className="shrink-0 text-[#A0AEC0]"
-                    />
-                  </button>
-                )}
-              </>
+                  )}
+                </span>
+                <ChevronDown
+                  size={16}
+                  className="shrink-0 text-[#A0AEC0]"
+                />
+              </button>
             )}
 
             {addingAccount ? (
-              <div
-                className={`rounded-xl border border-[#E5E9F2] p-4 space-y-3 ${
-                  mobileClean
-                    ? "max-md:space-y-4 max-md:rounded-none max-md:border-0 max-md:p-0"
-                    : ""
-                }`}
-              >
+              <div className="space-y-4">
                 <p className="text-xs font-semibold text-[#0B1E3F]">
                   New bank account
                 </p>
@@ -697,53 +628,33 @@ export default function BankPayoutForm({
                   )}
                 </div>
               </div>
-            ) : (
+            ) : accounts.length === 0 ? (
               <button
                 type="button"
                 onClick={() => setAddingAccount(true)}
                 disabled={disabled}
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold text-[#2A5CE6] hover:underline disabled:opacity-50 ${
-                  mobileClean ? "max-md:hidden" : ""
-                }`}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2A5CE6] hover:underline disabled:opacity-50"
               >
                 <Plus size={13} /> Add a bank account
               </button>
-            )}
+            ) : null}
           </div>
 
-          <div className={mobileClean ? "max-md:py-5" : ""}>
+          {/* Amount */}
+          <div className="py-5">
             <label
               htmlFor="payout-amount"
-              className={`block text-sm font-semibold text-[#0B1E3F] mb-2 ${
-                mobileClean
-                  ? "max-md:mb-0 max-md:text-center max-md:text-[11px] max-md:font-medium max-md:text-[#7C8CA6]"
-                  : ""
-              }`}
+              className="block text-center text-[11px] font-medium text-[#7C8CA6]"
             >
-              {mobileClean ? (
-                <>
-                  <span className="md:hidden">You send</span>
-                  <span className="hidden md:inline">Amount (USDC)</span>
-                </>
-              ) : (
-                "Amount (USDC)"
-              )}
+              You send
             </label>
-            <div
-              className={
-                mobileClean
-                  ? "max-md:mt-3 max-md:flex max-md:items-center max-md:justify-center max-md:gap-2"
-                  : ""
-              }
-            >
-              {mobileClean && (
-                <span
-                  aria-hidden="true"
-                  className="text-2xl font-light text-[#C4CDDB] md:hidden"
-                >
-                  $
-                </span>
-              )}
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <span
+                aria-hidden="true"
+                className="text-2xl font-light text-[#C4CDDB]"
+              >
+                $
+              </span>
               <input
                 id="payout-amount"
                 type="text"
@@ -752,89 +663,27 @@ export default function BankPayoutForm({
                 onChange={(e) => setAmount(sanitizeAmount(e.target.value))}
                 disabled={disabled}
                 placeholder="0.00"
-                className={`w-full px-4 py-3 rounded-xl border border-[#E5E9F2] text-[#0B1E3F] focus:border-[#2A5CE6] text-sm md:text-base disabled:opacity-50 ${
-                  mobileClean
-                    ? "max-md:w-[min(190px,55vw)] max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:py-0 max-md:text-center max-md:text-[36px] max-md:font-medium max-md:leading-none max-md:tracking-[-0.03em] max-md:placeholder:text-[#D8DEE9] max-md:focus:outline-none"
-                    : ""
-                }`}
+                className="w-[min(200px,55vw)] border-0 bg-transparent px-0 py-0 text-center text-[36px] font-medium leading-none tracking-[-0.03em] text-[#0B1E3F] placeholder:text-[#D8DEE9] focus:outline-none disabled:opacity-50"
               />
-              {mobileClean && (
-                <span className="text-xs font-semibold text-[#7C8CA6] md:hidden">
-                  USDC
-                </span>
-              )}
+              <span className="text-xs font-semibold text-[#7C8CA6]">
+                USDC
+              </span>
             </div>
-            <div
-              className={`mt-2 flex flex-wrap gap-1.5 ${
-                mobileClean ? "max-md:hidden" : ""
-              }`}
-            >
-              {QUICK_AMOUNTS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setAmount(String(value))}
-                  disabled={disabled}
-                  className="rounded-full border border-[#E5E9F2] bg-white px-3 py-1 text-[11px] font-semibold text-[#3E4A6B] hover:border-[#2A5CE6] hover:text-[#2A5CE6] transition-colors disabled:opacity-50"
-                >
-                  {value} USDC
-                </button>
-              ))}
-            </div>
-            <div
-              className={`mt-3 rounded-xl border border-[#E5EEFF] bg-[#F7FAFF] p-4 ${
-                mobileClean
-                  ? "max-md:mt-4 max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:text-center"
-                  : ""
-              }`}
-            >
-              <div
-                className={`flex items-baseline justify-between gap-3 ${
-                  mobileClean
-                    ? "max-md:items-center max-md:justify-center max-md:gap-1.5"
-                    : ""
-                }`}
-              >
-                <span
-                  className={`text-xs text-[#3E4A6B] ${
-                    mobileClean ? "max-md:text-[#7C8CA6]" : ""
-                  }`}
-                >
-                  They receive
-                </span>
-                <span
-                  className={`text-base font-semibold text-[#0B1E3F] tabular-nums ${
-                    mobileClean ? "max-md:text-sm" : ""
-                  }`}
-                >
+            <div className="mt-4 text-center">
+              <div className="flex items-center justify-center gap-1.5">
+                <span className="text-xs text-[#7C8CA6]">They receive</span>
+                <span className="text-sm font-semibold text-[#0B1E3F] tabular-nums">
                   {formatNaira(fiatEstimate ?? 0)}
                 </span>
               </div>
               {offRampRate !== null && (
                 <p className="mt-1 text-[11px] text-[#7C8CA6]">
-                  {mobileClean ? (
-                    <>
-                      <span className="md:hidden">
-                        1 USDC ≈ {formatNaira(offRampRate)}
-                      </span>
-                      <span className="hidden md:inline">
-                        Rate: 1 USDC ≈ {formatNaira(offRampRate)}
-                      </span>
-                    </>
-                  ) : (
-                    <>Rate: 1 USDC ≈ {formatNaira(offRampRate)}</>
-                  )}
+                  1 USDC ≈ {formatNaira(offRampRate)}
                 </p>
               )}
             </div>
             {insufficient && (
-              <p
-                className={`mt-2 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700 ${
-                  mobileClean
-                    ? "max-md:mt-4 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-center"
-                    : ""
-                }`}
-              >
+              <p className="mt-4 text-center text-xs font-medium text-amber-700">
                 {usesPlainBalance ? (
                   <>
                     Your {plainChainLabel} balance is {availableBalanceString}{" "}
@@ -851,15 +700,16 @@ export default function BankPayoutForm({
             )}
           </div>
 
-          <div className={mobileClean ? "max-md:py-5" : ""}>
+          {/* Pay from */}
+          <div className="py-5">
             {usesPlainBalance ? (
               <div>
-                <p className="block text-sm font-semibold text-[#0B1E3F] mb-2">
+                <p className="mb-3 block text-[11px] font-medium text-[#7C8CA6]">
                   Pay from
                 </p>
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E9F2] px-4 py-3">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-medium text-[#0B1E3F]">
-                    {plainChainLabel} onchain balance
+                    {plainChainLabel} balance
                   </span>
                   <span className="text-sm font-semibold text-[#0B1E3F] tabular-nums">
                     {availableBalanceString} USDC
@@ -872,63 +722,40 @@ export default function BankPayoutForm({
               </div>
             ) : (
               <div>
-                <label
-                  htmlFor="payout-bucket"
-                  className={`block text-sm font-semibold text-[#0B1E3F] mb-2 ${
-                    mobileClean
-                      ? "max-md:mb-2 max-md:text-[11px] max-md:font-medium max-md:text-[#7C8CA6]"
-                      : ""
-                  }`}
-                >
+                <p className="mb-3 block text-[11px] font-medium text-[#7C8CA6]">
                   Pay from
-                </label>
-                {mobileClean && (
-                  <button
-                    type="button"
-                    onClick={() => setMobilePicker("from")}
-                    disabled={disabled}
-                    aria-haspopup="dialog"
-                    className="flex w-full items-center justify-between gap-3 text-left transition-opacity active:opacity-70 disabled:opacity-50 md:hidden"
-                  >
-                    <span className="min-w-0 truncate text-sm font-medium text-[#0B1E3F]">
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPicker("from")}
+                  disabled={disabled || buckets.length === 0}
+                  aria-haspopup="dialog"
+                  className="flex w-full items-center justify-between gap-3 text-left transition-opacity hover:opacity-80 active:opacity-70 disabled:opacity-50"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-[#0B1E3F]">
                       {fromBucket?.name ?? "Choose bucket"}
                     </span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-sm text-[#7C8CA6] tabular-nums">
-                      {fromBucket?.balance ?? "0"} USDC
-                      <ChevronDown
-                        size={16}
-                        className="text-[#A0AEC0]"
-                      />
+                    <span className="mt-0.5 block text-[11px] text-[#7C8CA6]">
+                      Available balance
                     </span>
-                  </button>
-                )}
-                <div className={mobileClean ? "max-md:hidden" : ""}>
-                  <select
-                    id="payout-bucket"
-                    value={fromLedgerAccountId}
-                    onChange={(e) => setFromLedgerAccountId(e.target.value)}
-                    disabled={disabled}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E9F2] text-[#0B1E3F] focus:border-[#2A5CE6] text-sm md:text-base disabled:opacity-50"
-                  >
-                    {buckets.map((bucket) => (
-                      <option key={bucket.id} value={bucket.id}>
-                        {bucket.name} · {bucket.balance} USDC
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5 text-sm text-[#7C8CA6] tabular-nums">
+                    {fromBucket?.balance ?? "0"} USDC
+                    <ChevronDown
+                      size={16}
+                      className="text-[#A0AEC0]"
+                    />
+                  </span>
+                </button>
               </div>
             )}
           </div>
 
-          <div className={mobileClean ? "max-md:py-5" : ""}>
-            <label
-              htmlFor="payout-memo"
-              className={`block text-sm font-semibold text-[#0B1E3F] mb-2 ${
-                mobileClean ? "max-md:sr-only" : ""
-              }`}
-            >
-              Note <span className="font-normal text-[#7C8CA6]">(optional)</span>
+          {/* Note */}
+          <div className="py-4">
+            <label htmlFor="payout-memo" className="sr-only">
+              Note (optional)
             </label>
             <input
               id="payout-memo"
@@ -937,12 +764,8 @@ export default function BankPayoutForm({
               onChange={(e) => setMemo(e.target.value)}
               disabled={disabled}
               maxLength={500}
-              placeholder={mobileClean ? "Add a note (optional)" : undefined}
-              className={`w-full px-4 py-3 rounded-xl border border-[#E5E9F2] text-[#0B1E3F] focus:border-[#2A5CE6] text-sm md:text-base disabled:opacity-50 ${
-                mobileClean
-                  ? "placeholder:text-transparent max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:py-0 max-md:placeholder:text-[#A0AEC0] max-md:focus:outline-none"
-                  : ""
-              }`}
+              placeholder="Add a note (optional)"
+              className="w-full border-0 bg-transparent px-0 py-0 text-sm text-[#0B1E3F] placeholder:text-[#A0AEC0] focus:outline-none disabled:opacity-50"
             />
           </div>
         </div>
@@ -950,9 +773,7 @@ export default function BankPayoutForm({
         <button
           type="submit"
           disabled={disabled || !selectedAccountId || !validAmount || insufficient}
-          className={`btn-3d w-full disabled:opacity-60 ${
-            mobileClean ? "max-md:h-[52px] max-md:rounded-2xl" : ""
-          }`}
+          className="btn-3d h-[52px] w-full rounded-2xl disabled:opacity-60"
           style={
             {
               "--btn-bg": "#2A5CE6",
@@ -967,51 +788,98 @@ export default function BankPayoutForm({
         </button>
       </form>
 
-      {mobileClean && mobilePicker && (
-        <div
-          className="fixed inset-0 z-[120] md:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label={mobilePicker === "from" ? "Pay from" : "Pay to"}
-        >
-          <button
-            type="button"
-            aria-label="Close"
-            tabIndex={-1}
-            onClick={() => setMobilePicker(null)}
-            className="absolute inset-0 bg-[#0B1E3F]/40 backdrop-blur-[2px]"
-          />
-          <div className="absolute inset-x-0 bottom-0 max-h-[82svh] overflow-y-auto rounded-t-3xl bg-white pb-[max(16px,env(safe-area-inset-bottom))] shadow-[0_-20px_60px_-15px_rgba(11,30,63,0.3)]">
-            <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-[#D8DEE9]" />
-            <div className="flex items-center justify-between px-5 pb-1 pt-3">
-              <h2 className="text-base font-semibold text-[#0B1E3F]">
-                {mobilePicker === "from" ? "Pay from" : "Pay to"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setMobilePicker(null)}
-                aria-label="Close"
-                className="-mr-1.5 rounded-full p-2 text-[#7C8CA6]"
-              >
-                <X size={18} />
-              </button>
-            </div>
+      {picker &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[10000] flex items-end justify-center md:items-center md:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={picker === "from" ? "Pay from" : "Pay to"}
+          >
+            <button
+              type="button"
+              aria-label="Close"
+              tabIndex={-1}
+              onClick={() => setPicker(null)}
+              className="absolute inset-0 cursor-default bg-[#0B1E3F]/40 backdrop-blur-[2px]"
+            />
+            <div className="relative flex max-h-[82svh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#E5E9F2] bg-white shadow-[0_-20px_60px_-15px_rgba(11,30,63,0.3)] md:max-h-[70vh] md:max-w-[420px] md:rounded-2xl md:shadow-[0_24px_80px_-20px_rgba(11,30,63,0.35)]">
+              <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[#D8DEE9] md:hidden" />
+              <div className="flex shrink-0 items-center justify-between px-5 pb-1 pt-3 md:pt-4">
+                <h2 className="text-base font-semibold text-[#0B1E3F]">
+                  {picker === "from" ? "Pay from" : "Pay to"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setPicker(null)}
+                  aria-label="Close"
+                  className="-mr-1.5 rounded-full p-2 text-[#7C8CA6] transition-colors hover:bg-[#F2F4F8] hover:text-[#0B1E3F]"
+                >
+                  <X size={18} />
+                </button>
+              </div>
 
-            <div className="px-5 pb-3 pt-1">
-              {mobilePicker === "from" ? (
-                buckets.length > 0 ? (
+              <div className="min-h-0 overflow-y-auto px-3 pb-[max(16px,env(safe-area-inset-bottom))] pt-1 md:pb-3">
+                {picker === "from" ? (
+                  buckets.length > 0 ? (
+                    <div className="divide-y divide-[#F2F4F8]">
+                      {buckets.map((bucket) => {
+                        const active = bucket.id === fromLedgerAccountId;
+                        return (
+                          <button
+                            key={bucket.id}
+                            type="button"
+                            autoFocus={active}
+                            onClick={() => {
+                              setFromLedgerAccountId(bucket.id);
+                              setPicker(null);
+                            }}
+                            className="flex w-full items-center justify-between gap-4 rounded-xl px-2 py-3.5 text-left transition-colors hover:bg-[#F7F8FB]"
+                          >
+                            <span className="min-w-0">
+                              <span
+                                className={`block truncate text-sm ${
+                                  active
+                                    ? "font-semibold text-[#0B1E3F]"
+                                    : "font-medium text-[#3E4A6B]"
+                                }`}
+                              >
+                                {bucket.name}
+                              </span>
+                              <span className="mt-0.5 block text-[11px] text-[#7C8CA6] tabular-nums">
+                                {bucket.balance} USDC
+                              </span>
+                            </span>
+                            {active && (
+                              <Check
+                                size={16}
+                                strokeWidth={2.6}
+                                className="shrink-0 text-[#2A5CE6]"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="py-6 text-center text-sm text-[#7C8CA6]">
+                      No buckets available.
+                    </p>
+                  )
+                ) : (
                   <div className="divide-y divide-[#F2F4F8]">
-                    {buckets.map((bucket) => {
-                      const active = bucket.id === fromLedgerAccountId;
+                    {accounts.map((account) => {
+                      const active = account.id === selectedAccountId;
                       return (
                         <button
-                          key={bucket.id}
+                          key={account.id}
                           type="button"
+                          autoFocus={active}
                           onClick={() => {
-                            setFromLedgerAccountId(bucket.id);
-                            setMobilePicker(null);
+                            setSelectedAccountId(account.id);
+                            setPicker(null);
                           }}
-                          className="flex w-full items-center justify-between gap-4 py-4 text-left"
+                          className="flex w-full items-center justify-between gap-4 rounded-xl px-2 py-3.5 text-left transition-colors hover:bg-[#F7F8FB]"
                         >
                           <span className="min-w-0">
                             <span
@@ -1021,10 +889,11 @@ export default function BankPayoutForm({
                                   : "font-medium text-[#3E4A6B]"
                               }`}
                             >
-                              {bucket.name}
+                              {account.accountName}
                             </span>
-                            <span className="mt-0.5 block text-[11px] text-[#7C8CA6] tabular-nums">
-                              {bucket.balance} USDC
+                            <span className="mt-0.5 block truncate text-[11px] text-[#7C8CA6]">
+                              {account.bankName} ·{" "}
+                              {maskAccountNumber(account.accountNumber)}
                             </span>
                           </span>
                           {active && (
@@ -1037,67 +906,23 @@ export default function BankPayoutForm({
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingAccount(true);
+                        setPicker(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-2 py-3.5 text-sm font-medium text-[#2A5CE6] transition-colors hover:bg-[#F7F8FB]"
+                    >
+                      <Plus size={16} /> Add bank account
+                    </button>
                   </div>
-                ) : (
-                  <p className="py-6 text-center text-sm text-[#7C8CA6]">
-                    No buckets available.
-                  </p>
-                )
-              ) : (
-                <div className="divide-y divide-[#F2F4F8]">
-                  {accounts.map((account) => {
-                    const active = account.id === selectedAccountId;
-                    return (
-                      <button
-                        key={account.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedAccountId(account.id);
-                          setMobilePicker(null);
-                        }}
-                        className="flex w-full items-center justify-between gap-4 py-4 text-left"
-                      >
-                        <span className="min-w-0">
-                          <span
-                            className={`block truncate text-sm ${
-                              active
-                                ? "font-semibold text-[#0B1E3F]"
-                                : "font-medium text-[#3E4A6B]"
-                            }`}
-                          >
-                            {account.accountName}
-                          </span>
-                          <span className="mt-0.5 block truncate text-[11px] text-[#7C8CA6]">
-                            {account.bankName} ·{" "}
-                            {maskAccountNumber(account.accountNumber)}
-                          </span>
-                        </span>
-                        {active && (
-                          <Check
-                            size={16}
-                            strokeWidth={2.6}
-                            className="shrink-0 text-[#2A5CE6]"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAddingAccount(true);
-                      setMobilePicker(null);
-                    }}
-                    className="flex w-full items-center gap-2 py-4 text-sm font-medium text-[#2A5CE6]"
-                  >
-                    <Plus size={16} /> Add bank account
-                  </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }

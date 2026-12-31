@@ -667,8 +667,8 @@ export default function TransferForm({
 
   if (type === "bank") {
     return (
-      <div className="space-y-7 md:space-y-4">
-        <div className="flex items-center gap-3 md:block">
+      <div className="space-y-5">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => {
@@ -677,16 +677,15 @@ export default function TransferForm({
               setStep("intent");
             }}
             aria-label="Back"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#3E4A6B] hover:text-[#0B1E3F] max-md:h-10 max-md:w-10 max-md:justify-center max-md:rounded-full max-md:border max-md:border-[#E5E9F2] max-md:bg-white max-md:p-0 max-md:transition-colors max-md:active:bg-[#F2F4F8]"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E9F2] bg-white text-[#3E4A6B] transition-colors hover:bg-[#F7F8FB] hover:text-[#0B1E3F] active:bg-[#F2F4F8]"
           >
             <ArrowLeft size={16} />
-            <span className="hidden md:inline">Back</span>
           </button>
-          <span className="text-lg font-semibold text-[#0B1E3F] md:hidden">
+          <h2 className="text-lg font-semibold text-[#0B1E3F] md:text-xl">
             Bank transfer
-          </span>
+          </h2>
         </div>
-        <BankPayoutForm buckets={buckets} disabled={disabled} mobileClean />
+        <BankPayoutForm buckets={buckets} disabled={disabled} />
       </div>
     );
   }
