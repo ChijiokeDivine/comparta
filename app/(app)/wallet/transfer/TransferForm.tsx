@@ -34,6 +34,10 @@ import {
   TRANSFER_DESTINATION_CHAINS,
   SETTLEMENT_CHAIN,
 } from "@/lib/config/clientChains";
+import {
+  PROFILE_NOISE_URL,
+  profileGradient,
+} from "@/lib/ui/profileGradient";
 import BankPayoutForm from "./_components/BankPayoutForm";
 import AmountWheelInput from "./_components/AmountWheelInput";
 import TransferTypeOptions, {
@@ -1295,18 +1299,28 @@ export default function TransferForm({
                           await resolveIdentifier(c.identifier);
                           setSheet(null);
                         }}
-                        className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-[#F7F8FB]"
+                        className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-[#F7F8FB]"
                       >
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium text-[#0B1E3F]">
-                            {c.displayName}
-                          </span>
-                          <span className="block truncate font-mono text-[11px] text-[#7C8CA6]">
-                            {c.identifier}
-                          </span>
+                        <span
+                          aria-hidden="true"
+                          className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full shadow-inner ring-1 ring-black/5"
+                          style={{
+                            background: profileGradient(
+                              `${c.id}:${c.identifier}`
+                            ),
+                          }}
+                        >
+                          <span
+                            className="pointer-events-none absolute inset-0 opacity-25"
+                            style={{
+                              backgroundImage: PROFILE_NOISE_URL,
+                              backgroundSize: "120px 120px",
+                              mixBlendMode: "overlay",
+                            }}
+                          />
                         </span>
-                        <span className="shrink-0 rounded-full bg-[#F2F4F8] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#7C8CA6]">
-                          {c.identifierType === "USERNAME" ? "User" : "Address"}
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#0B1E3F]">
+                          {c.displayName}
                         </span>
                       </button>
                     </li>

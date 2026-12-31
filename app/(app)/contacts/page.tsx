@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Pencil, Send as SendIcon } from "lucide-react";
+import {
+  PROFILE_NOISE_URL as NOISE_URL,
+  profileGradient,
+} from "@/lib/ui/profileGradient";
 
 interface Contact {
   id: string;
@@ -13,83 +17,6 @@ interface Contact {
   identifierType: "USERNAME" | "ADDRESS";
   notes: string | null;
   lastPaidAt: string | null;
-}
-
-/* ---------- Grain / noise ---------- */
-const NOISE_SVG = `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'>
-  <filter id='n'>
-    <feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/>
-    <feColorMatrix type='saturate' values='0'/>
-  </filter>
-  <rect width='100%' height='100%' filter='url(#n)'/>
-</svg>`;
-const NOISE_URL = `url("data:image/svg+xml,${encodeURIComponent(NOISE_SVG)}")`;
-
-/* ---------- Avatar gradient palettes ---------- */
-type Spot = [color: string, x: number, y: number, size: number];
-type Palette = { base: string; spots: Spot[] };
-
-const PALETTES: Palette[] = [
-  {
-    base: "#478BFF",
-    spots: [
-      ["#B5D7FF", 72, 76, 60],
-      ["#3272F0", 12, 12, 64],
-      ["#8AC0FF", 88, 20, 50],
-    ],
-  },
-  {
-    base: "#8062FF",
-    spots: [
-      ["#D4C2FF", 78, 78, 56],
-      ["#543CE0", 10, 10, 64],
-      ["#FFA3E2", 92, 16, 46],
-    ],
-  },
-  {
-    base: "#2AB88B",
-    spots: [
-      ["#99F5D0", 76, 78, 56],
-      ["#148260", 10, 10, 64],
-      ["#B9EE5A", 92, 16, 40],
-    ],
-  },
-  {
-    base: "#F5937A",
-    spots: [
-      ["#FF7A85", 10, 8, 58],
-      ["#FFD28A", 85, 34, 50],
-      ["#57D692", 20, 92, 58],
-      ["#6DA3FF", 94, 88, 46],
-    ],
-  },
-  {
-    base: "#76879E",
-    spots: [
-      ["#DCE4EF", 84, 14, 58],
-      ["#475569", 12, 86, 62],
-      ["#A8B6C8", 64, 62, 42],
-    ],
-  },
-];
-
-function hash(str: string) {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-  return h;
-}
-
-function paletteForContact(contact: Contact): Palette {
-  return PALETTES[hash(`${contact.id}:${contact.identifier}`) % PALETTES.length];
-}
-
-function paletteBackground(p: Palette) {
-  return [
-    ...p.spots.map(
-      ([c, x, y, s]) => `radial-gradient(circle at ${x}% ${y}%, ${c} 0%, transparent ${s}%)`
-    ),
-    p.base,
-  ].join(", ");
 }
 
 /* ---------- Helpers ---------- */
@@ -114,7 +41,7 @@ function formatLastPaid(value: string | null) {
 /* ---------- Card ---------- */
 function ContactCard({ contact }: { contact: Contact }) {
   const router = useRouter();
-  const palette = paletteForContact(contact);
+  const avatarGradient = profileGradient(`${contact.id}:${contact.identifier}`);
   const lastPaid = formatLastPaid(contact.lastPaidAt);
   const isAddress = contact.identifierType === "ADDRESS";
 
@@ -133,7 +60,7 @@ function ContactCard({ contact }: { contact: Contact }) {
         <div
           aria-hidden
           className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full ring-1 ring-black/5 shadow-inner"
-          style={{ background: paletteBackground(palette) }}
+          style={{ background: avatarGradient }}
         >
           <div
             className="pointer-events-none absolute inset-0 opacity-25 transition-opacity duration-200 group-hover:opacity-35"
