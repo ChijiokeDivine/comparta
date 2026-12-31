@@ -6,6 +6,7 @@
 
 import { pajRequest } from "./client";
 import type {
+  CreateKycLinkInput,
   CreateKycSessionInput,
   CreateOfframpOrderInput,
   CreateOnrampOrderInput,
@@ -13,6 +14,7 @@ import type {
   PajBank,
   PajBankAccount,
   PajKycCustomer,
+  PajKycLink,
   PajKycSession,
   PajPayment,
   PajRates,
@@ -107,6 +109,21 @@ export async function createPajKycSession(
   input: CreateKycSessionInput
 ): Promise<PajKycSession> {
   return pajRequest<PajKycSession>("/pub/v2/kyc/sessions", {
+    method: "POST",
+    body: input,
+  });
+}
+
+/**
+ * Creates a Paj Compliance hosted verification link. This is the only flow
+ * that lets someone who lost the phone on their BVN/NIN record verify with a
+ * different Nigerian number (the direct session API always codes the phone on
+ * the ID's record). Never log the returned URL.
+ */
+export async function createPajKycLink(
+  input: CreateKycLinkInput
+): Promise<PajKycLink> {
+  return pajRequest<PajKycLink>("/pub/v2/kyc/links", {
     method: "POST",
     body: input,
   });

@@ -14,8 +14,10 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { PajKycVerification } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { getEnv } from "@/lib/env";
 import { openSensitiveJson, sealSensitiveJson } from "@/lib/security/fieldCipher";
 import {
+  createPajKycLink,
   createPajKycSession,
   getPajKycCustomer,
   resendPajKycOtp as requestPajKycOtpResend,
@@ -23,6 +25,7 @@ import {
 } from "./api";
 import { PajApiError } from "./client";
 import { isPajConfigured } from "./config";
+import { buildPajKycCallbackUrl } from "./kycLink";
 import { ensurePajWebhookRegistered } from "./webhookConfig";
 import {
   PAJ_KYC_CONSENT_VERSION,
@@ -32,6 +35,7 @@ import {
   type PajKycView,
 } from "./kycTypes";
 import type {
+  PajKycLink,
   PajKycSession,
   PajKycWebhookPayload,
   PajKycWireStatus,
@@ -257,7 +261,10 @@ async function applyResult(
   });
 }
 
-function mapUpstreamError(err: PajApiError, context: "start" | "verify" | "resend" | "sync"): PajKycError {
+function mapUpstreamError(
+  err: PajApiError,
+  context: "start" | "verify" | "resend" | "sync" | "link"
+): PajKycError {
   // Log only the HTTP status: request bodies/responses on these endpoints
   // may relate to the person's BVN/NIN or OTP and must never be logged.
   console.warn(`[paj/kyc] ${context} upstream request failed`, { status: err.status });
@@ -294,6 +301,13 @@ function mapUpstreamError(err: PajApiError, context: "start" | "verify" | "resen
           "That verification session expired. Start a new verification.",
           400,
           "KYC_SESSION_EXPIRED"
+        );
+      }
+      if (context === "link") {
+        return new PajKycError(
+          "We couldn't open the phone-number change page. Please try again.",
+          400,
+          "KYC_LINK_INVALID"
         );
       }
       return new PajKycError(
@@ -393,6 +407,77 @@ export async function startPajKycVerification(input: {
 
   const updated = await applyResult(consented, result, { consentAccepted: true });
   return toPajKycView(updated);
+}
+
+export interface PajKycPhoneChangeLink {
+  url: string;
+  expiresAt: string;
+}
+
+/**
+ * Creates a Paj Compliance hosted verification link so a user can finish KYC
+ * with a different Nigerian phone number when they no longer have access to
+ * the phone on their BVN/NIN record. The direct session API always sends the
+ * code to the phone on the ID's record and accepts no phone override; Paj's
+ * hosted page handles the alternate number (plus name/DOB confirmation).
+ *
+ * The returned URL is single-use and sensitive: never log or persist it.
+ */
+export async function createPajKycPhoneChangeLink(input: {
+  userId: string;
+  returnTo?: string | null;
+}): Promise<PajKycPhoneChangeLink> {
+  if (!isPajConfigured()) {
+    throw new PajKycError(
+      "Bank verification isn't available right now.",
+      503,
+      "NOT_CONFIGURED"
+    );
+  }
+
+  const callbackUrl = buildPajKycCallbackUrl(
+    getEnv().NEXTAUTH_URL,
+    input.returnTo
+  );
+  if (!callbackUrl) {
+    throw new PajKycError(
+      "Changing your phone number during verification is only available on the live site.",
+      503,
+      "KYC_LINK_UNAVAILABLE"
+    );
+  }
+
+  const row = await ensureKycRow(input.userId);
+  if (row.status === "VERIFIED") {
+    throw new PajKycError(
+      "Your identity is already verified.",
+      409,
+      "KYC_ALREADY_VERIFIED"
+    );
+  }
+
+  await ensurePajWebhookRegistered();
+
+  let link: PajKycLink;
+  try {
+    link = await createPajKycLink({
+      externalUserId: row.externalUserId,
+      callbackUrl,
+    });
+  } catch (err) {
+    if (err instanceof PajApiError) throw mapUpstreamError(err, "link");
+    throw err;
+  }
+
+  if (!link || typeof link.url !== "string" || !link.url) {
+    throw new PajKycError(
+      "We couldn't open the phone-number change page. Please try again.",
+      502,
+      "KYC_LINK_FAILED"
+    );
+  }
+
+  return { url: link.url, expiresAt: link.expiresAt };
 }
 
 export async function verifyPajKycOtp(

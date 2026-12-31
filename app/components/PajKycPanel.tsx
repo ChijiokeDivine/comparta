@@ -111,6 +111,47 @@ function StatusBadge({ status }: { status: PajKycView["status"] }) {
   );
 }
 
+function PhoneChangeOption({
+  busy,
+  disabled,
+  error,
+  onStart,
+}: {
+  busy: boolean;
+  disabled?: boolean;
+  error: string | null;
+  onStart: () => void;
+}) {
+  return (
+    <div className="rounded-xl border border-dashed border-[#D5DCEA] px-3.5 py-3">
+      <p className="text-xs font-semibold text-[#0B1E3F]">
+        Need to use a different phone number?
+      </p>
+      <p className="mt-0.5 text-[11px] leading-relaxed text-[#7C8CA6]">
+        Paj Cash sends the code to the phone on your BVN/NIN record. If you no
+        longer use that number, continue on Paj Cash&apos;s secure page with a
+        different Nigerian number.
+      </p>
+      <button
+        type="button"
+        onClick={onStart}
+        disabled={busy || disabled}
+        className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2A5CE6] underline underline-offset-4 hover:text-[#1A3FA8] disabled:opacity-60"
+      >
+        {busy ? "Opening Paj Cash…" : "Use a different phone number"}
+      </button>
+      {error && (
+        <p
+          role="alert"
+          className="mt-2 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+        >
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function PajKycPanel({
   onVerified,
   embedded = false,
@@ -132,6 +173,8 @@ export default function PajKycPanel({
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [openingPhoneChange, setOpeningPhoneChange] = useState(false);
+  const [phoneChangeError, setPhoneChangeError] = useState<string | null>(null);
 
   const notifiedVerified = useRef(false);
   const onVerifiedRef = useRef(onVerified);
@@ -169,8 +212,32 @@ export default function PajKycPanel({
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
+      let returningFromPaj = false;
       try {
-        const res = await fetch("/api/paj/kyc", { cache: "no-store" });
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("kyc") === "return") {
+          returningFromPaj = true;
+          params.delete("kyc");
+          const query = params.toString();
+          window.history.replaceState(
+            null,
+            "",
+            `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`
+          );
+        }
+      } catch {
+        // Ignore URL cleanup failures; the panel still loads.
+      }
+      try {
+        let res = await fetch(
+          `/api/paj/kyc${returningFromPaj ? "?refresh=1" : ""}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok && returningFromPaj) {
+          // A webhook may already have updated local state even if the live
+          // refresh failed, so fall back to the stored verification.
+          res = await fetch("/api/paj/kyc", { cache: "no-store" });
+        }
         const data = await res.json().catch(() => null);
         if (cancelled) return;
         if (!res.ok) {
@@ -199,6 +266,7 @@ export default function PajKycPanel({
     e.preventDefault();
     setError(null);
     setNotice(null);
+    setPhoneChangeError(null);
     if (idNumber.length !== 11) {
       setError("Enter your 11-digit BVN or NIN.");
       return;
@@ -244,6 +312,7 @@ export default function PajKycPanel({
     e.preventDefault();
     setError(null);
     setNotice(null);
+    setPhoneChangeError(null);
     if (!/^\d{4,8}$/.test(otp)) {
       setError("Enter the code sent to your phone.");
       return;
@@ -280,6 +349,7 @@ export default function PajKycPanel({
   async function handleResend() {
     setError(null);
     setNotice(null);
+    setPhoneChangeError(null);
     setResending(true);
     try {
       const res = await fetch("/api/paj/kyc/resend", {
@@ -306,9 +376,41 @@ export default function PajKycPanel({
     }
   }
 
+  async function handlePhoneChange() {
+    setError(null);
+    setNotice(null);
+    setPhoneChangeError(null);
+    setOpeningPhoneChange(true);
+    try {
+      const res = await fetch("/api/paj/kyc/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returnTo: window.location.pathname }),
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => null);
+      const url = data?.link?.url;
+      if (!res.ok || typeof url !== "string" || !url) {
+        setPhoneChangeError(
+          data?.error ??
+            "Couldn't open the phone-number change page. Please try again."
+        );
+        return;
+      }
+      window.location.assign(url);
+    } catch {
+      setPhoneChangeError(
+        "Couldn't open the phone-number change page. Please try again."
+      );
+    } finally {
+      setOpeningPhoneChange(false);
+    }
+  }
+
   function resetForRetry() {
     setError(null);
     setNotice(null);
+    setPhoneChangeError(null);
     setView({ ...EMPTY_VIEW, status: "UNVERIFIED" });
   }
 
@@ -494,6 +596,13 @@ export default function PajKycPanel({
               {resending ? "Sending…" : "Resend code"}
             </button>
           </div>
+
+          <PhoneChangeOption
+            busy={openingPhoneChange}
+            disabled={verifying || resending}
+            error={phoneChangeError}
+            onStart={() => void handlePhoneChange()}
+          />
         </form>
       )}
 
@@ -616,6 +725,13 @@ export default function PajKycPanel({
           >
             {starting ? "Sending code…" : "Send verification code"}
           </button>
+
+          <PhoneChangeOption
+            busy={openingPhoneChange}
+            disabled={starting}
+            error={phoneChangeError}
+            onStart={() => void handlePhoneChange()}
+          />
         </form>
       )}
     </div>

@@ -184,6 +184,32 @@ export interface CreateKycSessionInput {
   country: "NG";
 }
 
+export type PajKycLinkStatus =
+  | "OPEN"
+  | "VERIFIED"
+  | "IN_REVIEW"
+  | "DECLINED"
+  | "EXPIRED";
+
+export interface CreateKycLinkInput {
+  externalUserId: string;
+  /** Must be https. Where Paj sends the user once the hosted page is done. */
+  callbackUrl: string;
+}
+
+/**
+ * Paj Compliance hosted verification link. The `url` lets someone who no
+ * longer has the phone on their BVN/NIN record verify with another Nigerian
+ * number; treat it like a password and never log it.
+ */
+export interface PajKycLink {
+  linkId: string;
+  url: string;
+  externalUserId: string;
+  status: PajKycLinkStatus;
+  expiresAt: string;
+}
+
 export interface PajKycSession {
   sessionId?: string;
   status: PajKycWireStatus;
