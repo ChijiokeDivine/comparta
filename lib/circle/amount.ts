@@ -1,10 +1,17 @@
 // lib/circle/amount.ts
 //
-// USDC has 6 decimals. Internally (Postgres, the ledger) every amount is a
-// bigint in the smallest unit ("micro-USDC") to avoid float rounding bugs.
-// Circle's API speaks decimal strings ("12.34"). These helpers are the only
-// place that conversion should happen - never sprinkle Number() math on
-// money anywhere else in the codebase.
+// USDC has 6 decimals on its ERC-20 interface. Internally (Postgres, the
+// ledger) every amount is a bigint in the smallest unit ("micro-USDC") to
+// avoid float rounding bugs. Circle's API speaks decimal strings ("12.34").
+//
+// Arc note: native USDC (gas accounting / msg.value / eth_getBalance) uses
+// standard EVM 18-decimal precision for the same underlying balance exposed
+// by the 6-decimal ERC-20 predeploy. Circle can therefore report amounts with
+// more than 6 decimal places; use toSmallestUnitRounded() for those
+// system-reported values and keep toSmallestUnit() strict for user input.
+//
+// These helpers are the only place that conversion should happen - never
+// sprinkle Number() math on money anywhere else in the codebase.
 
 const USDC_DECIMALS = 6;
 const USDC_SCALE = 10n ** BigInt(USDC_DECIMALS);
