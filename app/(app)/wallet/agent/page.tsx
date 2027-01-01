@@ -185,7 +185,7 @@ export default async function AgentWalletPage() {
         <div className="flex min-w-0 items-center gap-3">
           <span
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E5E9F2] bg-[#F7F8FB] text-[#7C8CA6]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl  text-[#7C8CA6]"
           >
             <FileText size={16} />
           </span>
@@ -194,7 +194,7 @@ export default async function AgentWalletPage() {
               Agent integration guide
             </p>
             <p className="mt-0.5 text-xs text-[#7C8CA6]">
-              SKILL.md — how your agent checks its balance and spends within policy
+              SKILL.md - how your agent checks its balance and spends within policy
             </p>
           </div>
         </div>
