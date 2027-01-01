@@ -178,6 +178,20 @@ const envSchema = z.object({
   // In production, prefer Circle contract interaction or an HSM-backed
   // signer; the raw PK path is for testnet only.
   ONCHAIN_OPERATOR_PRIVATE_KEY: z.string().optional(),
+
+  // ── CompartaClaim (email / link USDC escrow) ───────────────────────
+  // Escrow contract address for the active Arc network. When unset on
+  // mainnet the deployed mainnet address is used (see lib/claims/contract.ts);
+  // testnet requires an explicit deployment.
+  COMPARTA_CLAIM_ADDRESS: z.string().optional(),
+  // EIP-712 attester key that signs EmailClaim authorizations after the
+  // recipient proves control of their email via OTP. Must match the
+  // contract's on-chain `attester()`. Server-side only — never exposed.
+  COMPARTA_CLAIM_ATTESTER_PRIVATE_KEY: z.string().optional(),
+  // Relayer EOA that pays gas to submit claimWithLink / claimWithEmail /
+  // reclaim transactions (recipients need no wallet or gas). Falls back to
+  // the attester key, then ONCHAIN_OPERATOR_PRIVATE_KEY, when unset.
+  COMPARTA_CLAIM_RELAYER_PRIVATE_KEY: z.string().optional(),
 });
 
 type Env = z.infer<typeof envSchema>;

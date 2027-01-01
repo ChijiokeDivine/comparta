@@ -31,7 +31,7 @@ export default function TransferTypeOptions({
     <div className="divide-y divide-[#F2F4F8] overflow-hidden rounded-2xl border border-[#E5E9F2] bg-white">
       <Option
         title="To someone"
-        subtitle="@username or wallet address"
+        subtitle="@username, wallet address, or email"
         icon={<Send size={17} strokeWidth={1.8} />}
         onClick={() => onChoose("wallet")}
         disabled={disabled}

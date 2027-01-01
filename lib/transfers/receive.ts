@@ -35,6 +35,7 @@ import { executeIncomingPaymentAllocationRules } from "@/lib/allocationRules/eng
 // the same reason (see lib/savings/sweep.ts's module docstring).
 import { executeIncomingPaymentSavingsRules } from "@/lib/savings/sweep";
 import { broadcastPaymentReceived } from "@/lib/realtime/eventBus";
+import { getClaimContractAddress } from "@/lib/claims/contract";
 import type { Chain, Prisma } from "@/app/generated/prisma/client";
 
 export interface InboundNotification {
@@ -136,7 +137,44 @@ export async function handleInboundTransfer(notification: InboundNotification): 
   const sourceChain: Chain =
     mapCircleBlockchain(notification.sourceBlockchain ?? notification.blockchain) ?? settlementChain;
 
-  const { reconciliation, paymentLinkResult, onchainTxId, allocationSource } = await prisma.$transaction(
+  // The same settlement may already be recorded locally under a placeholder
+  // Circle id — in particular a CompartaClaim reclaim return written by the
+  // claims module with only the tx hash. Adopt Circle's id onto that row
+  // instead of colliding on (walletId, txHash) inside the transaction below.
+  if (notification.txHash) {
+    const existingByHash = await prisma.onchainTransaction.findFirst({
+      where: { walletId: wallet.id, txHash: notification.txHash },
+      select: { id: true, referenceType: true, circleTransactionId: true },
+    });
+    if (existingByHash) {
+      const placeholderId =
+        !existingByHash.circleTransactionId ||
+        existingByHash.circleTransactionId.startsWith("claim-reclaim:");
+      if (
+        placeholderId &&
+        existingByHash.circleTransactionId !== notification.circleTransactionId
+      ) {
+        await prisma.onchainTransaction
+          .update({
+            where: { id: existingByHash.id },
+            data: { circleTransactionId: notification.circleTransactionId },
+          })
+          .catch((err) => {
+            console.warn(
+              `[receive] could not adopt Circle id ${notification.circleTransactionId} onto existing tx ${existingByHash.id}`,
+              err
+            );
+          });
+      }
+      console.log(
+        `[receive] tx ${notification.circleTransactionId} already recorded as ${existingByHash.id}` +
+          (existingByHash.referenceType === "CLAIM" ? " (CompartaClaim reclaim return)" : "")
+      );
+      return;
+    }
+  }
+
+  const { reconciliation, paymentLinkResult, onchainTxId, allocationSource, claimReturn } = await prisma.$transaction(
     async (tx: Prisma.TransactionClient) => {
       let onchainTxId: string;
 
@@ -189,6 +227,65 @@ export async function handleInboundTransfer(notification: InboundNotification): 
         }
       }
 
+      // CompartaClaim reclaims: funds coming back from the claim escrow
+      // contract are always the return of an expired claim. The claims module
+      // owns that accounting — it credits the claim's ORIGINAL source bucket
+      // (with referenceType "CLAIM"), which may not be the org's default
+      // bucket. Skip the default-bucket credit/allocation path here so the
+      // return can never be credited twice, regardless of whether the
+      // webhook or the claims module observes the tx first.
+      let claimContractAddress: string | null = null;
+      try {
+        claimContractAddress = getClaimContractAddress().toLowerCase();
+      } catch {
+        claimContractAddress = null;
+      }
+      const isClaimReturnSource = Boolean(
+        claimContractAddress &&
+          notification.sourceAddress?.toLowerCase() === claimContractAddress
+      );
+      const existingRow = await tx.onchainTransaction.findUnique({
+        where: { id: onchainTxId },
+        select: { referenceType: true, circleTransactionId: true },
+      });
+      if (existingRow?.referenceType === "CLAIM" || isClaimReturnSource) {
+        // Stamp the row as a CLAIM return so the booking reconciler in
+        // lib/reconciliation/repair.ts never books it against the default
+        // bucket; lib/claims/accounting.ts adopts the row and fills in the
+        // claimId as referenceId and writes the credit to the source bucket.
+        const update: {
+          circleTransactionId?: string;
+          referenceType?: "CLAIM";
+          referenceId?: string;
+        } = {};
+        if (
+          existingRow &&
+          existingRow.circleTransactionId !== notification.circleTransactionId
+        ) {
+          update.circleTransactionId = notification.circleTransactionId;
+        }
+        if (existingRow && !existingRow.referenceType) {
+          update.referenceType = "CLAIM";
+        }
+        if (Object.keys(update).length > 0) {
+          await tx.onchainTransaction
+            .update({ where: { id: onchainTxId }, data: update })
+            .catch((err) => {
+              console.warn(
+                `[receive] could not tag claim reclaim tx ${onchainTxId}`,
+                err
+              );
+            });
+        }
+        return {
+          reconciliation: { matched: false },
+          paymentLinkResult: { kind: "claim_reclaim" as const },
+          onchainTxId,
+          allocationSource: null as { orgId: string; ledgerAccountId: string } | null,
+          claimReturn: true,
+        };
+      }
+
       // Payment-link matching happens first - a clean match credits the
       // link's own receivingLedgerAccountId and handles the whole
       // credit/status-update itself. Anything else (no match, ambiguous,
@@ -219,6 +316,7 @@ export async function handleInboundTransfer(notification: InboundNotification): 
           // lib/allocationRules/engine.ts). A future phase wanting rules to
           // also apply here would set this instead of null.
           allocationSource: null as { orgId: string; ledgerAccountId: string } | null,
+          claimReturn: false,
         };
       }
 
@@ -269,9 +367,17 @@ export async function handleInboundTransfer(notification: InboundNotification): 
         paymentLinkResult: linkResult,
         onchainTxId,
         allocationSource: { orgId: wallet.orgId, ledgerAccountId: defaultLedgerAccountId },
+        claimReturn: false,
       };
     }
   );
+
+  if (claimReturn) {
+    console.log(
+      `[receive] tx ${notification.circleTransactionId} is a CompartaClaim reclaim return — ledger already credited by the claims module, skipping default-bucket credit`
+    );
+    return;
+  }
 
   await notifyPaymentReceived(wallet.orgId, amount, {
     onchainTxId,

@@ -129,6 +129,9 @@ enum LedgerReferenceType {
   ALLOCATION_RULE
   YIELD_DEPLOYMENT
   YIELD_REDEMPTION
+  // Email / link claim escrow (CompartaClaim). DEBIT on creation,
+  // CREDIT when an expired claim is reclaimed back to the source bucket.
+  CLAIM
 }
 
 enum OnchainDirection {
@@ -374,6 +377,37 @@ enum AnomalyStatus {
 enum OtpPurpose {
   PASSWORD_RESET
   EMAIL_VERIFICATION
+  // Recipient proving control of the email a CompartaClaim was sent to
+  // (public claim page -> claimWithEmail). Locked to this purpose so a
+  // password-reset or signup code can never satisfy a claim.
+  CLAIM_EMAIL
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// EMAIL CLAIMS (CompartaClaim escrow)
+// ─────────────────────────────────────────────────────────────────────────
+
+// Mirrors the on-chain CompartaClaim.ClaimStatus lifecycle plus local
+// pre-confirmation / return-transfer states:
+//   PENDING    -> row written, Circle approve/createClaim in flight
+//   ACTIVE     -> USDC escrowed on-chain; claimable until expiresAt
+//   CLAIMED    -> paid out to a recipient wallet (link or email path)
+//   RECLAIMING -> reclaim tx broadcast, waiting for USDC to land in the
+//                 org wallet and be credited back to the source bucket
+//   RECLAIMED  -> returned to the sender and credited to the bucket
+//   FAILED     -> creation never made it on-chain (no escrow exists)
+enum ClaimStatus {
+  PENDING
+  ACTIVE
+  CLAIMED
+  RECLAIMING
+  RECLAIMED
+  FAILED
+}
+
+enum ClaimMethod {
+  LINK
+  EMAIL
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -425,6 +459,7 @@ model Organization {
   multisigSigners        MultisigSigner[]
   multisigTreasury       MultisigTreasury?
   agentWallet            AgentWallet?
+  claims                 Claim[]
 
   // Phase 10 — on-chain protocol mirror (required opposite sides)
   onchainAgreements        OnchainAgreement[]        @relation("OrgOnchainAgreements")
@@ -584,12 +619,74 @@ model Wallet {
   ledgerAccounts   LedgerAccount[]
   onchainTxs       OnchainTransaction[]
   chainRegistrations WalletChainRegistration[]
+  claims           Claim[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([orgId])
   @@map("wallets")
+}
+
+// One off-chain record per on-chain CompartaClaim escrow. The contract is
+// the source of truth for funds and expiry; this table carries the email
+// commitment preimage, the link-key *address* (never the private key), and
+// links the flow to the source bucket so creation can debit it and a
+// reclaim can credit it back.
+model Claim {
+  id                   String        @id @default(cuid())
+  orgId                String
+  organization         Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  walletId             String
+  wallet               Wallet        @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  fromLedgerAccountId  String
+  fromLedgerAccount    LedgerAccount @relation("ClaimSourceBucket", fields: [fromLedgerAccountId], references: [id], onDelete: Restrict)
+  createdByUserId      String?
+
+  // Bytes32 hex ids/values exactly as used on-chain.
+  claimId              String        @unique // keccak256(abi.encode(senderAddress, salt))
+  salt                 String
+  senderAddress        String // org wallet Arc address (on-chain msg.sender)
+  amount               BigInt // smallest USDC unit (6 decimals)
+  recipientEmail       String // normalized lowercase
+  emailSalt            String // bytes32 hex, kept server-side
+  emailHash            String // keccak256(abi.encode(recipientEmail, emailSalt))
+  linkKeyAddress       String // address of the ephemeral link key; private key is emailed, never stored
+  memo                 String?
+  // Number of Circle approve/create submissions attempted for this claimId.
+  // Bumped only after confirming no claim exists on-chain, so each retry gets
+  // fresh Circle idempotency keys without risking a duplicate escrow.
+  attempts             Int           @default(0)
+
+  // Snapshot of the escrow contract + Circle transaction ids at creation.
+  contractAddress      String? // CompartaClaim used for this claim
+  circleApproveTxId    String? // Circle transaction UUID for approve()
+  circleCreateTxId     String? // Circle transaction UUID for createClaim()
+
+  status               ClaimStatus   @default(PENDING)
+  claimMethod          ClaimMethod?
+  claimedByAddress     String?
+  claimTxHash          String?
+  claimedAt            DateTime?
+
+  approveTxHash        String?
+  createTxHash         String?
+
+  reclaimTxHash        String?
+  reclaimedAt          DateTime?
+  ledgerCreditedAt     DateTime? // set once the reclaim CREDIT entry is written
+  emailedAt            DateTime? // set once the claim link email was delivered
+
+  expiresAt            DateTime
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([orgId, status])
+  @@index([orgId, createdAt])
+  @@index([status, expiresAt])
+  @@index([senderAddress])
+  @@map("claims")
 }
 
 // One row per additional chain this wallet's address has been DERIVED
@@ -695,6 +792,7 @@ model LedgerAccount {
   yieldRedemptionRequests YieldRedemptionRequest[]
   recurringTransfersAsSource      RecurringTransfer[] @relation("RecurringTransferSource")
   recurringTransfersAsDestination RecurringTransfer[] @relation("RecurringTransferDestination")
+  claims                 Claim[]           @relation("ClaimSourceBucket")
   archived               Boolean           @default(false)
   archivedAt             DateTime?
   archivedBy             String?

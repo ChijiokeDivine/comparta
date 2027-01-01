@@ -270,7 +270,7 @@ const UUID_RE =
  * `agent-provision:<orgId>:<uuid>` are rejected as "API parameter invalid".
  * Derive a stable UUID from the composite key so retries keep the same key.
  */
-function toCircleIdempotencyKey(key: string): string {
+export function toCircleIdempotencyKey(key: string): string {
   if (UUID_RE.test(key)) return key;
   const hex = createHash("sha256").update(key).digest("hex");
   const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);

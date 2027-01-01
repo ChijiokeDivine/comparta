@@ -93,7 +93,7 @@ export default function AmountWheelInput({
 
   return (
     <label
-      className={`relative flex w-full max-w-[200px] cursor-text items-center justify-center ${sizeClass} ${
+      className={`relative inline-flex max-w-[200px] cursor-text items-center justify-center ${sizeClass} ${
         disabled ? "cursor-not-allowed opacity-50" : ""
       }`}
       onClick={placeCaretAtEnd}

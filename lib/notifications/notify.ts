@@ -242,6 +242,9 @@ export async function flagLedgerOnchainDrift(result: {
 export interface OtpEmailContext {
   recipientEmail: string;
   code: string; // 6 digits, e.g. "482019"
+  /** CLAIM_EMAIL OTP only: sender org + amount shown in the copy. */
+  orgLegalName?: string;
+  amount?: string;
 }
 
 /**
@@ -254,37 +257,59 @@ function formatOtpDisplay(code: string): string {
   return `${code.slice(0, 3)} ${code.slice(3)}`;
 }
 
+type OtpKind = "reset" | "verify" | "claim";
+
+function claimOtpBodyLine(ctx: OtpEmailContext): string {
+  const from = ctx.orgLegalName?.trim() || "Comparta";
+  const amount = ctx.amount ? `${formatMoneyEmail(ctx.amount)} USDC ` : "USDC ";
+  return `Enter the 6-digit code below to verify this email and claim ${amount}sent by ${from}.`;
+}
+
 /**
- * Shared skeleton for both OTP emails.  `kind` switches:
+ * Shared skeleton for OTP emails.  `kind` switches:
  *   - "reset":    heading "Reset your Comparta password", body hint about the code expiring, no action suggested beyond entering it
  *   - "verify":   heading "Verify your email", body welcoming them and confirming the code is for their new account
+ *   - "claim":    heading "Verify your email to claim", proves control of the email a CompartaClaim was sent to
  */
 function buildOtpEmailHtml(
   ctx: OtpEmailContext,
-  kind: "reset" | "verify"
+  kind: OtpKind
 ): string {
   const displayCode = formatOtpDisplay(ctx.code);
 
   const heading =
     kind === "reset"
       ? "Reset your password"
-      : "Verify your email";
+      : kind === "verify"
+        ? "Verify your email"
+        : "Verify your email to claim";
 
-  const eyebrow = kind === "reset" ? "Password reset" : "Welcome to Comparta";
+  const eyebrow =
+    kind === "reset"
+      ? "Password reset"
+      : kind === "verify"
+        ? "Welcome to Comparta"
+        : "Claim verification";
 
   // One short, clear paragraph — no wall of text.
   const bodyLine =
     kind === "reset"
       ? "Enter the 6-digit code below to set a new password for your Comparta account."
-      : "Enter the 6-digit code below to confirm your email address and finish creating your account.";
+      : kind === "verify"
+        ? "Enter the 6-digit code below to confirm your email address and finish creating your account."
+        : claimOtpBodyLine(ctx);
 
   const expiryHint = "This code expires in 15 minutes and can only be used once.";
   const footerLine =
     kind === "reset"
       ? "If you didn't request a password reset, you can safely ignore this email."
-      : "If you didn't create a Comparta account, you can safely ignore this email.";
+      : kind === "verify"
+        ? "If you didn't create a Comparta account, you can safely ignore this email."
+        : "If you didn't request this code, you can safely ignore this email — your claim stays safe until the sender reclaims it.";
 
-  const content = `${emailPill(eyebrow, kind === "reset" ? "warning" : "info")}${emailHeading(
+  const pillTone = kind === "reset" ? "warning" : kind === "verify" ? "info" : "success";
+
+  const content = `${emailPill(eyebrow, pillTone)}${emailHeading(
     heading
   )}${emailParagraph(bodyLine)}${emailCodeCard(displayCode)}${emailParagraph(
     expiryHint,
@@ -301,12 +326,14 @@ function buildOtpEmailHtml(
 
 function buildOtpEmailText(
   ctx: OtpEmailContext,
-  kind: "reset" | "verify"
+  kind: OtpKind
 ): string {
   const subject =
     kind === "reset"
       ? "Your Comparta password reset code"
-      : "Verify your Comparta email";
+      : kind === "verify"
+        ? "Verify your Comparta email"
+        : "Your Comparta claim code";
 
   const body =
     kind === "reset"
@@ -319,7 +346,8 @@ This code expires in 15 minutes and can only be used once.
 If you didn't request a password reset, you can safely ignore this email.
 
 — Comparta`
-      : `Welcome to Comparta. Your 6-digit email verification code:
+      : kind === "verify"
+        ? `Welcome to Comparta. Your 6-digit email verification code:
 
 ${ctx.code}
 
@@ -327,31 +355,56 @@ This code expires in 15 minutes and can only be used once.
 
 If you didn't create a Comparta account, you can safely ignore this email.
 
-`;
+— Comparta`
+        : `Your 6-digit code to verify this email and claim USDC on Comparta:
+
+${ctx.code}
+
+${claimOtpBodyLine(ctx)}
+
+This code expires in 15 minutes and can only be used once.
+
+If you didn't request this code, you can safely ignore this email.
+
+— Comparta`;
 
   return `${subject}
 
 ${body}`;
 }
 
-/** Shared low-level send.  Best-effort, never throws on failure. */
+/** Shared low-level send.  Best-effort, never throws on failure. Returns whether Resend accepted it. */
 async function sendOtpEmail(
   ctx: OtpEmailContext,
-  kind: "reset" | "verify",
+  kind: OtpKind,
   idempotencyKey: string
-): Promise<void> {
+): Promise<boolean> {
   if (!resend) {
-    const label = kind === "reset" ? "password-reset OTP" : "email-verification OTP";
+    const label =
+      kind === "reset"
+        ? "password-reset OTP"
+        : kind === "verify"
+          ? "email-verification OTP"
+          : "claim email OTP";
     console.log(
       `[notify] RESEND_API_KEY not set - would email ${label} ${ctx.code} to ${ctx.recipientEmail}`
     );
-    return;
+    return false;
   }
 
   const subject =
     kind === "reset"
       ? `Your Comparta password reset code: ${ctx.code}`
-      : `Verify your Comparta email: ${ctx.code}`;
+      : kind === "verify"
+        ? `Verify your Comparta email: ${ctx.code}`
+        : `Your Comparta claim code: ${ctx.code}`;
+
+  const category =
+    kind === "reset"
+      ? "password-reset-otp"
+      : kind === "verify"
+        ? "email-verification-otp"
+        : "claim-email-otp";
 
   const { data, error } = await resend.emails.send({
     from: getEmailSender("transactional").from,
@@ -361,9 +414,7 @@ async function sendOtpEmail(
     html: buildOtpEmailHtml(ctx, kind),
     text: buildOtpEmailText(ctx, kind),
     // idempotencyKey,
-    tags: [
-      { name: "category", value: kind === "reset" ? "password-reset-otp" : "email-verification-otp" },
-    ],
+    tags: [{ name: "category", value: category }],
   });
 
   if (error) {
@@ -371,12 +422,13 @@ async function sendOtpEmail(
       `[notify] resend failed for OTP email (${kind}) to ${ctx.recipientEmail}`,
       error
     );
-    return;
+    return false;
   }
 
   console.log(
     `[notify] OTP email (${kind}) sent to ${ctx.recipientEmail} (id=${data?.id ?? "?"})`
   );
+  return true;
 }
 
 
@@ -485,4 +537,146 @@ export async function sendEmailVerificationOtpEmail(ctx: OtpEmailContext): Promi
   const minuteBucket = Math.floor(Date.now() / 60_000);
   const idemKey = `otp/email-verification/${ctx.recipientEmail}/${minuteBucket}`;
   await sendOtpEmail(ctx, "verify", idemKey);
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// EMAIL CLAIMS (CompartaClaim escrow)
+// ─────────────────────────────────────────────────────────────────────────
+
+/** Sent when a recipient asks for a CLAIM_EMAIL OTP on the public claim page. */
+export async function sendClaimOtpEmail(ctx: OtpEmailContext): Promise<boolean> {
+  const minuteBucket = Math.floor(Date.now() / 60_000);
+  const idemKey = `otp/claim/${ctx.recipientEmail}/${minuteBucket}`;
+  return sendOtpEmail(ctx, "claim", idemKey);
+}
+
+export interface ClaimEmailContext {
+  recipientEmail: string;
+  orgLegalName: string;
+  /** Decimal USDC amount, e.g. "25.00". */
+  amount: string;
+  /** https://<app>/claim/<claimId>#<linkKeyPrivate> — or without the fragment for the verify-email CTA. */
+  claimUrl: string;
+  expiresAt: Date;
+  memo?: string | null;
+  /** True only when claimUrl carries the link private key in its fragment. */
+  includesLinkKey: boolean;
+}
+
+function formatClaimExpiry(d: Date): string {
+  return `${d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  })} UTC`;
+}
+
+function buildClaimEmailHtml(ctx: ClaimEmailContext): string {
+  const amountLine = `${formatMoneyEmail(ctx.amount)} USDC`;
+  const from = ctx.orgLegalName.trim() || "A Comparta business";
+  const expiry = formatClaimExpiry(ctx.expiresAt);
+
+  const heading = `${from} sent you ${amountLine}`;
+  const intro = ctx.includesLinkKey
+    ? "Your money is waiting. Open your claim link and choose any wallet address to receive it — no Comparta account needed, and you don't pay any gas."
+    : "Your money is waiting. Open your claim page, verify this email with a 6-digit code, and choose any wallet address to receive it — no Comparta account needed.";
+
+  const metaRows: Array<{ label: string; value: string; mono?: boolean }> = [
+    { label: "From", value: from },
+    { label: "Expires", value: expiry },
+  ];
+  if (ctx.memo?.trim()) metaRows.push({ label: "Note", value: ctx.memo.trim() });
+
+  const content = `${emailPill("USDC waiting", "success")}${emailHeading(
+    heading
+  )}${emailParagraph(intro)}${emailAmountCard({
+    label: "Amount",
+    value: amountLine,
+  })}${emailMetaTable(metaRows)}${emailButton({
+    label: ctx.includesLinkKey ? "Claim your USDC" : "Verify email & claim",
+    url: ctx.claimUrl,
+  })}${emailParagraph(
+    ctx.includesLinkKey
+      ? "This claim link works like cash — anyone who opens it can claim the money, so keep it to yourself. Unclaimed transfers return to the sender after the expiry date."
+      : "Unclaimed transfers return to the sender after the expiry date.",
+    "muted"
+  )}`;
+
+  return renderEmailLayout({
+    title: heading,
+    previewText: `${amountLine} from ${from} — claim it to any wallet`,
+    contentHtml: content,
+    footerHtml: `You're receiving this because ${escapeHtml(
+      from
+    )} sent you USDC through <a href="${BRAND_HOME_URL}" target="_blank" rel="noopener noreferrer" style="color:#2A5CE6;text-decoration:none;">Comparta</a>. If this wasn't meant for you, you can ignore this email.`,
+  });
+}
+
+function buildClaimEmailText(ctx: ClaimEmailContext): string {
+  const amountLine = `${formatMoneyEmail(ctx.amount)} USDC`;
+  const from = ctx.orgLegalName.trim() || "A Comparta business";
+  const expiry = formatClaimExpiry(ctx.expiresAt);
+  const note = ctx.memo?.trim() ? `\nNote: ${ctx.memo.trim()}\n` : "";
+
+  return `${from} sent you ${amountLine}
+
+Claim it to any wallet address here:
+${ctx.claimUrl}
+
+From: ${from}
+Expires: ${expiry}${note}
+${
+    ctx.includesLinkKey
+      ? "This claim link works like cash — anyone who opens it can claim the money, so keep it to yourself."
+      : "You'll verify this email with a 6-digit code before choosing your payout wallet."
+  }
+Unclaimed transfers return to the sender after the expiry date.
+
+— Comparta`;
+}
+
+/**
+ * Emails the recipient of a newly funded (or recovered) email claim. Returns
+ * true when Resend accepted the message; never throws.
+ */
+export async function sendClaimEmail(ctx: ClaimEmailContext): Promise<boolean> {
+  const amountLine = `${formatMoneyEmail(ctx.amount)} USDC`;
+  const from = ctx.orgLegalName.trim() || "Comparta";
+
+  if (!resend) {
+    console.log(
+      `[notify] RESEND_API_KEY not set - would email claim (${amountLine} from ${from}) to ${ctx.recipientEmail}`
+    );
+    return false;
+  }
+
+  try {
+    const { data, error } = await resend.emails.send({
+      from: getEmailSender("transactional").from,
+      replyTo: getEmailSender("transactional").replyTo,
+      to: [ctx.recipientEmail],
+      subject: `${from} sent you ${amountLine} on Comparta`,
+      html: buildClaimEmailHtml(ctx),
+      text: buildClaimEmailText(ctx),
+      tags: [{ name: "category", value: "claim-invite" }],
+    });
+
+    if (error) {
+      console.error(
+        `[notify] resend failed for claim email to ${ctx.recipientEmail}`,
+        error
+      );
+      return false;
+    }
+    console.log(
+      `[notify] claim email sent to ${ctx.recipientEmail} (id=${data?.id ?? "?"})`
+    );
+    return true;
+  } catch (err) {
+    console.error(`[notify] claim email threw for ${ctx.recipientEmail}`, err);
+    return false;
+  }
 }

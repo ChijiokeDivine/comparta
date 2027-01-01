@@ -424,6 +424,21 @@ export async function reconcileConfirmedOnchainBookings(
       continue;
     }
 
+    // CompartaClaim escrow movements (org wallet -> claim contract on funding,
+    // claim contract -> org wallet on an expired-claim reclaim) are booked by
+    // lib/claims/* under (CLAIM, claimId, DEBIT/CREDIT) — never under
+    // ONCHAIN_TX:<tx.id>. Booking them again here would double-debit the
+    // source bucket or double-credit the default bucket. The claims module has
+    // its own idempotent repair paths (repairActiveClaimAccounting and the
+    // RECLAIMED-but-uncredited retry in reconcileClaims).
+    if (tx.referenceType === "CLAIM") {
+      result.skipped.push({
+        onchainTransactionId: tx.id,
+        reason: "CompartaClaim escrow movement — booked by the claims module under (CLAIM, claimId).",
+      });
+      continue;
+    }
+
     // "Already booked?" must be broader than (ONCHAIN_TX, tx.id): several
     // legitimate paths deliberately use a different reference — agent-wallet
     // funding (ADJUSTMENT:agent-fund:<txHash>), Unified Balance withdrawals

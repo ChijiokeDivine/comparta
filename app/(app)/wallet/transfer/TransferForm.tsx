@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Info,
+  Mail,
   Minus,
   Plus,
   Search,
@@ -76,6 +77,12 @@ type SheetKind = "from" | "to" | "schedule" | null;
 
 const DESTINATION_CHAINS = TRANSFER_DESTINATION_CHAINS;
 const COLLAPSED_NETWORK_COUNT = 3;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** True when the typed recipient should be treated as an email claim. */
+function isEmailRecipient(value: string): boolean {
+  return value.includes("@");
+}
 
 const FREQUENCIES = [
   { value: "DAILY", label: "Daily" },
@@ -350,6 +357,7 @@ export default function TransferForm({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [claimEmailSent, setClaimEmailSent] = useState(true);
   const [sanctionsBlock, setSanctionsBlock] = useState<{
     code: SanctionsBlockCode;
     message?: string;
@@ -357,10 +365,17 @@ export default function TransferForm({
 
   const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
 
+  // "To someone" accepts @username, a wallet address, or an email address.
+  // An email recipient is paid via CompartaClaim (escrowed for 7 days);
+  // username/address sends keep the existing direct transfer path.
+  const recipientInput = toIdentifier.trim();
+  const emailMode = type === "wallet" && isEmailRecipient(recipientInput);
+
   const needsIdentifier =
     type === "wallet" || (type === "recurring" && recurringDest === "wallet");
   const isCrossChain =
     type === "wallet" &&
+    !emailMode &&
     destinationChain !== SETTLEMENT_CHAIN &&
     resolved?.type === "ADDRESS";
 
@@ -378,9 +393,13 @@ export default function TransferForm({
     );
   }, [contacts, contactQuery]);
 
-  // Resolve a seeded / deep-linked recipient once.
+  // Resolve a seeded / deep-linked recipient once (email recipients need no lookup).
   useEffect(() => {
-    if (startType === "wallet" && initialTo?.trim()) {
+    if (
+      startType === "wallet" &&
+      initialTo?.trim() &&
+      !isEmailRecipient(initialTo.trim())
+    ) {
       void resolveIdentifier(initialTo);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -445,6 +464,8 @@ export default function TransferForm({
     setResolved(null);
     setResolveError(null);
     if (!v) return null;
+    // Email recipients are handled by the claim flow, not the resolver.
+    if (isEmailRecipient(v)) return null;
 
     setResolving(true);
     try {
@@ -467,6 +488,7 @@ export default function TransferForm({
   }
 
   function recipientLabel(r: ResolveResult | null): string {
+    if (emailMode) return recipientInput || "Choose recipient";
     if (!r) return toIdentifier.trim() || "Choose recipient";
     if (r.type === "USERNAME") return `@${r.username ?? toIdentifier.trim()}`;
     return truncateAddress(r.address);
@@ -518,8 +540,12 @@ export default function TransferForm({
 
     if (needsIdentifier) {
       if (!toIdentifier.trim()) return "Add a recipient.";
-      if (resolveError) return resolveError;
-      if (!r) return "Check the recipient before continuing.";
+      if (emailMode) {
+        if (!EMAIL_RE.test(recipientInput)) return "Enter a valid email address.";
+      } else {
+        if (resolveError) return resolveError;
+        if (!r) return "Check the recipient before continuing.";
+      }
     }
 
     const n = Number(amount.trim());
@@ -549,7 +575,7 @@ export default function TransferForm({
     if (type === "bank") return;
 
     let r = resolved;
-    if (needsIdentifier) {
+    if (needsIdentifier && !emailMode) {
       if (!toIdentifier.trim()) {
         setError("Add a recipient.");
         cue("error");
@@ -563,6 +589,11 @@ export default function TransferForm({
           return;
         }
       }
+    }
+    if (emailMode && !EMAIL_RE.test(recipientInput)) {
+      setError("Enter a valid email address.");
+      cue("error");
+      return;
     }
 
     const message = validate(r);
@@ -581,7 +612,28 @@ export default function TransferForm({
     setSubmitting(true);
     setError(null);
     try {
-      if (type === "wallet") {
+      if (type === "wallet" && emailMode) {
+        // Email recipient: escrow in CompartaClaim for 7 days and email the
+        // recipient a claim link (they choose any payout wallet; no gas).
+        const res = await fetch("/api/claims", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": idempotencyKey,
+          },
+          body: JSON.stringify({
+            fromLedgerAccountId: fromId || buckets[0]?.id,
+            recipientEmail: recipientInput.toLowerCase(),
+            amount: amount.trim(),
+            memo: memo.trim() || undefined,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error ?? "Could not send this claim");
+        }
+        setClaimEmailSent(Boolean(data.emailSent));
+      } else if (type === "wallet") {
         const useUnifiedBalance = isCrossChain;
         const res = await fetch(
           useUnifiedBalance ? "/api/wallet/unified-balance/spend" : "/api/transfers/send",
@@ -673,6 +725,7 @@ export default function TransferForm({
     setResolved(null);
     setResolveError(null);
     setError(null);
+    setClaimEmailSent(true);
   }
 
   function finish() {
@@ -684,7 +737,13 @@ export default function TransferForm({
   }
 
   const primaryLabel =
-    type === "bucket" ? "Move" : type === "recurring" ? "Schedule" : "Send";
+    type === "bucket"
+      ? "Move"
+      : type === "recurring"
+        ? "Schedule"
+        : emailMode
+          ? "Send claim"
+          : "Send";
 
   // ── bank ───────────────────────────────────────────────────────────────
 
@@ -786,7 +845,7 @@ export default function TransferForm({
                 }
               />
             </div>
-            <div className="mt-2 flex items-center justify-center gap-1">
+            <div className="mt-2 flex items-center justify-center gap-0.5">
               <span className="text-2xl font-light text-[#C4CDDB]">$</span>
               <AmountWheelInput
                 value={amount}
@@ -814,7 +873,8 @@ export default function TransferForm({
                 <>
                   <span className="text-[#7C8CA6]">
                     Available{" "}
-                    $<span className="font-semibold text-[#0B1E3F]">
+                    ${" "}
+                    <span className="font-semibold text-[#0B1E3F]">
                       {sourceBucket?.balance ?? "0"}
                     </span>{" "}
                     
@@ -864,11 +924,13 @@ export default function TransferForm({
               sub={
                 recurringDest === "bucket" && type === "recurring"
                   ? `${targetBucket?.balance ?? "0"} USDC`
-                  : resolved?.type === "USERNAME"
-                    ? "Comparta user"
-                    : isCrossChain
-                      ? DESTINATION_CHAINS.find((c) => c.value === destinationChain)?.label
-                      : undefined
+                  : emailMode
+                    ? "Email claim · expires in 7 days"
+                    : resolved?.type === "USERNAME"
+                      ? "Comparta user"
+                      : isCrossChain
+                        ? DESTINATION_CHAINS.find((c) => c.value === destinationChain)?.label
+                        : undefined
               }
               onClick={() => {
                 cue("tap");
@@ -891,7 +953,7 @@ export default function TransferForm({
             )}
           </div>
 
-          {type === "wallet" && resolved?.type === "ADDRESS" && (
+          {type === "wallet" && !emailMode && resolved?.type === "ADDRESS" && (
             <div className="rounded-2xl border border-[#E5E9F2] bg-white px-3.5 py-3">
               <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[#7C8CA6]">
                 Network
@@ -1093,6 +1155,18 @@ export default function TransferForm({
             </p>
           )}
 
+          {emailMode && (
+            <p className="flex items-start gap-2 rounded-xl bg-[#F2F7FF] px-3.5 py-2.5 text-xs leading-relaxed text-[#3E4A6B]">
+              <Mail size={14} className="mt-0.5 shrink-0 text-[#3E4A6B]" />
+              <span>
+                We&apos;ll email <span className="font-semibold text-[#0B1E3F]">{recipientInput}</span>{" "}
+                a secure link. They can claim to any wallet address — no Comparta
+                account or gas needed. If they don&apos;t claim it within 7 days,
+                the USDC returns to this bucket.
+              </span>
+            </p>
+          )}
+
           {isCrossChain && ubConfirmed != null && (
             <p className="flex items-start gap-2 rounded-xl bg-[#FFF8EC] px-3.5 py-2.5 text-xs leading-relaxed text-[#8A5A00]">
               <Info size={14} className="mt-0.5 shrink-0" />
@@ -1142,17 +1216,30 @@ export default function TransferForm({
               ? "Money moved"
               : type === "recurring"
                 ? "Schedule created"
-                : "Sent"}
+                : emailMode
+                  ? "Claim sent"
+                  : "Sent"}
           </h2>
-          <p className="mt-1 max-w-[280px] text-sm text-[#7C8CA6]">
-            {amount.trim()} USDC{" "}
-            {type === "bucket"
-              ? `moved to ${targetBucket?.name ?? "the bucket"}`
-              : type === "recurring"
-                ? FREQUENCY_PHRASE[frequency]
-                : "is on its way"}
-            .
-          </p>
+          {emailMode ? (
+            <p className="mt-1 max-w-[300px] text-sm leading-relaxed text-[#7C8CA6]">
+              {amount.trim()} USDC is waiting for{" "}
+              <span className="font-medium text-[#3E4A6B]">{recipientInput}</span>.{" "}
+              {claimEmailSent
+                ? "We emailed them a link to claim it to any wallet."
+                : "We couldn't send the email right now — they can still claim it from the claim page by verifying this email address."}{" "}
+              It expires in 7 days.
+            </p>
+          ) : (
+            <p className="mt-1 max-w-[280px] text-sm text-[#7C8CA6]">
+              {amount.trim()} USDC{" "}
+              {type === "bucket"
+                ? `moved to ${targetBucket?.name ?? "the bucket"}`
+                : type === "recurring"
+                  ? FREQUENCY_PHRASE[frequency]
+                  : "is on its way"}
+              .
+            </p>
+          )}
 
           <button
             type="button"
@@ -1202,7 +1289,9 @@ export default function TransferForm({
             : "Send to"
         }
         subtitle={
-          needsIdentifier ? "A @username or wallet address" : "Pick a bucket"
+          needsIdentifier
+            ? "A @username, wallet address, or email"
+            : "Pick a bucket"
         }
         onClose={() => setSheet(null)}
         footer={
@@ -1210,12 +1299,14 @@ export default function TransferForm({
             <button
               type="button"
               onClick={async () => {
-                if (toIdentifier.trim()) await resolveIdentifier(toIdentifier);
+                if (!emailMode && toIdentifier.trim()) {
+                  await resolveIdentifier(toIdentifier);
+                }
                 setSheet(null);
               }}
               className="w-full rounded-xl bg-[#2A5CE6] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#2450d1]"
             >
-              Use this recipient
+              {emailMode ? "Use this email" : "Use this recipient"}
             </button>
           ) : undefined
         }
@@ -1255,10 +1346,12 @@ export default function TransferForm({
                   setResolved(null);
                   setResolveError(null);
                 }}
-                placeholder="@username or 0x1234…"
+                placeholder="@username, 0x1234…, or email"
+                inputMode={emailMode ? "email" : undefined}
+                autoComplete="off"
                 className="w-full rounded-xl border border-[#E5E9F2] px-4 py-3 pr-10 text-sm text-[#0B1E3F] focus:border-[#2A5CE6]"
               />
-              {resolved && (
+              {resolved && !emailMode && (
                 <Check
                   size={16}
                   strokeWidth={3}
@@ -1266,9 +1359,25 @@ export default function TransferForm({
                 />
               )}
             </div>
-            {resolving && <p className="text-xs text-[#7C8CA6]">Checking…</p>}
-            {resolveError && <p className="text-xs text-red-600">{resolveError}</p>}
+            {resolving && !emailMode && (
+              <p className="text-xs text-[#7C8CA6]">Checking…</p>
+            )}
+            {resolveError && !emailMode && (
+              <p className="text-xs text-red-600">{resolveError}</p>
+            )}
 
+            {emailMode && (
+              <p className="flex items-start gap-2 rounded-xl bg-[#F2F7FF] px-3 py-2.5 text-xs leading-relaxed text-[#3E4A6B]">
+                <Mail size={14} className="mt-0.5 shrink-0" />
+                <span>
+                  {EMAIL_RE.test(recipientInput)
+                    ? "We'll email them a secure claim link. They pick any wallet to receive the USDC — no account or gas needed. Unclaimed transfers return to you after 7 days."
+                    : "Enter a full email address, like name@example.com."}
+                </span>
+              </p>
+            )}
+
+            {!emailMode && (
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <p className="text-[11px] font-medium uppercase tracking-wider text-[#7C8CA6]">
@@ -1338,6 +1447,7 @@ export default function TransferForm({
                 </ul>
               )}
             </div>
+            )}
           </div>
         ) : (
           <BucketList
