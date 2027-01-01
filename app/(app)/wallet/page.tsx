@@ -36,7 +36,8 @@ function formatUsdc3(decimalString: string): string {
   const [whole, frac = ""] = unsigned.split(".");
   const grouped = (whole || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const trimmedFrac = frac.padEnd(3, "0").slice(0, 3).replace(/0+$/, "");
-  return `${negative ? "-" : ""}${grouped}${trimmedFrac ? `.${trimmedFrac}` : ""}`;
+  const showNegative = negative && (grouped !== "0" || trimmedFrac.length > 0);
+  return `${showNegative ? "-" : ""}${grouped}${trimmedFrac ? `.${trimmedFrac}` : ""}`;
 }
 
 function truncateAddress(address: string): string {
