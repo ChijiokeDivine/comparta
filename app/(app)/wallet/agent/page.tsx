@@ -99,37 +99,6 @@ export default async function AgentWalletPage() {
         </p>
       </header>
 
-      <a
-        href="https://www.comparta.xyz/agent-wallet/SKILL.md"
-        target="_blank"
-        rel="noreferrer"
-        className="group mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E9F2] bg-white px-5 py-4 transition-colors hover:border-[#C9D3E6] hover:bg-[#F7F8FB]"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F2F5FF] text-[#2A5CE6]"
-          >
-            <FileText size={16} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-[#0B1E3F]">
-              Agent integration guide
-            </p>
-            <p className="mt-0.5 text-xs text-[#7C8CA6]">
-              SKILL.md — how your agent checks its balance and spends within policy
-            </p>
-          </div>
-        </div>
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#2A5CE6]">
-          View SKILL.md
-          <ArrowUpRight
-            aria-hidden="true"
-            className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-          />
-        </span>
-      </a>
-
       {!agentWalletAddress && (
         <div className="mt-12">
           <CreateAgentWallet hasOrgWallet={Boolean(wallet)} />
@@ -206,6 +175,37 @@ export default async function AgentWalletPage() {
           )}
         </div>
       )}
+
+      <a
+        href="https://www.comparta.xyz/agent-wallet/SKILL.md"
+        target="_blank"
+        rel="noreferrer"
+        className="group mt-12 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E9F2] bg-white px-5 py-4 transition-colors hover:border-[#C9D3E6] hover:bg-[#F7F8FB]"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E5E9F2] bg-[#F7F8FB] text-[#7C8CA6]"
+          >
+            <FileText size={16} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[#0B1E3F]">
+              Agent integration guide
+            </p>
+            <p className="mt-0.5 text-xs text-[#7C8CA6]">
+              SKILL.md — how your agent checks its balance and spends within policy
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#2A5CE6]">
+          View SKILL.md
+          <ArrowUpRight
+            aria-hidden="true"
+            className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          />
+        </span>
+      </a>
     </div>
   );
 }
