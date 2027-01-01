@@ -46,6 +46,17 @@ const STATUS_DOT: Record<InvoiceStatus, string> = {
   VOID: "bg-zinc-400",
 };
 
+const LOADING_ROWS = Array.from({ length: 5 });
+
+function Skeleton({ className = "" }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-pulse rounded-lg bg-[#E5E9F2] ${className}`}
+    />
+  );
+}
+
 function invoiceNumber(id: string): string {
   return `INV-${id.slice(-6).toUpperCase()}`;
 }
@@ -152,7 +163,7 @@ export default function InvoicesPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" aria-busy={loading}>
           <table className="w-full min-w-[820px] border-collapse text-left">
             <caption className="sr-only">Invoices</caption>
             <thead>
@@ -196,7 +207,42 @@ export default function InvoicesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F8]">
-              {invoices.map((inv) => {
+              {loading && invoices.length === 0
+                ? LOADING_ROWS.map((_, index) => (
+                    <tr key={index} aria-hidden="true">
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+                          <Skeleton className="h-3 w-24" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="space-y-2">
+                          <Skeleton className="h-3 w-32" />
+                          <Skeleton className="h-2.5 w-24" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <Skeleton className="h-5 w-16 rounded-full" />
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex justify-end">
+                          <Skeleton className="h-3 w-16" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex justify-end">
+                          <Skeleton className="h-3 w-16" />
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex justify-end">
+                          <Skeleton className="h-3 w-16" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                : invoices.map((inv) => {
                 const statusLabel = STATUS_LABEL[inv.status];
                 return (
                   <tr
@@ -277,11 +323,9 @@ export default function InvoicesPage() {
           </table>
         </div>
 
-        {invoices.length === 0 && (
+        {!loading && invoices.length === 0 && (
           <div className="flex min-h-[220px] items-center justify-center px-5 py-14 text-center">
-            <p className="text-[13px] text-[#7C8CA6]">
-              {loading ? "Loading…" : emptyMessage}
-            </p>
+            <p className="text-[13px] text-[#7C8CA6]">{emptyMessage}</p>
           </div>
         )}
       </div>

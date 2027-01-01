@@ -6,14 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
   CheckCircle2,
-  FileText,
   Loader2,
   Plus,
-  Sparkles,
   Trash2,
-  User,
 } from "lucide-react";
 import { formatUSDC } from "@/app/invoices/_components/format";
 import { useFeedback } from "@/app/(app)/_components/FeedbackProvider";
@@ -38,6 +34,10 @@ const PRIMARY_BTN = {
   color: "#ffffff",
 } as React.CSSProperties;
 
+const inputClass =
+  "w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] placeholder:text-[#B7C2D6] transition-colors focus:border-[#2A5CE6] focus:outline-none";
+const labelClass = "mb-2 block text-xs text-[#7C8CA6]";
+
 function emptyLineItem(): LineItem {
   return { description: "", quantity: "1", unitPrice: "" };
 }
@@ -56,12 +56,38 @@ function lineTotalPreview(item: LineItem): string {
   return (qty * price).toFixed(2);
 }
 
+function StepIndicator({ step }: { step: 1 | 2 | 3 }) {
+  return (
+    <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs" aria-label="Progress">
+      {STEPS.map((s, i) => (
+        <li
+          key={s.id}
+          aria-current={step === s.id ? "step" : undefined}
+          className="flex items-center gap-3"
+        >
+          <span
+            className={
+              step === s.id
+                ? "font-medium text-[#0B1E3F]"
+                : "text-[#7C8CA6]"
+            }
+          >
+            {s.id}. {s.label}
+          </span>
+          {i < STEPS.length - 1 && (
+            <span aria-hidden="true" className="h-px w-8 bg-[#E5E9F2]" />
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export default function NewInvoicePage() {
   const router = useRouter();
   const { cue } = useFeedback();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [recipientIdentifier, setRecipientIdentifier] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
   const [dueDate, setDueDate] = useState(() => todayPlusDays(14));
@@ -155,14 +181,12 @@ export default function NewInvoicePage() {
     if (step === 1) {
       if (!validateRecipient()) return;
       cue("next");
-      setDirection("forward");
       setStep(2);
       return;
     }
     if (step === 2) {
       if (!validateItems()) return;
       cue("next");
-      setDirection("forward");
       setStep(3);
     }
   }
@@ -171,7 +195,6 @@ export default function NewInvoicePage() {
     setError(null);
     if (step === 1) return;
     cue("back");
-    setDirection("back");
     setStep(step === 3 ? 2 : 1);
   }
 
@@ -226,7 +249,6 @@ export default function NewInvoicePage() {
     cue("tap");
     setCreated(null);
     setStep(1);
-    setDirection("forward");
     setRecipientIdentifier("");
     setRecipientEmail("");
     setDueDate(todayPlusDays(14));
@@ -237,103 +259,78 @@ export default function NewInvoicePage() {
 
   if (created) {
     return (
-      <div className="mx-auto w-full max-w-2xl">
-        <style>{`
-          @keyframes invoiceFadeIn { from { opacity: 0 } to { opacity: 1 } }
-          @keyframes invoiceSuccessPop {
-            0%   { opacity: 0; transform: scale(.6) }
-            60%  { opacity: 1; transform: scale(1.08) }
-            100% { opacity: 1; transform: scale(1) }
-          }
-          @keyframes invoiceSparkle {
-            0%, 100% { transform: translateY(0) rotate(0deg); opacity: .7 }
-            50%      { transform: translateY(-4px) rotate(10deg); opacity: 1 }
-          }
-        `}</style>
-
-        <div className="flex flex-col items-center py-10 text-center animate-[invoiceFadeIn_.25s_ease]">
-          <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-500 animate-[invoiceSuccessPop_.5s_cubic-bezier(.22,1,.36,1)]">
-            <CheckCircle2 size={42} strokeWidth={2.2} />
-            <Sparkles
-              size={18}
-              className="absolute -right-2 -top-1 text-amber-400 animate-[invoiceSparkle_1.4s_ease-in-out_infinite]"
-            />
-          </div>
-
-          <h2 className="mt-5 text-2xl font-semibold text-[#0B1E3F]">Invoice created</h2>
-          <p className="mt-1 max-w-sm text-sm text-[#7C8CA6]">
+      <div className="mx-auto w-full max-w-[760px] pb-16 pt-2 sm:pt-4">
+        <div className="rounded-2xl border border-[#E5E9F2] bg-white px-6 py-14 text-center sm:px-10">
+          <CheckCircle2
+            size={28}
+            strokeWidth={1.6}
+            aria-hidden="true"
+            className="mx-auto text-[#0B1E3F]"
+          />
+          <h2 className="mt-5 text-xl font-medium tracking-[-0.01em] text-[#0B1E3F]">
+            Invoice created
+          </h2>
+          <p className="mt-2 text-sm text-[#7C8CA6]">
             Ready to send to {recipientIdentifier}.
           </p>
 
-          <div className="mt-6 w-full max-w-xs rounded-2xl border border-[#E5E9F2] bg-white p-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-[#7C8CA6]">Total</p>
-            <p className="mt-1 text-3xl font-semibold text-[#0B1E3F] tabular-nums">
+          <div className="mx-auto mt-8 w-full max-w-xs border-t border-[#F2F4F8] pt-6">
+            <p className="text-xs text-[#7C8CA6]">Total</p>
+            <p className="mt-2 text-2xl font-medium tracking-[-0.02em] text-[#0B1E3F] tabular-nums">
               {formatUSDC(created.total)}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              cue("tap");
-              router.push(`/invoices/${created.id}`);
-              router.refresh();
-            }}
-            className="btn-3d mt-7 w-full max-w-xs"
-            style={PRIMARY_BTN}
-          >
-            View invoice
-          </button>
-          <button
-            type="button"
-            onClick={reset}
-            className="mt-2 w-full max-w-xs rounded-xl px-4 py-2.5 text-sm font-medium text-[#3E4A6B] transition-colors hover:bg-[#F2F4F8]"
-          >
-            Create another
-          </button>
+          <div className="mx-auto mt-8 flex w-full max-w-xs flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                cue("tap");
+                router.push(`/invoices/${created.id}`);
+                router.refresh();
+              }}
+              className="btn-3d w-full"
+              style={PRIMARY_BTN}
+            >
+              View invoice
+            </button>
+            <button
+              type="button"
+              onClick={reset}
+              className="w-full rounded-xl px-4 py-2.5 text-sm font-medium text-[#7C8CA6] transition-colors hover:text-[#0B1E3F]"
+            >
+              Create another
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <style>{`
-        @keyframes invoiceStepForward {
-          from { opacity: 0; transform: translateX(24px) }
-          to   { opacity: 1; transform: translateX(0) }
-        }
-        @keyframes invoiceStepBack {
-          from { opacity: 0; transform: translateX(-24px) }
-          to   { opacity: 1; transform: translateX(0) }
-        }
-        @keyframes invoiceLineIn {
-          from { opacity: 0; transform: translateY(8px) scale(.98) }
-          to   { opacity: 1; transform: translateY(0) scale(1) }
-        }
-      `}</style>
+    <div className="mx-auto w-full max-w-[760px] pb-16 pt-2 sm:pt-4">
+      <header className="space-y-3">
+        <button
+          type="button"
+          onClick={() => {
+            cue("back");
+            router.push("/invoices");
+          }}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7C8CA6] transition-colors hover:text-[#0B1E3F]"
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          Invoices
+        </button>
+        <h1 className="text-[20px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] sm:text-[22px]">
+          New invoice
+        </h1>
+      </header>
 
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              cue("back");
-              router.push("/invoices");
-            }}
-            className="inline-flex items-center gap-1 text-sm font-medium text-[#2A5CE6] hover:underline"
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            Invoices
-          </button>
-          <h1 className="mt-3 text-xl font-semibold text-[#0B1E3F]">New invoice</h1>
-        </div>
-     
+      <div className="mt-8">
+        <StepIndicator step={step} />
       </div>
 
-     
-
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="mt-8 space-y-6">
         {error && (
           <div
             className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700"
@@ -344,40 +341,21 @@ export default function NewInvoicePage() {
           </div>
         )}
 
-        <div
-          key={step}
-          className={`min-h-[360px] ${
-            direction === "forward"
-              ? "animate-[invoiceStepForward_.35s_cubic-bezier(.22,1,.36,1)]"
-              : "animate-[invoiceStepBack_.35s_cubic-bezier(.22,1,.36,1)]"
-          }`}
-        >
+        <div className="rounded-2xl border border-[#E5E9F2] bg-white px-6 py-8 sm:px-10 sm:py-10">
           {step === 1 && (
-            <div className="space-y-5">
+            <div className="space-y-8">
               <div>
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF3FF] text-[#2A5CE6]">
-                  <User size={20} />
-                </div>
-                <h2 className="text-lg font-semibold text-[#0B1E3F]">
-                  Who is this invoice for?
-                </h2>
-                <p className="mt-1 text-sm text-[#7C8CA6]">
-                  Add their @username, 0x address, or email.
+                <h2 className="text-base font-medium text-[#0B1E3F]">Recipient</h2>
+                <p className="mt-1 text-xs text-[#7C8CA6]">
+                  Who this invoice is for.
                 </p>
               </div>
 
-              <div>
-                <label
-                  htmlFor="recipient"
-                  className="mb-2 block text-sm font-semibold text-[#0B1E3F]"
-                >
-                  Recipient
-                </label>
-                <div className="relative">
-                  <User
-                    size={16}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#7C8CA6]"
-                  />
+              <div className="space-y-5">
+                <div>
+                  <label htmlFor="recipient" className={labelClass}>
+                    Username, email, or address
+                  </label>
                   <input
                     id="recipient"
                     autoFocus
@@ -387,113 +365,101 @@ export default function NewInvoicePage() {
                       setRecipientIdentifier(val.startsWith("@") ? val.slice(1) : val);
                     }}
                     placeholder="acme or 0x1234…"
-                    className="w-full rounded-xl border border-[#E5E9F2] bg-white py-3 pl-11 pr-4 text-sm text-[#0B1E3F] transition-shadow focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10"
+                    className={inputClass}
                   />
                 </div>
-              </div>
 
-              <div>
-                <label
-                  htmlFor="recipientEmail"
-                  className="mb-2 block text-sm font-semibold text-[#0B1E3F]"
-                >
-                  Recipient email <span className="font-normal text-[#7C8CA6]">(optional)</span>
-                </label>
-                <input
-                  id="recipientEmail"
-                  type="email"
-                  value={recipientEmail}
-                  onChange={(e) => setRecipientEmail(e.target.value)}
-                  placeholder="billing@acme.com"
-                  className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] transition-shadow focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10"
-                />
-                <p className="mt-1.5 text-xs text-[#7C8CA6]">
-                  We&apos;ll use this to send the invoice when you&apos;re ready.
-                </p>
+                <div>
+                  <label htmlFor="recipientEmail" className={labelClass}>
+                    Recipient email (optional)
+                  </label>
+                  <input
+                    id="recipientEmail"
+                    type="email"
+                    value={recipientEmail}
+                    onChange={(e) => setRecipientEmail(e.target.value)}
+                    placeholder="billing@acme.com"
+                    className={inputClass}
+                  />
+                </div>
               </div>
             </div>
           )}
 
           {step === 2 && (
-            <div className="space-y-5">
+            <div className="space-y-8">
               <div>
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF3FF] text-[#2A5CE6]">
-                  <FileText size={20} />
-                </div>
-                <h2 className="text-lg font-semibold text-[#0B1E3F]">
-                  What are you billing for?
-                </h2>
-              
+                <h2 className="text-base font-medium text-[#0B1E3F]">Items</h2>
+                <p className="mt-1 text-xs text-[#7C8CA6]">
+                  Add each billable line.
+                </p>
               </div>
 
-              <div className="space-y-3">
+              <div>
                 {lineItems.map((li, i) => (
                   <div
                     key={i}
-                    className="animate-[invoiceLineIn_.3s_cubic-bezier(.22,1,.36,1)] rounded-2xl border border-[#E5E9F2] bg-white p-4 transition-all focus-within:border-[#2A5CE6] focus-within:shadow-[0_0_0_4px_rgba(42,92,230,0.08)]"
+                    className={i > 0 ? "mt-8 border-t border-[#F2F4F8] pt-8" : ""}
                   >
-                    <div className="flex items-start gap-3">
-                      <span className="mt-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F2F4F8] text-xs font-semibold text-[#3E4A6B]">
-                        {i + 1}
-                      </span>
-
-                      <div className="min-w-0 flex-1 space-y-3">
-                        <input
-                          value={li.description}
-                          onChange={(e) => updateLineItem(i, { description: e.target.value })}
-                          placeholder="Description (e.g. Brand design sprint)"
-                          className="w-full rounded-lg border border-[#E5E9F2] px-3 py-2 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none"
-                        />
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label
-                              htmlFor={`quantity-${i}`}
-                              className="mb-1 block text-xs font-medium text-[#7C8CA6]"
-                            >
-                              Qty
-                            </label>
-                            <input
-                              id={`quantity-${i}`}
-                              value={li.quantity}
-                              onChange={(e) => updateLineItem(i, { quantity: e.target.value })}
-                              inputMode="decimal"
-                              className="w-full rounded-lg border border-[#E5E9F2] px-3 py-2 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label
-                              htmlFor={`unitPrice-${i}`}
-                              className="mb-1 block text-xs font-medium text-[#7C8CA6]"
-                            >
-                              Unit price (USDC)
-                            </label>
-                            <input
-                              id={`unitPrice-${i}`}
-                              value={li.unitPrice}
-                              onChange={(e) => updateLineItem(i, { unitPrice: e.target.value })}
-                              inputMode="decimal"
-                              placeholder="0.00"
-                              className="w-full rounded-lg border border-[#E5E9F2] px-3 py-2 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
+                    <div className="mb-4 flex items-center justify-between">
+                      <span className="text-xs text-[#7C8CA6]">Item {i + 1}</span>
                       {lineItems.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removeLineItem(i)}
                           aria-label={`Remove line ${i + 1}`}
-                          className="mt-1 rounded-lg p-1.5 text-[#7C8CA6] transition-colors hover:bg-red-50 hover:text-red-600"
+                          className="-mr-1 rounded-lg p-1.5 text-[#7C8CA6] transition-colors hover:text-[#0B1E3F]"
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={15} />
                         </button>
                       )}
                     </div>
 
-                    <div className="mt-3 flex justify-end text-xs text-[#7C8CA6]">
-                      Line total
-                      <span className="ml-1 font-semibold text-[#0B1E3F] tabular-nums">
+                    <div className="space-y-4">
+                      <div>
+                        <label htmlFor={`description-${i}`} className={labelClass}>
+                          Description
+                        </label>
+                        <input
+                          id={`description-${i}`}
+                          value={li.description}
+                          onChange={(e) => updateLineItem(i, { description: e.target.value })}
+                          placeholder="Brand design sprint"
+                          className={inputClass}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label htmlFor={`quantity-${i}`} className={labelClass}>
+                            Quantity
+                          </label>
+                          <input
+                            id={`quantity-${i}`}
+                            value={li.quantity}
+                            onChange={(e) => updateLineItem(i, { quantity: e.target.value })}
+                            inputMode="decimal"
+                            className={inputClass}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`unitPrice-${i}`} className={labelClass}>
+                            Unit price (USDC)
+                          </label>
+                          <input
+                            id={`unitPrice-${i}`}
+                            value={li.unitPrice}
+                            onChange={(e) => updateLineItem(i, { unitPrice: e.target.value })}
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between text-xs">
+                      <span className="text-[#7C8CA6]">Line total</span>
+                      <span className="font-medium text-[#0B1E3F] tabular-nums">
                         {formatUSDC(lineTotalPreview(li))}
                       </span>
                     </div>
@@ -504,31 +470,26 @@ export default function NewInvoicePage() {
               <button
                 type="button"
                 onClick={addLineItem}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#C9D4EA] bg-[#F9FBFF] px-4 py-3 text-sm font-semibold text-[#2A5CE6] transition-colors hover:border-[#2A5CE6] hover:bg-[#EEF3FF]"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3E4A6B] transition-colors hover:text-[#0B1E3F]"
               >
-                <Plus size={16} /> Add another line
+                <Plus size={14} aria-hidden="true" />
+                Add item
               </button>
             </div>
           )}
 
           {step === 3 && (
-            <div className="space-y-5">
+            <div className="space-y-8">
               <div>
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF3FF] text-[#2A5CE6]">
-                  <CalendarDays size={20} />
-                </div>
-                <h2 className="text-lg font-semibold text-[#0B1E3F]">Set the terms</h2>
-                <p className="mt-1 text-sm text-[#7C8CA6]">
-                  Choose when it&apos;s due and add tax if it applies.
+                <h2 className="text-base font-medium text-[#0B1E3F]">Review</h2>
+                <p className="mt-1 text-xs text-[#7C8CA6]">
+                  Set the due date and review the total.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
-                  <label
-                    htmlFor="dueDate"
-                    className="mb-2 block text-sm font-semibold text-[#0B1E3F]"
-                  >
+                  <label htmlFor="dueDate" className={labelClass}>
                     Due date
                   </label>
                   <input
@@ -537,15 +498,12 @@ export default function NewInvoicePage() {
                     value={dueDate}
                     min={todayPlusDays(0)}
                     onChange={(e) => setDueDate(e.target.value)}
-                    className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10"
+                    className={inputClass}
                   />
                 </div>
                 <div>
-                  <label
-                    htmlFor="tax"
-                    className="mb-2 block text-sm font-semibold text-[#0B1E3F]"
-                  >
-                    Tax <span className="font-normal text-[#7C8CA6]">(optional, USDC)</span>
+                  <label htmlFor="tax" className={labelClass}>
+                    Tax (optional, USDC)
                   </label>
                   <input
                     id="tax"
@@ -554,81 +512,74 @@ export default function NewInvoicePage() {
                     value={taxAmount}
                     onChange={(e) => setTaxAmount(e.target.value)}
                     placeholder="0.00"
-                    className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10"
+                    className={inputClass}
                   />
                 </div>
               </div>
 
-              <div className="space-y-3 rounded-2xl border border-[#E5E9F2] bg-[#F9FBFF] p-5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#0B1E3F]">
-                  <Sparkles size={16} className="text-[#2A5CE6]" />
-                  Invoice preview
-                </div>
-                <div className="flex justify-between gap-4 text-sm">
-                  <span className="text-[#7C8CA6]">Recipient</span>
-                  <span className="max-w-[60%] truncate font-medium text-[#0B1E3F]">
+              <dl className="space-y-3 border-t border-[#F2F4F8] pt-6 text-sm">
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[#7C8CA6]">Recipient</dt>
+                  <dd className="max-w-[60%] truncate font-medium text-[#0B1E3F]">
                     {recipientIdentifier}
-                  </span>
+                  </dd>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-[#7C8CA6]">Line items</span>
-                  <span className="font-medium text-[#0B1E3F]">{lineItems.length}</span>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[#7C8CA6]">Line items</dt>
+                  <dd className="font-medium text-[#0B1E3F]">{lineItems.length}</dd>
                 </div>
-                <div className="space-y-2 border-t border-[#E5E9F2] pt-3">
-                  <div className="flex justify-between text-sm text-[#3E4A6B]">
-                    <span>Subtotal</span>
-                    <span className="tabular-nums">{formatUSDC(subtotalPreview.toFixed(2))}</span>
-                  </div>
-                  <div className="flex justify-between text-sm text-[#3E4A6B]">
-                    <span>Tax</span>
-                    <span className="tabular-nums">{formatUSDC(taxPreview.toFixed(2))}</span>
-                  </div>
-                  <div className="flex justify-between text-base font-semibold text-[#0B1E3F]">
-                    <span>Total</span>
-                    <span className="tabular-nums">{formatUSDC(totalPreview.toFixed(2))}</span>
-                  </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[#7C8CA6]">Subtotal</dt>
+                  <dd className="text-[#0B1E3F] tabular-nums">
+                    {formatUSDC(subtotalPreview.toFixed(2))}
+                  </dd>
                 </div>
-                <p className="text-xs text-[#7C8CA6]">
-                  Final totals are calculated securely by the server.
-                </p>
-              </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[#7C8CA6]">Tax</dt>
+                  <dd className="text-[#0B1E3F] tabular-nums">
+                    {formatUSDC(taxPreview.toFixed(2))}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 border-t border-[#F2F4F8] pt-4 text-base font-medium text-[#0B1E3F]">
+                  <dt>Total</dt>
+                  <dd className="tabular-nums">{formatUSDC(totalPreview.toFixed(2))}</dd>
+                </div>
+              </dl>
             </div>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-[#F2F4F8] pt-4">
+        <div className="flex items-center justify-between gap-3">
           {step > 1 ? (
             <button
               type="button"
               onClick={goBack}
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium text-[#3E4A6B] transition-colors hover:bg-[#F2F4F8] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-[#7C8CA6] transition-colors hover:text-[#0B1E3F] disabled:opacity-50"
             >
-              <ArrowLeft size={16} /> Back
+              <ArrowLeft size={15} aria-hidden="true" /> Back
             </button>
           ) : (
             <span />
           )}
 
           {step < 3 ? (
-            <button type="submit" className="btn-3d min-w-[150px]" style={PRIMARY_BTN}>
-              Continue <ArrowRight size={16} />
+            <button type="submit" className="btn-3d min-w-[140px]" style={PRIMARY_BTN}>
+              Continue <ArrowRight size={15} aria-hidden="true" />
             </button>
           ) : (
             <button
               type="submit"
               disabled={submitting}
-              className="btn-3d min-w-[170px]"
+              className="btn-3d min-w-[160px]"
               style={PRIMARY_BTN}
             >
               {submitting ? (
                 <>
-                  <Loader2 size={16} className="animate-spin" /> Creating…
+                  <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Creating…
                 </>
               ) : (
-                <>
-                  <Sparkles size={16} /> Create invoice
-                </>
+                "Create invoice"
               )}
             </button>
           )}

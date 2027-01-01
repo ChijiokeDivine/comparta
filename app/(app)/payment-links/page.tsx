@@ -40,6 +40,17 @@ const STATUS_DOT: Record<PaymentLinkStatus, string> = {
   EXPIRED: "bg-zinc-400",
 };
 
+const LOADING_ROWS = Array.from({ length: 5 });
+
+function Skeleton({ className = "" }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-pulse rounded-lg bg-[#E5E9F2] ${className}`}
+    />
+  );
+}
+
 export default function PaymentLinksPage() {
   const router = useRouter();
   const [links, setLinks] = useState<PaymentLink[]>([]);
@@ -144,7 +155,7 @@ export default function PaymentLinksPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" aria-busy={loading}>
           <table className="w-full min-w-[860px] border-collapse text-left">
             <caption className="sr-only">Payment links</caption>
             <thead>
@@ -188,7 +199,44 @@ export default function PaymentLinksPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F8]">
-              {links.map((link) => {
+              {loading && links.length === 0
+                ? LOADING_ROWS.map((_, index) => (
+                    <tr key={index} aria-hidden="true">
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+                          <div className="space-y-2">
+                            <Skeleton className="h-3 w-36" />
+                            <Skeleton className="h-2.5 w-24" />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <Skeleton className="h-5 w-16 rounded-full" />
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex justify-end">
+                          <Skeleton className="h-3 w-14" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex justify-end">
+                          <Skeleton className="h-3 w-16" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex justify-end">
+                          <Skeleton className="h-3 w-6" />
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex justify-end">
+                          <Skeleton className="h-3 w-16" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                : links.map((link) => {
                 const statusLabel = STATUS_LABEL[link.status];
                 const hasCollected = Number(link.totalCollected) > 0;
                 return (
@@ -278,11 +326,9 @@ export default function PaymentLinksPage() {
           </table>
         </div>
 
-        {links.length === 0 && (
+        {!loading && links.length === 0 && (
           <div className="flex min-h-[220px] items-center justify-center px-5 py-14 text-center">
-            <p className="text-[13px] text-[#7C8CA6]">
-              {loading ? "Loading…" : emptyMessage}
-            </p>
+            <p className="text-[13px] text-[#7C8CA6]">{emptyMessage}</p>
           </div>
         )}
       </div>

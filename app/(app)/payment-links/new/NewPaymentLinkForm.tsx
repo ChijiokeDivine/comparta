@@ -6,16 +6,12 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
-  Link2,
   Loader2,
-  Sparkles,
-  Wallet,
 } from "lucide-react";
 import { formatUSDC } from "@/app/invoices/_components/format";
 import { useFeedback } from "@/app/(app)/_components/FeedbackProvider";
@@ -33,6 +29,15 @@ const PRIMARY_BTN = {
   color: "#ffffff",
 } as React.CSSProperties;
 
+const inputClass =
+  "w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] placeholder:text-[#B7C2D6] transition-colors focus:border-[#2A5CE6] focus:outline-none disabled:opacity-50";
+const labelClass = "mb-2 block text-xs text-[#7C8CA6]";
+
+const STEPS = [
+  { id: 1, label: "Details" },
+  { id: 2, label: "Destination" },
+] as const;
+
 function todayPlusDays(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() + days);
@@ -43,6 +48,33 @@ function todayPlusDays(days: number): string {
 
 function isValidAmount(value: string): boolean {
   return /^\d+(\.\d{1,6})?$/.test(value.trim()) && Number(value) > 0;
+}
+
+function StepIndicator({ step }: { step: 1 | 2 }) {
+  return (
+    <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs" aria-label="Progress">
+      {STEPS.map((s, i) => (
+        <li
+          key={s.id}
+          aria-current={step === s.id ? "step" : undefined}
+          className="flex items-center gap-3"
+        >
+          <span
+            className={
+              step === s.id
+                ? "font-medium text-[#0B1E3F]"
+                : "text-[#7C8CA6]"
+            }
+          >
+            {s.id}. {s.label}
+          </span>
+          {i < STEPS.length - 1 && (
+            <span aria-hidden="true" className="h-px w-8 bg-[#E5E9F2]" />
+          )}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export default function NewPaymentLinkForm({
@@ -57,7 +89,6 @@ export default function NewPaymentLinkForm({
 
   const [type, setType] = useState<"FIXED_AMOUNT" | "OPEN_AMOUNT">("FIXED_AMOUNT");
   const [step, setStep] = useState<1 | 2>(1);
-  const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
@@ -75,14 +106,6 @@ export default function NewPaymentLinkForm({
     type: "FIXED_AMOUNT" | "OPEN_AMOUNT";
     amount: string | null;
   } | null>(null);
-
-  const selectedBucket = buckets.find((b) => b.id === receivingLedgerAccountId);
-  const previewAmount =
-    type === "OPEN_AMOUNT"
-      ? "Customer chooses amount"
-      : isValidAmount(amount)
-        ? formatUSDC(amount)
-        : "0.00 USDC";
 
   function toggleLimits() {
     if (disabled) return;
@@ -128,7 +151,6 @@ export default function NewPaymentLinkForm({
     if (step === 1) {
       if (!validateDetails()) return;
       cue("next");
-      setDirection("forward");
       setStep(2);
     }
   }
@@ -137,7 +159,6 @@ export default function NewPaymentLinkForm({
     setError(null);
     if (step === 1) return;
     cue("back");
-    setDirection("back");
     setStep(1);
   }
 
@@ -193,7 +214,6 @@ export default function NewPaymentLinkForm({
     setCreated(null);
     setCopied(false);
     setStep(1);
-    setDirection("forward");
     setType("FIXED_AMOUNT");
     setAmount("");
     setDescription("");
@@ -206,67 +226,54 @@ export default function NewPaymentLinkForm({
 
   if (created) {
     return (
-      <div className="mx-auto w-full max-w-2xl">
-        <style>{`
-          @keyframes paymentLinkFadeIn { from { opacity: 0 } to { opacity: 1 } }
-          @keyframes paymentLinkSuccessPop {
-            0%   { opacity: 0; transform: scale(.6) }
-            60%  { opacity: 1; transform: scale(1.08) }
-            100% { opacity: 1; transform: scale(1) }
-          }
-          @keyframes paymentLinkSparkle {
-            0%, 100% { transform: translateY(0) rotate(0deg); opacity: .7 }
-            50%      { transform: translateY(-4px) rotate(10deg); opacity: 1 }
-          }
-        `}</style>
-
-        <div className="flex flex-col items-center py-10 text-center animate-[paymentLinkFadeIn_.25s_ease]">
-          <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-500 animate-[paymentLinkSuccessPop_.5s_cubic-bezier(.22,1,.36,1)]">
-            <CheckCircle2 size={42} strokeWidth={2.2} />
-            <Sparkles
-              size={18}
-              className="absolute -right-2 -top-1 text-amber-400 animate-[paymentLinkSparkle_1.4s_ease-in-out_infinite]"
-            />
-          </div>
-
-          <h2 className="mt-5 text-2xl font-semibold text-[#0B1E3F]">
+      <div className="w-full pb-16 pt-2 sm:pt-4">
+        <div className="rounded-2xl border border-[#E5E9F2] bg-white px-6 py-14 text-center sm:px-10">
+          <CheckCircle2
+            size={28}
+            strokeWidth={1.6}
+            aria-hidden="true"
+            className="mx-auto text-[#0B1E3F]"
+          />
+          <h2 className="mt-5 text-xl font-medium tracking-[-0.01em] text-[#0B1E3F]">
             Payment link created
           </h2>
-          <p className="mt-1 max-w-sm text-sm text-[#7C8CA6]">
+          <p className="mt-2 text-sm text-[#7C8CA6]">
             Share it with your customer and get paid.
           </p>
 
-          <div className="mt-6 w-full max-w-sm rounded-2xl border border-[#E5E9F2] bg-white p-5 text-left">
-            <p className="text-xs font-medium uppercase tracking-wide text-[#7C8CA6]">
-              Link
-            </p>
-            <p className="mt-1 truncate font-mono text-sm text-[#0B1E3F]">{created.url}</p>
-            <button
-              type="button"
-              onClick={async () => {
-                cue("tap");
-                try {
-                  await navigator.clipboard.writeText(created.url);
-                  setCopied(true);
-                } catch {
-                  cue("error");
-                }
-              }}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#E5E9F2] px-3 py-1.5 text-xs font-semibold text-[#3E4A6B] transition-colors hover:border-[#2A5CE6] hover:text-[#2A5CE6]"
-            >
-              {copied ? (
-                <>
-                  <Check size={13} strokeWidth={3} /> Copied
-                </>
-              ) : (
-                <>
-                  <Copy size={13} /> Copy link
-                </>
-              )}
-            </button>
-            <div className="mt-4 flex items-center justify-between gap-4 border-t border-[#F2F4F8] pt-3 text-sm">
+          <div className="mx-auto mt-8 w-full max-w-sm border-t border-[#F2F4F8] pt-6 text-left">
+            <p className="text-xs text-[#7C8CA6]">Link</p>
+            <div className="mt-2 flex items-center gap-2">
+              <p className="min-w-0 flex-1 truncate font-mono text-xs text-[#0B1E3F]">
+                {created.url}
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  cue("tap");
+                  try {
+                    await navigator.clipboard.writeText(created.url);
+                    setCopied(true);
+                  } catch {
+                    cue("error");
+                  }
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E5E9F2] px-3 py-1.5 text-xs font-medium text-[#3E4A6B] transition-colors hover:border-[#C9D3E6] hover:text-[#0B1E3F]"
+              >
+                {copied ? (
+                  <>
+                    <Check size={13} strokeWidth={2.5} aria-hidden="true" /> Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy size={13} aria-hidden="true" /> Copy link
+                  </>
+                )}
+              </button>
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-4 border-t border-[#F2F4F8] pt-4 text-sm">
               <span className="text-[#7C8CA6]">Amount</span>
-              <span className="font-semibold text-[#0B1E3F]">
+              <span className="font-medium text-[#0B1E3F]">
                 {created.type === "FIXED_AMOUNT"
                   ? formatUSDC(created.amount ?? "0")
                   : "Open amount"}
@@ -274,63 +281,56 @@ export default function NewPaymentLinkForm({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              cue("tap");
-              router.push(`/payment-links/${created.id}`);
-              router.refresh();
-            }}
-            className="btn-3d mt-7 w-full max-w-sm"
-            style={PRIMARY_BTN}
-          >
-            View payment link
-          </button>
-          <button
-            type="button"
-            onClick={reset}
-            className="mt-2 w-full max-w-sm rounded-xl px-4 py-2.5 text-sm font-medium text-[#3E4A6B] transition-colors hover:bg-[#F2F4F8]"
-          >
-            Create another
-          </button>
+          <div className="mx-auto mt-8 flex w-full max-w-sm flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                cue("tap");
+                router.push(`/payment-links/${created.id}`);
+                router.refresh();
+              }}
+              className="btn-3d w-full"
+              style={PRIMARY_BTN}
+            >
+              View payment link
+            </button>
+            <button
+              type="button"
+              onClick={reset}
+              className="w-full rounded-xl px-4 py-2.5 text-sm font-medium text-[#7C8CA6] transition-colors hover:text-[#0B1E3F]"
+            >
+              Create another
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <style>{`
-        @keyframes paymentLinkReveal {
-          from { opacity: 0; transform: translateY(-6px) }
-          to   { opacity: 1; transform: translateY(0) }
-        }
-        @keyframes paymentLinkStepForward {
-          from { opacity: 0; transform: translateX(24px) }
-          to   { opacity: 1; transform: translateX(0) }
-        }
-        @keyframes paymentLinkStepBack {
-          from { opacity: 0; transform: translateX(-24px) }
-          to   { opacity: 1; transform: translateX(0) }
-        }
-      `}</style>
-
-      <div>
+    <div className="w-full pb-16 pt-2 sm:pt-4">
+      <header className="space-y-3">
         <button
           type="button"
           onClick={() => {
             cue("back");
             router.push("/payment-links");
           }}
-          className="inline-flex items-center gap-1 text-sm font-medium text-[#2A5CE6] hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7C8CA6] transition-colors hover:text-[#0B1E3F]"
         >
           <ArrowLeft size={14} aria-hidden="true" />
           Payment links
         </button>
-        <h1 className="mt-3 text-xl font-semibold text-[#0B1E3F]">New payment link</h1>
+        <h1 className="text-[20px] font-medium leading-none tracking-[-0.02em] text-[#0B1E3F] sm:text-[22px]">
+          New payment link
+        </h1>
+      </header>
+
+      <div className="mt-8">
+        <StepIndicator step={step} />
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="mt-8 space-y-6">
         {error && (
           <div
             className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700"
@@ -341,243 +341,236 @@ export default function NewPaymentLinkForm({
           </div>
         )}
 
-        <div
-          key={step}
-          className={`min-h-[360px] ${
-            direction === "forward"
-              ? "animate-[paymentLinkStepForward_.35s_cubic-bezier(.22,1,.36,1)]"
-              : "animate-[paymentLinkStepBack_.35s_cubic-bezier(.22,1,.36,1)]"
-          }`}
-        >
+        <div className="rounded-2xl border border-[#E5E9F2] bg-white px-6 py-8 sm:px-10 sm:py-10">
           {step === 1 && (
-            <div className="space-y-4 rounded-2xl border border-[#E5E9F2] bg-white p-5">
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF3FF] text-[#2A5CE6]">
-                  <Link2 size={18} />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-[#0B1E3F]">What are you charging for?</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {(["FIXED_AMOUNT", "OPEN_AMOUNT"] as const).map((t) => {
-                  const active = type === t;
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => {
-                        cue("tap");
-                        setType(t);
-                      }}
-                      className={`relative rounded-xl border p-4 text-left transition-all disabled:opacity-50 ${
-                        active
-                          ? "border-[#2A5CE6] bg-[#EEF3FF] "
-                          : "border-[#E5E9F2] bg-white hover:border-[#2A5CE6]"
-                      }`}
-                    >
-                      <span className="block text-sm font-semibold text-[#0B1E3F]">
-                        {t === "FIXED_AMOUNT" ? "Fixed amount" : "Open amount"}
-                      </span>
-                      <span className="mt-0.5 block text-xs text-[#7C8CA6]">
-                        {t === "FIXED_AMOUNT" ? "Charge one set price." : "Let the payer decide."}
-                      </span>
-                      {active && (
-                        <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#2A5CE6] text-white">
-                          <Check size={12} strokeWidth={3} />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {type === "FIXED_AMOUNT" && (
-                <div>
-                  <label
-                    htmlFor="amount"
-                    className="mb-2 block text-sm font-semibold text-[#0B1E3F]"
-                  >
-                    Amount
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="amount"
-                      type="text"
-                      inputMode="decimal"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      disabled={disabled}
-                      placeholder="0.00"
-                      className="w-full rounded-xl border border-[#E5E9F2] bg-white py-3 pl-4 pr-16 text-lg font-semibold text-[#0B1E3F] transition-shadow focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10 disabled:opacity-50"
-                    />
-                    <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#7C8CA6]">
-                      USDC
-                    </span>
-                  </div>
-                </div>
-              )}
-
+            <div className="space-y-8">
               <div>
-                <label
-                  htmlFor="description"
-                  className="mb-2 block text-sm font-semibold text-[#0B1E3F]"
-                >
-                  Description <span className="font-normal text-[#7C8CA6]">(optional)</span>
-                </label>
-                <input
-                  id="description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  disabled={disabled}
-                  maxLength={500}
-                  placeholder="e.g. Design retainer - May"
-                  className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] transition-shadow focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10 disabled:opacity-50"
-                />
+                <h2 className="text-base font-medium text-[#0B1E3F]">Details</h2>
+                <p className="mt-1 text-xs text-[#7C8CA6]">
+                  Set the amount and what it&apos;s for.
+                </p>
+              </div>
+
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {(["FIXED_AMOUNT", "OPEN_AMOUNT"] as const).map((t) => {
+                    const active = type === t;
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          cue("tap");
+                          setType(t);
+                        }}
+                        className={`rounded-xl border bg-white p-4 text-left transition-colors disabled:opacity-50 ${
+                          active
+                            ? "border-[#0B1E3F]"
+                            : "border-[#E5E9F2] hover:border-[#C9D3E6]"
+                        }`}
+                      >
+                        <span className="flex items-start justify-between gap-3">
+                          <span className="block text-sm font-medium text-[#0B1E3F]">
+                            {t === "FIXED_AMOUNT" ? "Fixed amount" : "Open amount"}
+                          </span>
+                          {active && (
+                            <Check
+                              size={15}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                              className="shrink-0 text-[#0B1E3F]"
+                            />
+                          )}
+                        </span>
+                        <span className="mt-1 block text-xs text-[#7C8CA6]">
+                          {t === "FIXED_AMOUNT"
+                            ? "Charge one set price."
+                            : "Let the payer decide."}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {type === "FIXED_AMOUNT" && (
+                  <div>
+                    <label htmlFor="amount" className={labelClass}>
+                      Amount
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="amount"
+                        type="text"
+                        inputMode="decimal"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        disabled={disabled}
+                        placeholder="0.00"
+                        className={`${inputClass} pr-16 text-base font-medium`}
+                      />
+                      <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs text-[#7C8CA6]">
+                        USDC
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="description" className={labelClass}>
+                    Description (optional)
+                  </label>
+                  <input
+                    id="description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    disabled={disabled}
+                    maxLength={500}
+                    placeholder="e.g. Design retainer - May"
+                    className={inputClass}
+                  />
+                </div>
               </div>
             </div>
           )}
 
           {step === 2 && (
-            <div className="space-y-4">
-              <div className="space-y-4 rounded-2xl border border-[#E5E9F2] bg-white p-5">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF3FF] text-[#2A5CE6]">
-                    <Wallet size={18} />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-[#0B1E3F]">
-                      Where should the money go?
-                    </p>
-                  </div>
-                </div>
-
-                <div className="relative">
-                  <select
-                    id="bucket"
-                    value={receivingLedgerAccountId}
-                    onChange={(e) => setReceivingLedgerAccountId(e.target.value)}
-                    disabled={disabled}
-                    className="w-full appearance-none rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 pr-10 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10 disabled:opacity-50"
-                  >
-                    {buckets.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={16}
-                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#7C8CA6]"
-                  />
-                </div>
+            <div className="space-y-8">
+              <div>
+                <h2 className="text-base font-medium text-[#0B1E3F]">Destination</h2>
+                <p className="mt-1 text-xs text-[#7C8CA6]">
+                  Where the money should land.
+                </p>
               </div>
 
-              <div className="rounded-2xl border border-[#E5E9F2] bg-white p-5">
-                <button
-                  type="button"
-                  onClick={toggleLimits}
-                  disabled={disabled}
-                  className="flex w-full items-center justify-between gap-3 text-left disabled:opacity-50"
-                >
-                  <span className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F2F4F8] text-[#3E4A6B]">
-                      <CalendarClock size={18} />
-                    </span>
-                    <span>
-                      <span className="block text-sm font-semibold text-[#0B1E3F]">
-                        Optional limits
-                      </span>
-                      <span className="block text-xs text-[#7C8CA6]">
-                        Add an expiry date or cap the number of uses.
-                      </span>
-                    </span>
-                  </span>
-                  {showLimits ? (
-                    <ChevronUp size={18} className="shrink-0 text-[#7C8CA6]" />
-                  ) : (
-                    <ChevronDown size={18} className="shrink-0 text-[#7C8CA6]" />
-                  )}
-                </button>
-
-                {showLimits && (
-                  <div className="mt-4 grid animate-[paymentLinkReveal_.25s_ease] grid-cols-1 gap-4 border-t border-[#F2F4F8] pt-4 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="expiresAt"
-                        className="mb-2 block text-sm font-semibold text-[#0B1E3F]"
-                      >
-                        Expires <span className="font-normal text-[#7C8CA6]">(optional)</span>
-                      </label>
-                      <input
-                        id="expiresAt"
-                        type="date"
-                        value={expiresAt}
-                        min={todayPlusDays(1)}
-                        onChange={(e) => setExpiresAt(e.target.value)}
-                        disabled={disabled}
-                        className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10 disabled:opacity-50"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="maxUses"
-                        className="mb-2 block text-sm font-semibold text-[#0B1E3F]"
-                      >
-                        Max uses <span className="font-normal text-[#7C8CA6]">(optional)</span>
-                      </label>
-                      <input
-                        id="maxUses"
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={maxUses}
-                        onChange={(e) => setMaxUses(e.target.value)}
-                        disabled={disabled}
-                        placeholder="Unlimited"
-                        className="w-full rounded-xl border border-[#E5E9F2] bg-white px-4 py-3 text-sm text-[#0B1E3F] focus:border-[#2A5CE6] focus:outline-none focus:ring-4 focus:ring-[#2A5CE6]/10 disabled:opacity-50"
-                      />
-                    </div>
+              <div className="space-y-5">
+                <div>
+                  <label htmlFor="bucket" className={labelClass}>
+                    Receiving bucket
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="bucket"
+                      value={receivingLedgerAccountId}
+                      onChange={(e) => setReceivingLedgerAccountId(e.target.value)}
+                      disabled={disabled}
+                      className={`${inputClass} appearance-none pr-10`}
+                    >
+                      {buckets.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      size={16}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#7C8CA6]"
+                    />
                   </div>
-                )}
+                </div>
+
+                <div className="border-t border-[#F2F4F8] pt-5">
+                  <button
+                    type="button"
+                    onClick={toggleLimits}
+                    disabled={disabled}
+                    className="flex w-full items-center justify-between gap-4 text-left disabled:opacity-50"
+                  >
+                    <span>
+                      <span className="block text-sm font-medium text-[#0B1E3F]">
+                        Limits
+                      </span>
+                      <span className="mt-0.5 block text-xs text-[#7C8CA6]">
+                        Optional expiry date or maximum uses.
+                      </span>
+                    </span>
+                    {showLimits ? (
+                      <ChevronUp
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0 text-[#7C8CA6]"
+                      />
+                    ) : (
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0 text-[#7C8CA6]"
+                      />
+                    )}
+                  </button>
+
+                  {showLimits && (
+                    <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="expiresAt" className={labelClass}>
+                          Expires (optional)
+                        </label>
+                        <input
+                          id="expiresAt"
+                          type="date"
+                          value={expiresAt}
+                          min={todayPlusDays(1)}
+                          onChange={(e) => setExpiresAt(e.target.value)}
+                          disabled={disabled}
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="maxUses" className={labelClass}>
+                          Max uses (optional)
+                        </label>
+                        <input
+                          id="maxUses"
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={maxUses}
+                          onChange={(e) => setMaxUses(e.target.value)}
+                          disabled={disabled}
+                          placeholder="Unlimited"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-[#F2F4F8] pt-4">
+        <div className="flex items-center justify-between gap-3">
           {step > 1 ? (
             <button
               type="button"
               onClick={goBack}
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium text-[#3E4A6B] transition-colors hover:bg-[#F2F4F8] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-[#7C8CA6] transition-colors hover:text-[#0B1E3F] disabled:opacity-50"
             >
-              <ArrowLeft size={16} /> Back
+              <ArrowLeft size={15} aria-hidden="true" /> Back
             </button>
           ) : (
             <span />
           )}
 
           {step < 2 ? (
-            <button type="submit" className="btn-3d min-w-[150px]" style={PRIMARY_BTN}>
-              Continue <ArrowRight size={16} />
+            <button type="submit" className="btn-3d min-w-[140px]" style={PRIMARY_BTN}>
+              Continue <ArrowRight size={15} aria-hidden="true" />
             </button>
           ) : (
             <button
               type="submit"
               disabled={disabled || submitting}
-              className="btn-3d min-w-[170px]"
+              className="btn-3d min-w-[180px]"
               style={PRIMARY_BTN}
             >
               {submitting ? (
                 <>
-                  <Loader2 size={16} className="animate-spin" /> Creating…
+                  <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Creating…
                 </>
               ) : (
-                <>Create payment link</>
+                "Create payment link"
               )}
             </button>
           )}

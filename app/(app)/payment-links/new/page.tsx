@@ -21,7 +21,7 @@ export default async function NewPaymentLinkPage() {
   if (!org) redirect("/login");
 
   return (
-    <div className="mx-auto w-full max-w-2xl">
+    <div className="mx-auto w-full max-w-[760px]">
       <NewPaymentLinkForm buckets={ledgerAccounts} disabled={false} />
     </div>
   );
