@@ -9,7 +9,14 @@
 // Centered modal on desktop, bottom drawer on mobile. Inputs are never
 // auto-focused so opening the drawer on a phone doesn't summon the keyboard.
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { X, Check, ArrowDownToLine, ChevronDown, Loader2 } from "lucide-react";
@@ -46,9 +53,15 @@ function BucketSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [dropUp, setDropUp] = useState(false);
+  const [position, setPosition] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const selectedIndex = buckets.findIndex((b) => b.id === value);
   const selected = selectedIndex >= 0 ? buckets[selectedIndex] : null;
@@ -57,13 +70,60 @@ function BucketSelect({
   useEffect(() => {
     if (!open) return;
     function onPointerDown(e: PointerEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        !rootRef.current?.contains(target) &&
+        !listRef.current?.contains(target)
+      ) {
         setOpen(false);
       }
     }
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
+
+  // The list renders in a portal so the modal/drawer's scroll container can't
+  // clip it. Anchor it to the trigger and flip above when there's no room below.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const button = buttonRef.current;
+    if (!button) return;
+
+    function updatePosition() {
+      const rect = button!.getBoundingClientRect();
+      const pad = 8;
+      const width = Math.min(rect.width, window.innerWidth - pad * 2);
+      const left = Math.min(
+        Math.max(pad, rect.left),
+        window.innerWidth - width - pad
+      );
+      const desiredHeight = Math.min(Math.max(buckets.length, 1) * 54 + 10, 224);
+      const spaceBelow = window.innerHeight - rect.bottom - pad;
+      const spaceAbove = rect.top - pad;
+      const openUp = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(
+        96,
+        Math.min(224, openUp ? spaceAbove - 4 : spaceBelow - 4)
+      );
+      const height = Math.min(desiredHeight, maxHeight);
+      const top = Math.max(
+        pad,
+        Math.min(
+          openUp ? rect.top - height - 4 : rect.bottom + 4,
+          window.innerHeight - height - pad
+        )
+      );
+      setPosition({ top, left, width, maxHeight });
+    }
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, buckets.length]);
 
   // Close the list without letting Escape also dismiss the whole drawer.
   useEffect(() => {
@@ -82,12 +142,6 @@ function BucketSelect({
   function toggle() {
     if (disabled) return;
     if (!open) {
-      const rect = buttonRef.current?.getBoundingClientRect();
-      if (rect) {
-        const spaceBelow = window.innerHeight - rect.bottom;
-        const spaceAbove = rect.top;
-        setDropUp(spaceBelow < 200 && spaceAbove > spaceBelow);
-      }
       setActive(selectedIndex);
     }
     setOpen((v) => !v);
@@ -175,57 +229,66 @@ function BucketSelect({
         />
       </button>
 
-      {open && (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label="Destination bucket"
-          className={`absolute left-0 right-0 z-30 max-h-56 overflow-y-auto rounded-xl border border-[#E5E9F2] bg-white p-1 shadow-[0_16px_40px_-12px_rgba(11,30,63,0.18)] ${
-            dropUp ? "bottom-full mb-1" : "top-full mt-1"
-          }`}
-        >
-          {buckets.length === 0 ? (
-            <li className="px-3 py-2.5 text-sm text-[#7C8CA6]">No buckets</li>
-          ) : (
-            buckets.map((bucket, index) => {
-              const isSelected = bucket.id === value;
-              const isActive = index === active;
-              return (
-                <li
-                  key={bucket.id}
-                  id={`${listId}-${index}`}
-                  role="option"
-                  aria-selected={isSelected}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={() => choose(bucket.id)}
-                  className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
-                    isActive ? "bg-[#F7F8FB]" : ""
-                  } ${
-                    isSelected
-                      ? "font-medium text-[#0B1E3F]"
-                      : "text-[#3E4A6B]"
-                  }`}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate">{bucket.name}</span>
-                    <span className="mt-0.5 block text-xs tabular-nums text-[#7C8CA6]">
-                      {bucket.balance} USDC
+      {open &&
+        position &&
+        createPortal(
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            aria-label="Destination bucket"
+            style={{
+              position: "fixed",
+              top: position.top,
+              left: position.left,
+              width: position.width,
+              maxHeight: position.maxHeight,
+            }}
+            className="z-[10000] overflow-y-auto rounded-xl border border-[#E5E9F2] bg-white p-1 shadow-[0_16px_40px_-12px_rgba(11,30,63,0.18)]"
+          >
+            {buckets.length === 0 ? (
+              <li className="px-3 py-2.5 text-sm text-[#7C8CA6]">No buckets</li>
+            ) : (
+              buckets.map((bucket, index) => {
+                const isSelected = bucket.id === value;
+                const isActive = index === active;
+                return (
+                  <li
+                    key={bucket.id}
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={isSelected}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => choose(bucket.id)}
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                      isActive ? "bg-[#F7F8FB]" : ""
+                    } ${
+                      isSelected
+                        ? "font-medium text-[#0B1E3F]"
+                        : "text-[#3E4A6B]"
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate">{bucket.name}</span>
+                      <span className="mt-0.5 block text-xs tabular-nums text-[#7C8CA6]">
+                        {bucket.balance} USDC
+                      </span>
                     </span>
-                  </span>
-                  {isSelected && (
-                    <Check
-                      size={15}
-                      aria-hidden="true"
-                      className="shrink-0 text-[#0B1E3F]"
-                    />
-                  )}
-                </li>
-              );
-            })
-          )}
-        </ul>
-      )}
+                    {isSelected && (
+                      <Check
+                        size={15}
+                        aria-hidden="true"
+                        className="shrink-0 text-[#0B1E3F]"
+                      />
+                    )}
+                  </li>
+                );
+              })
+            )}
+          </ul>,
+          document.body
+        )}
     </div>
   );
 }
