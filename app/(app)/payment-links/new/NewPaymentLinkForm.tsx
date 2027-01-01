@@ -52,24 +52,22 @@ function isValidAmount(value: string): boolean {
 
 function StepIndicator({ step }: { step: 1 | 2 }) {
   return (
-    <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs" aria-label="Progress">
+    <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]" aria-label="Progress">
       {STEPS.map((s, i) => (
         <li
           key={s.id}
           aria-current={step === s.id ? "step" : undefined}
-          className="flex items-center gap-3"
+          className="flex items-center gap-2"
         >
           <span
             className={
-              step === s.id
-                ? "font-medium text-[#0B1E3F]"
-                : "text-[#7C8CA6]"
+              step === s.id ? "text-[#7C8CA6]" : "text-[#B7C2D6]"
             }
           >
-            {s.id}. {s.label}
+            {s.label}
           </span>
           {i < STEPS.length - 1 && (
-            <span aria-hidden="true" className="h-px w-8 bg-[#E5E9F2]" />
+            <span aria-hidden="true" className="h-0.5 w-0.5 rounded-full bg-[#D5DCE8]" />
           )}
         </li>
       ))}
@@ -232,7 +230,7 @@ export default function NewPaymentLinkForm({
             size={28}
             strokeWidth={1.6}
             aria-hidden="true"
-            className="mx-auto text-[#0B1E3F]"
+            className="mx-auto text-emerald-500"
           />
           <h2 className="mt-5 text-xl font-medium tracking-[-0.01em] text-[#0B1E3F]">
             Payment link created
