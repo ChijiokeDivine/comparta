@@ -21,6 +21,7 @@
 
 import { getCircleClient } from "./client";
 import { toCircleBlockchain } from "./circleBlockchains";
+import { toSmallestUnitRounded } from "./amount";
 import { prisma } from "@/lib/db/prisma";
 import { recordEntry, InsufficientBalanceError as LedgerInsufficientBalanceError } from "@/lib/ledger/engine";
 import { handlePayrollTransactionResolved } from "@/lib/payroll/completion";
@@ -90,9 +91,9 @@ function matchesAmount(circleAmounts: string[] | undefined, expectedSmallestUnit
   if (!circleAmounts?.length) return false;
   return circleAmounts.some((a) => {
     try {
-      // USDC = 6 decimals. Parsed from Circle's decimal-string amount -
-      // fine for matching (not for storing; we store their id/txHash below).
-      return BigInt(Math.round(parseFloat(a) * 1_000_000)) === expectedSmallestUnit;
+      // Circle's decimal-string amount can carry more than 6 decimal
+      // places; match it at the ledger's micro-USDC precision.
+      return toSmallestUnitRounded(a) === expectedSmallestUnit;
     } catch {
       return false;
     }

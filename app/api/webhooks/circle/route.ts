@@ -28,7 +28,7 @@ import { handleInboundTransfer, type InboundNotification } from "@/lib/transfers
 import { confirmTransaction } from "@/jobs/confirmTransaction";
 import { reconcileDepositWalletPayment } from "@/lib/paymentLinks/reconciliation";
 import { confirmPaymentLinkPayment } from "@/lib/paymentLinks/completion";
-import { toSmallestUnit, toDecimalString } from "@/lib/circle/amount";
+import { toSmallestUnitRounded, toDecimalString } from "@/lib/circle/amount";
 import {
   broadcastPaymentLinkSessionUpdate,
   broadcastPaymentReceived,
@@ -166,7 +166,7 @@ async function dispatchNotification(
           }
           await reconcileDepositWalletPayment({
             depositAddress: depositMatch.depositAddress,
-            amountReceived: toSmallestUnit(notification.amounts[0]),
+            amountReceived: toSmallestUnitRounded(notification.amounts[0]),
           });
           return;
         }

@@ -25,7 +25,7 @@
 
 import { prisma } from "@/lib/db/prisma";
 import { recordEntry } from "@/lib/ledger/engine";
-import { toSmallestUnit, toDecimalString } from "@/lib/circle/amount";
+import { toSmallestUnitRounded, toDecimalString } from "@/lib/circle/amount";
 import { mapCircleBlockchain } from "@/lib/circle/chainMapping";
 import { reconcileInboundPaymentAgainstInvoices, notifyInvoicePaidIfMatched } from "@/lib/invoices/reconciliation";
 import { reconcileWalletTransferAgainstPaymentLinks, issueWrongAmountRefund } from "@/lib/paymentLinks/reconciliation";
@@ -129,7 +129,7 @@ export async function handleInboundTransfer(notification: InboundNotification): 
       `Inbound notification ${notification.circleTransactionId} has no amount.`
     );
   }
-  const amount = toSmallestUnit(amountRaw);
+  const amount = toSmallestUnitRounded(amountRaw);
   const counterpartyAddress = notification.sourceAddress ?? "unknown";
 
   const settlementChain: Chain = mapCircleBlockchain(notification.blockchain) ?? wallet.chain;

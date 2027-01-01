@@ -8,7 +8,7 @@
 
 import { getCircleClient, getArcBlockchain } from "./client";
 import { getEnv } from "@/lib/env";
-import { toDecimalString } from "./amount";
+import { toDecimalString, toSmallestUnitRounded } from "./amount";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { sendViaAppKit, AppKitSendError } from "./appKit";
@@ -380,7 +380,11 @@ export async function getWalletBalance(circleWalletId: string): Promise<WalletBa
 export async function getUsdcBalance(circleWalletId: string): Promise<string> {
   const balances = await getWalletBalance(circleWalletId);
   const usdc = balances.find((b) => b.tokenSymbol === "USDC");
-  return usdc?.amount ?? "0";
+  if (!usdc) return "0";
+  // Circle can report more precision than the ledger's 6-decimal USDC unit;
+  // normalize so every caller (ledger reconciliation, transfer guards, etc.)
+  // sees the same rounded micro-USDC value.
+  return toDecimalString(toSmallestUnitRounded(usdc.amount));
 }
 
 /**

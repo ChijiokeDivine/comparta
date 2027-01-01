@@ -52,6 +52,32 @@ export function toSmallestUnit(decimal: string): bigint {
   return BigInt(wholePart) * USDC_SCALE + BigInt(paddedFrac || "0");
 }
 
+/**
+ * Like toSmallestUnit, but for amounts reported by Circle / Gateway /
+ * App Kit rather than typed by a user. Circle can return more precision
+ * than USDC's 6-decimal ledger unit (e.g. "0.039252901"), so excess
+ * decimals are rounded half-up to the nearest micro-USDC instead of
+ * rejecting the whole webhook / balance read.
+ *
+ * User-supplied amounts should keep using toSmallestUnit's strict
+ * 6-decimal check.
+ */
+export function toSmallestUnitRounded(decimal: string): bigint {
+  const trimmed = decimal.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) {
+    throw new Error(`toSmallestUnitRounded: invalid decimal amount "${decimal}"`);
+  }
+  const parts = trimmed.split(".");
+  const wholePart = parts[0] ?? "0";
+  const fracPart = parts[1] ?? "";
+  const keptFrac = fracPart.slice(0, USDC_DECIMALS).padEnd(USDC_DECIMALS, "0");
+  const nextDigit = fracPart.charAt(USDC_DECIMALS);
+
+  let smallest = BigInt(wholePart) * USDC_SCALE + BigInt(keptFrac || "0");
+  if (nextDigit >= "5") smallest += 1n;
+  return smallest;
+}
+
 export function isPositive(amount: bigint): boolean {
   return amount > 0n;
 }

@@ -19,7 +19,7 @@ import { getRedisConnection, QUEUE_NAMES } from "@/jobs/queue";
 import { prisma } from "@/lib/db/prisma";
 import { recordEntry } from "@/lib/ledger/engine";
 import { getUsycConversionStatus } from "@/lib/circle/usyc";
-import { toSmallestUnit } from "@/lib/circle/amount";
+import { toSmallestUnitRounded } from "@/lib/circle/amount";
 import { usycToUsdc } from "@/lib/savings/yield";
 import type { Prisma } from "@/app/generated/prisma/client";
 
@@ -100,7 +100,7 @@ async function finalizeSuccessfulRedemption(
     // omitted it - never invent a number silently different from what
     // actually settled.
     const usdcSettled = settledAmountDecimal
-      ? toSmallestUnit(settledAmountDecimal)
+      ? toSmallestUnitRounded(settledAmountDecimal)
       : usycToUsdc(request.usycAmountRequested, navApplied ?? request.yieldPosition.navAtDeploy);
 
     const entry = await recordEntry(

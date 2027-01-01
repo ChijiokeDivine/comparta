@@ -84,7 +84,7 @@
 // There is no automatic sweep of plain balances into Gateway.
 
 import { getAppKit, getCircleWalletsAdapter } from "./appKit";
-import { toDecimalString, toSmallestUnit } from "./amount";
+import { toDecimalString, toSmallestUnit, toSmallestUnitRounded } from "./amount";
 import {
   APPKIT_CHAIN_CODES,
   CIRCLE_BLOCKCHAIN_CODES,
@@ -296,8 +296,8 @@ export async function getUnifiedBalance(address: string): Promise<UnifiedBalance
       const internalChain = CHAIN_LITERAL_TO_INTERNAL[entry.chain];
       if (!internalChain) continue; // chain we didn't ask about — ignore rather than guess
       const totals = perChainTotals.get(internalChain) ?? { confirmed: 0n, pending: 0n };
-      totals.confirmed += toSmallestUnit(entry.confirmedBalance ?? "0");
-      totals.pending += toSmallestUnit(entry.pendingBalance ?? "0");
+      totals.confirmed += toSmallestUnitRounded(entry.confirmedBalance ?? "0");
+      totals.pending += toSmallestUnitRounded(entry.pendingBalance ?? "0");
       perChainTotals.set(internalChain, totals);
     }
   }
@@ -453,7 +453,7 @@ export async function estimateUnifiedBalanceSpendFee(
       // somehow isn't, rather than mis-summing a non-USDC amount as if
       // it were USDC.
       if (fee.token.toUpperCase() !== "USDC") return sum;
-      return sum + toSmallestUnit(fee.amount);
+      return sum + toSmallestUnitRounded(fee.amount);
     }, 0n);
   } catch (err) {
     // Fee estimation failing shouldn't block the send outright - fall

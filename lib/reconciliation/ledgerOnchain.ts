@@ -41,7 +41,7 @@ import { createPublicClient, http, parseAbi } from "viem";
 import { prisma } from "@/lib/db/prisma";
 import { getBalance } from "@/lib/ledger/engine";
 import { getUsdcBalance, getUnifiedUsdcBalance } from "@/lib/circle/wallets";
-import { toSmallestUnit } from "@/lib/circle/amount";
+import { toSmallestUnitRounded } from "@/lib/circle/amount";
 import {
   DEPOSIT_SOURCE_SUPPORTED_CHAINS,
   PLAIN_ASSET_CHAINS,
@@ -391,13 +391,14 @@ export async function readOrgReconciliation(
 }
 
 /**
- * Circle returns a decimal string. `toSmallestUnit` from lib/circle/amount
+ * Circle returns a decimal string, sometimes with more than 6 decimal
+ * places. `toSmallestUnitRounded` floors/rounds it to micro-USDC and
  * rejects negative/odd shapes; a malformed value here must not silently
  * become 0 (which would look like a whale-sized drift and might trigger a
  * repair), so throw and let the caller mark the read failed.
  */
 function toBigIntAmount(raw: string): bigint {
-  return toSmallestUnit(raw);
+  return toSmallestUnitRounded(raw);
 }
 
 const ERC20_BALANCE_ABI = parseAbi([

@@ -34,7 +34,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { verifyCircleWebhookSignature } from "@/lib/circle/webhookVerify";
-import { toSmallestUnit, toDecimalString } from "@/lib/circle/amount";
+import { toSmallestUnitRounded, toDecimalString } from "@/lib/circle/amount";
 import { confirmPaymentLinkPayment } from "@/lib/paymentLinks/completion";
 import { notifyInvoicePaidIfMatched } from "@/lib/invoices/reconciliation";
 import { handleInboundTransfer, type InboundNotification } from "@/lib/transfers/receive";
@@ -248,7 +248,7 @@ async function processPaymentEvent(payload: CirclePaymentWebhookPayload): Promis
   }
 
   const settledAmountRaw = payment.settlement?.amount;
-  const amountPaid = settledAmountRaw ? toSmallestUnit(settledAmountRaw) : session.amountExpected;
+  const amountPaid = settledAmountRaw ? toSmallestUnitRounded(settledAmountRaw) : session.amountExpected;
 
   let reconciliation: ReconcileResult | null = null;
   try {

@@ -35,7 +35,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { recordEntry } from "@/lib/ledger/engine";
 import { getBucket } from "@/lib/buckets/service";
-import { toSmallestUnit, toDecimalString } from "@/lib/circle/amount";
+import { toSmallestUnit, toSmallestUnitRounded, toDecimalString } from "@/lib/circle/amount";
 import { createUsycConversion, CircleUsycApiError } from "@/lib/circle/usyc";
 import { getCachedUsycNav } from "./yieldRate";
 import { getQueue, QUEUE_NAMES } from "@/jobs/queue";
@@ -77,13 +77,13 @@ const USDC_SCALE = 1_000_000n;
 
 /** usdcAmount / nav, both in smallest-unit bigint math (nav is a decimal string like "1.05123456"). */
 export function usdcToUsyc(usdcAmount: bigint, navDecimalString: string): bigint {
-  const navSmallest = toSmallestUnit(navDecimalString);
+  const navSmallest = toSmallestUnitRounded(navDecimalString);
   return (usdcAmount * USDC_SCALE) / navSmallest;
 }
 
 /** usycAmount * nav, both in smallest-unit bigint math. */
 export function usycToUsdc(usycAmount: bigint, navDecimalString: string): bigint {
-  const navSmallest = toSmallestUnit(navDecimalString);
+  const navSmallest = toSmallestUnitRounded(navDecimalString);
   return (usycAmount * navSmallest) / USDC_SCALE;
 }
 
