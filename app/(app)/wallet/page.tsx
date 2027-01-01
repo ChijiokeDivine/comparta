@@ -6,7 +6,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
 import { getNetworkProfile, resolveAppNetwork } from "@/lib/config/network";
-import { toDecimalString } from "@/lib/circle/amount";
+import { toDecimalString, toSignedDecimalString } from "@/lib/circle/amount";
 import { ensureWalletDerivedOnDepositChains } from "@/lib/circle/wallets";
 import { chainLogo } from "@/lib/config/chainLogos";
 import { readOrgReconciliation } from "@/lib/reconciliation/ledgerOnchain";
@@ -142,7 +142,8 @@ export default async function WalletPage() {
     reconciliation.unifiedPending === null ? null : toDecimalString(reconciliation.unifiedPending);
   const totalControlled =
     reconciliation.totalControlled === null ? null : toDecimalString(reconciliation.totalControlled);
-  const driftUsdc = reconciliation.drift === null ? null : toDecimalString(reconciliation.drift);
+  const driftUsdc =
+    reconciliation.drift === null ? null : toSignedDecimalString(reconciliation.drift);
   const hasDrift =
     reconciliation.status === "ledger_ahead" || reconciliation.status === "onchain_ahead";
   const fundsOutsideSettlement = reconciliation.fundsLocation === "outside_settlement";

@@ -21,7 +21,7 @@
 import { NextResponse } from "next/server";
 import { requireApprovedOrg, UnauthenticatedError, KybNotApprovedError } from "@/lib/auth/kyb-gate";
 import { readOrgReconciliation } from "@/lib/reconciliation/ledgerOnchain";
-import { toDecimalString } from "@/lib/circle/amount";
+import { toDecimalString, toSignedDecimalString } from "@/lib/circle/amount";
 import {
   valueUsdcInPreferredCurrency,
   type FiatValuationResult,
@@ -77,7 +77,10 @@ export async function GET() {
       reconciliation: {
         status: reconciliation.status,
         fundsLocation: reconciliation.fundsLocation,
-        driftUsdc: asStr(reconciliation.drift),
+        driftUsdc:
+          reconciliation.drift === null
+            ? null
+            : toSignedDecimalString(reconciliation.drift),
         complete: reconciliation.complete,
         errors: reconciliation.errors,
         fingerprint: reconciliation.fingerprint,

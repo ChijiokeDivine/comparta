@@ -22,7 +22,7 @@ import {
   KybNotApprovedError,
 } from "@/lib/auth/kyb-gate";
 import { assertCanManageBucket, BucketPermissionError } from "@/lib/auth/canManageBucket";
-import { toDecimalString, toSmallestUnit } from "@/lib/circle/amount";
+import { toDecimalString, toSignedDecimalString, toSmallestUnit } from "@/lib/circle/amount";
 import { readOrgReconciliation, type OrgReconciliation } from "@/lib/reconciliation/ledgerOnchain";
 import {
   applyReconciliationRepair,
@@ -76,7 +76,7 @@ function serialize(result: OrgReconciliation) {
       error: c.error,
     })),
     totalControlledUsdc: asStr(result.totalControlled),
-    driftUsdc: asStr(result.drift),
+    driftUsdc: result.drift === null ? null : toSignedDecimalString(result.drift),
     // drift > 0 => the ledger overstates Arc (needs a debit); < 0 => Arc has
     // unbooked money (needs a credit).
     driftDirection:
