@@ -27,6 +27,7 @@ import {
   markClaimReclaimed,
   reconcileClaimWithChain,
   repairActiveClaimAccounting,
+  repairSelfClaimReturn,
 } from "./lifecycle";
 import { recordClaimReclaimInTx } from "./accounting";
 import { PENDING_FAIL_AFTER_MS, sendClaimRecoveryEmail } from "./create";
@@ -185,6 +186,7 @@ export interface ClaimReconcileStats {
   pendingFailed: number;
   reclaimableFound: number;
   reclaimed: number;
+  selfClaimsCredited: number;
   errors: number;
 }
 
@@ -211,6 +213,7 @@ export async function reconcileClaims(
     pendingFailed: 0,
     reclaimableFound: 0,
     reclaimed: 0,
+    selfClaimsCredited: 0,
     errors: 0,
   };
 
@@ -348,6 +351,30 @@ export async function reconcileClaims(
     } catch (err) {
       stats.errors++;
       console.error(`[claims] credit retry failed for reclaimed claim ${row.claimId}`, err);
+    }
+  }
+
+  // 3c. Self-claimed rows (payout sent back to the org's own wallet) whose
+  // source-bucket credit / wallet IN row didn't land. Matched case-insensitively
+  // in SQL so it works for rows created before the self-claim handling existed.
+  const uncreditedSelf = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "claims"
+    WHERE "status" = 'CLAIMED'
+      AND "ledgerCreditedAt" IS NULL
+      AND "claimedByAddress" IS NOT NULL
+      AND lower("claimedByAddress") = lower("senderAddress")
+    ORDER BY "claimedAt" ASC
+    LIMIT ${batchSize}
+  `;
+  for (const { id } of uncreditedSelf) {
+    try {
+      const row = await prisma.claim.findUnique({ where: { id } });
+      if (!row) continue;
+      const repaired = await repairSelfClaimReturn(row);
+      if (repaired) stats.selfClaimsCredited++;
+    } catch (err) {
+      stats.errors++;
+      console.error(`[claims] self-claim credit retry failed for claim row ${id}`, err);
     }
   }
 

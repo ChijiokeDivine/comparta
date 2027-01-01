@@ -85,8 +85,13 @@ async function ensureClaimDebited(claim: Claim): Promise<void> {
   });
 }
 
-/** Credits the source bucket when an expired claim is reclaimed. Idempotent. */
-export async function creditBucketForReclaim(claim: Claim): Promise<void> {
+/**
+ * Credits the source bucket when escrowed USDC comes back to it: either an
+ * expired claim was reclaimed, or the recipient claimed the funds to the
+ * sending org's own wallet (a self-claim — net zero for the bucket). Idempotent
+ * on (CLAIM, claimId, CREDIT); first guarantees the funding DEBIT exists.
+ */
+export async function creditBucketForClaimReturn(claim: Claim): Promise<void> {
   try {
     await ensureClaimDebited(claim);
     await recordEntry({
@@ -98,11 +103,11 @@ export async function creditBucketForReclaim(claim: Claim): Promise<void> {
     });
   } catch (err) {
     console.error(
-      `[claims] CRITICAL: claim ${claim.claimId} was reclaimed on-chain but ledger credit failed for bucket ${claim.fromLedgerAccountId}`,
+      `[claims] CRITICAL: claim ${claim.claimId} returned funds on-chain but ledger credit failed for bucket ${claim.fromLedgerAccountId}`,
       err
     );
     throw new ClaimError(
-      "The claim was reclaimed on-chain but crediting the bucket failed. It will be retried automatically.",
+      "The claim funds returned on-chain but crediting the bucket failed. It will be retried automatically.",
       "LEDGER_FAILED",
       err
     );
@@ -118,6 +123,9 @@ export async function creditBucketForReclaim(claim: Claim): Promise<void> {
       });
   }
 }
+
+/** Alias kept for the reclaim path. */
+export const creditBucketForReclaim = creditBucketForClaimReturn;
 
 /**
  * Records the org wallet's OUT transaction for a funded escrow. Best-effort:
@@ -168,7 +176,10 @@ export async function recordClaimReclaimInTx(input: {
   txHash: string;
   circleTransactionId?: string | null;
   claimContractAddress: string;
+  /** Human-readable wallet history note; defaults to the reclaim wording. */
+  memo?: string;
 }): Promise<void> {
+  const memo = input.memo ?? "Reclaimed expired claim";
   try {
     // If the Circle inbound webhook observed the transfer first it already
     // created the wallet IN row (without crediting the default bucket — see
@@ -191,7 +202,7 @@ export async function recordClaimReclaimInTx(input: {
           confirmedAt: new Date(),
           referenceType: existing.referenceType ?? "CLAIM",
           referenceId: existing.referenceId ? undefined : input.claim.claimId,
-          memo: "Reclaimed expired claim",
+          memo,
           ...(input.circleTransactionId
             ? { circleTransactionId: input.circleTransactionId }
             : {}),
@@ -215,7 +226,7 @@ export async function recordClaimReclaimInTx(input: {
         idempotencyKey: `claim-reclaim-in:${input.claim.claimId}`,
         referenceType: "CLAIM",
         referenceId: input.claim.claimId,
-        memo: "Reclaimed expired claim",
+        memo,
       },
     });
   } catch (err) {

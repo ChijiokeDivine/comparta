@@ -27,6 +27,7 @@ import {
   DuplicateRequestError,
 } from "@/lib/transfers/idempotency";
 import { createEmailClaim } from "@/lib/claims/create";
+import { repairSelfClaimReturn } from "@/lib/claims/lifecycle";
 import { ClaimError, claimErrorStatus } from "@/lib/claims/errors";
 import { serializeClaim } from "@/lib/claims/serialize";
 import { getAppUrl } from "@/lib/campaigns/service";
@@ -73,7 +74,29 @@ export async function GET(req: Request) {
       take: limit,
     });
 
-    return NextResponse.json({ claims: claims.map(serializeClaim) });
+    // Opportunistic repair: a claim paid out to the org's own wallet should
+    // have credited the source bucket back (net zero). If that bookkeeping
+    // never landed, fix it now so the list (and next balance read) is right.
+    const rows = await Promise.all(
+      claims.map(async (c) => {
+        if (
+          c.status === "CLAIMED" &&
+          !c.ledgerCreditedAt &&
+          c.claimedByAddress &&
+          c.claimedByAddress.toLowerCase() === c.senderAddress.toLowerCase()
+        ) {
+          try {
+            const repaired = await repairSelfClaimReturn(c);
+            if (repaired) return { ...c, ...repaired };
+          } catch (err) {
+            console.error(`[claims] self-claim repair failed for ${c.claimId}`, err);
+          }
+        }
+        return c;
+      })
+    );
+
+    return NextResponse.json({ claims: rows.map(serializeClaim) });
   } catch (err) {
     if (err instanceof UnauthenticatedError) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -34,6 +34,7 @@ import {
   recoverLinkClaimSigner,
 } from "./ids";
 import {
+  isSelfClaim,
   markClaimClaimed,
   reconcileClaimWithChain,
 } from "./lifecycle";
@@ -165,7 +166,9 @@ export async function getPublicClaimView(
     (onchain.status === "ACTIVE" &&
       (claim.status !== "ACTIVE" ||
         claim.expiresAt.getTime() !== onchain.expiresAt * 1000)) ||
-    (onchain.status === "CLAIMED" && claim.status !== "CLAIMED") ||
+    (onchain.status === "CLAIMED" &&
+      (claim.status !== "CLAIMED" ||
+        (isSelfClaim(claim) && !claim.ledgerCreditedAt))) ||
     (onchain.status === "RECLAIMED" &&
       (claim.status !== "RECLAIMED" || !claim.ledgerCreditedAt));
 

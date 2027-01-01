@@ -36,6 +36,7 @@ import { executeIncomingPaymentAllocationRules } from "@/lib/allocationRules/eng
 import { executeIncomingPaymentSavingsRules } from "@/lib/savings/sweep";
 import { broadcastPaymentReceived } from "@/lib/realtime/eventBus";
 import { getClaimContractAddress } from "@/lib/claims/contract";
+import { classifyClaimContractInbound } from "@/lib/claims/inbound";
 import type { Chain, Prisma } from "@/app/generated/prisma/client";
 
 export interface InboundNotification {
@@ -137,6 +138,45 @@ export async function handleInboundTransfer(notification: InboundNotification): 
   const sourceChain: Chain =
     mapCircleBlockchain(notification.sourceBlockchain ?? notification.blockchain) ?? settlementChain;
 
+  // CompartaClaim escrow outflows: decide BEFORE the DB transaction whether
+  // the claims module owns this inbound or whether it is a normal incoming
+  // payment for this org.
+  //   undefined → not claim-owned (e.g. payout from another org's claim to
+  //               this org's wallet → regular default-bucket credit)
+  //   null      → claim-owned, claimId unknown (reconciler fills it in)
+  //   string    → claim-owned for that claimId (reclaim return / self-claim)
+  let claimContractAddress: string | null = null;
+  try {
+    claimContractAddress = getClaimContractAddress().toLowerCase();
+  } catch {
+    claimContractAddress = null;
+  }
+  const isFromClaimContract = Boolean(
+    claimContractAddress &&
+      notification.sourceAddress?.toLowerCase() === claimContractAddress
+  );
+  let claimOwnedClaimId: string | null | undefined = undefined;
+  if (isFromClaimContract) {
+    if (!notification.txHash) {
+      claimOwnedClaimId = null;
+    } else {
+      const classified = await classifyClaimContractInbound({
+        txHash: notification.txHash,
+        orgId: wallet.orgId,
+        walletAddress: wallet.arcAddress,
+      });
+      if (classified.kind === "external_claim_payout") {
+        claimOwnedClaimId = undefined;
+      } else if (classified.kind === "unclassified") {
+        // Can't read the method: honour the legacy skip so a reclaim return
+        // can never be credited twice; the claims reconciler repairs credit.
+        claimOwnedClaimId = null;
+      } else {
+        claimOwnedClaimId = classified.claimId;
+      }
+    }
+  }
+
   // The same settlement may already be recorded locally under a placeholder
   // Circle id — in particular a CompartaClaim reclaim return written by the
   // claims module with only the tx hash. Adopt Circle's id onto that row
@@ -227,32 +267,21 @@ export async function handleInboundTransfer(notification: InboundNotification): 
         }
       }
 
-      // CompartaClaim reclaims: funds coming back from the claim escrow
-      // contract are always the return of an expired claim. The claims module
-      // owns that accounting — it credits the claim's ORIGINAL source bucket
-      // (with referenceType "CLAIM"), which may not be the org's default
-      // bucket. Skip the default-bucket credit/allocation path here so the
-      // return can never be credited twice, regardless of whether the
-      // webhook or the claims module observes the tx first.
-      let claimContractAddress: string | null = null;
-      try {
-        claimContractAddress = getClaimContractAddress().toLowerCase();
-      } catch {
-        claimContractAddress = null;
-      }
-      const isClaimReturnSource = Boolean(
-        claimContractAddress &&
-          notification.sourceAddress?.toLowerCase() === claimContractAddress
-      );
+      // CompartaClaim returns / self-claims: the claims module owns that
+      // accounting — it credits the claim's ORIGINAL source bucket (with
+      // referenceType "CLAIM") and records the wallet IN row. Skip the
+      // default-bucket credit/allocation path here so the return can never
+      // be credited twice, regardless of whether the webhook or the claims
+      // module observes the tx first.
       const existingRow = await tx.onchainTransaction.findUnique({
         where: { id: onchainTxId },
-        select: { referenceType: true, circleTransactionId: true },
+        select: { referenceType: true, referenceId: true, circleTransactionId: true },
       });
-      if (existingRow?.referenceType === "CLAIM" || isClaimReturnSource) {
-        // Stamp the row as a CLAIM return so the booking reconciler in
+      if (existingRow?.referenceType === "CLAIM" || claimOwnedClaimId !== undefined) {
+        // Stamp the row as a CLAIM row so the booking reconciler in
         // lib/reconciliation/repair.ts never books it against the default
-        // bucket; lib/claims/accounting.ts adopts the row and fills in the
-        // claimId as referenceId and writes the credit to the source bucket.
+        // bucket; lib/claims/accounting.ts adopts the row and writes the
+        // credit to the source bucket.
         const update: {
           circleTransactionId?: string;
           referenceType?: "CLAIM";
@@ -267,12 +296,19 @@ export async function handleInboundTransfer(notification: InboundNotification): 
         if (existingRow && !existingRow.referenceType) {
           update.referenceType = "CLAIM";
         }
+        if (
+          existingRow &&
+          !existingRow.referenceId &&
+          typeof claimOwnedClaimId === "string"
+        ) {
+          update.referenceId = claimOwnedClaimId;
+        }
         if (Object.keys(update).length > 0) {
           await tx.onchainTransaction
             .update({ where: { id: onchainTxId }, data: update })
             .catch((err) => {
               console.warn(
-                `[receive] could not tag claim reclaim tx ${onchainTxId}`,
+                `[receive] could not tag claim return tx ${onchainTxId}`,
                 err
               );
             });

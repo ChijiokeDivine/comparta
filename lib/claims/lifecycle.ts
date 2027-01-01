@@ -18,12 +18,70 @@ import {
 } from "./contract";
 import { ZERO_BYTES32 } from "./ids";
 import {
-  creditBucketForReclaim,
+  creditBucketForClaimReturn,
   debitBucketForClaim,
   recordClaimOutflowTx,
   recordClaimReclaimInTx,
 } from "./accounting";
 import { ClaimError } from "./errors";
+
+/**
+ * True when a claim's payout went back to the sending org's own wallet
+ * (recipient == sender). In that case the USDC left the org wallet into the
+ * escrow and came straight back, so the source bucket must be credited back
+ * (net zero) instead of staying debited.
+ */
+export function isSelfClaim(
+  claim: Pick<Claim, "claimedByAddress" | "senderAddress">
+): boolean {
+  return Boolean(
+    claim.claimedByAddress &&
+      claim.claimedByAddress.toLowerCase() === claim.senderAddress.toLowerCase()
+  );
+}
+
+/**
+ * Books a self-claimed payout: credits the source bucket (net zero with the
+ * funding debit) and records the wallet IN transaction. Idempotent.
+ */
+export async function creditSelfClaimReturn(claim: Claim): Promise<Claim> {
+  await creditBucketForClaimReturn(claim);
+  let updated =
+    (await prisma.claim.findUnique({ where: { id: claim.id } })) ?? claim;
+  const txHash = updated.claimTxHash;
+  if (txHash) {
+    const wallet = await prisma.wallet.findUnique({
+      where: { id: updated.walletId },
+    });
+    if (wallet) {
+      await recordClaimReclaimInTx({
+        claim: updated,
+        wallet,
+        txHash,
+        circleTransactionId: null,
+        claimContractAddress:
+          updated.contractAddress ?? getClaimContractAddress(),
+        memo: "Claimed to own wallet",
+      });
+      updated =
+        (await prisma.claim.findUnique({ where: { id: updated.id } })) ??
+        updated;
+    }
+  }
+  return updated;
+}
+
+/**
+ * Repairs a self-claimed claim whose source-bucket credit never landed
+ * (e.g. the process died after the payout tx confirmed). Returns the updated
+ * row when it repaired something, else null.
+ */
+export async function repairSelfClaimReturn(claim: Claim): Promise<Claim | null> {
+  if (claim.status !== "CLAIMED") return null;
+  if (claim.ledgerCreditedAt) return null;
+  if (!isSelfClaim(claim)) return null;
+  return creditSelfClaimReturn(claim);
+}
 
 /**
  * Activates a PENDING/ACTIVE claim from chain state: persists the true
@@ -97,6 +155,10 @@ export async function markClaimClaimed(
   claimId: string,
   input: { method: ClaimMethod; recipient: string; txHash?: string | null }
 ): Promise<Claim> {
+  const before = await prisma.claim.findUnique({
+    where: { claimId },
+    select: { senderAddress: true },
+  });
   // The settle tx is confirmed on-chain, so every non-terminal local state
   // (including a concurrent RECLAIMING attempt that will revert) becomes
   // CLAIMED.
@@ -112,7 +174,19 @@ export async function markClaimClaimed(
       reclaimTxHash: null,
     },
   });
-  return prisma.claim.findUniqueOrThrow({ where: { claimId } });
+  let updated = await prisma.claim.findUniqueOrThrow({ where: { claimId } });
+
+  // Payout to the org's own sending wallet: the USDC is back in the same
+  // on-chain wallet, so the source bucket must be credited back (net zero)
+  // and the wallet IN history recorded — otherwise the dashboard bucket stays
+  // debited while the wallet balance is up.
+  const paidToSender =
+    Boolean(before) &&
+    input.recipient.toLowerCase() === before!.senderAddress.toLowerCase();
+  if (paidToSender && (updated.status === "CLAIMED" || updated.status === "RECLAIMED")) {
+    updated = await creditSelfClaimReturn(updated);
+  }
+  return updated;
 }
 
 /**
@@ -162,7 +236,7 @@ export async function markClaimReclaimed(
     },
   });
 
-  await creditBucketForReclaim(updated);
+  await creditBucketForClaimReturn(updated);
 
   const txHash = input.txHash ?? updated.reclaimTxHash;
   if (txHash) {
@@ -233,25 +307,45 @@ export async function reconcileClaimWithChain(claim: Claim): Promise<Claim> {
   }
 
   if (onchain.status === "CLAIMED") {
-    if (claim.status === "CLAIMED") return claim;
-    if (
-      claim.status === "RECLAIMED" ||
-      claim.status === "RECLAIMING"
-    ) {
-      // A settle tx landed right as a reclaim was attempted — chain wins.
+    if (claim.status === "CLAIMED") {
+      if (isSelfClaim(claim) && !claim.ledgerCreditedAt) {
+        return creditSelfClaimReturn(claim);
+      }
+      return claim;
+    }
+    // Was this payout a self-claim (back to the org's own wallet)? We know
+    // from the recorded recipient, or from an IN wallet row the inbound
+    // webhook tagged with this claim's referenceId.
+    let selfClaim = Boolean(claim.claimedByAddress) && isSelfClaim(claim);
+    if (!selfClaim) {
+      const returning = await prisma.onchainTransaction.findFirst({
+        where: {
+          walletId: claim.walletId,
+          direction: "IN",
+          referenceType: "CLAIM",
+          referenceId: claim.claimId,
+        },
+        select: { id: true },
+      });
+      selfClaim = Boolean(returning);
     }
     const inferredMethod: ClaimMethod =
       claim.claimMethod ?? (onchain.emailHash !== ZERO_BYTES32 ? "EMAIL" : "LINK");
-    return prisma.claim.update({
+    const updated = await prisma.claim.update({
       where: { id: claim.id },
       data: {
         status: "CLAIMED",
         claimedAt: claim.claimedAt ?? new Date(),
         claimMethod: claim.claimMethod ?? inferredMethod,
+        ...(selfClaim && !claim.claimedByAddress
+          ? { claimedByAddress: claim.senderAddress }
+          : {}),
         reclaimedAt: null,
         reclaimTxHash: null,
       },
     });
+    if (selfClaim) return creditSelfClaimReturn(updated);
+    return updated;
   }
 
   // onchain.status === "RECLAIMED"
