@@ -797,7 +797,7 @@ export default function TransferForm({
                 placeholder="0.00"
                 ariaLabel="Amount in USDC"
               />
-              <span className="self-center text-sm font-semibold text-[#7C8CA6]">USDC</span>
+              {/* <span className="self-center text-sm font-semibold text-[#7C8CA6]">USDC</span> */}
             </div>
             <div className="mt-2 flex items-center justify-center gap-2 text-xs">
               {isCrossChain ? (
@@ -814,10 +814,10 @@ export default function TransferForm({
                 <>
                   <span className="text-[#7C8CA6]">
                     Available{" "}
-                    <span className="font-semibold text-[#0B1E3F]">
+                    $<span className="font-semibold text-[#0B1E3F]">
                       {sourceBucket?.balance ?? "0"}
                     </span>{" "}
-                    USDC
+                    
                   </span>
                   {(type === "bucket" || type === "recurring") && (
                     <button
@@ -1040,7 +1040,7 @@ export default function TransferForm({
               <span className="text-3xl font-bold tracking-tight text-[#0B1E3F] tabular-nums">
                 {amount.trim() || "0.00"}
               </span>
-              <span className="self-end pb-1 text-sm font-semibold text-[#7C8CA6]">USDC</span>
+              
             </div>
 
             <div className="mt-5 space-y-2.5 text-sm">
