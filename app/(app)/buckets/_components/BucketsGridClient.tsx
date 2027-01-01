@@ -176,7 +176,7 @@ export default function BucketsGridClient({
               <Link
                 key={bucket.id}
                 href={`/buckets/${bucket.id}`}
-                className="group relative flex min-h-[150px] flex-col justify-between overflow-hidden rounded-xl p-4 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+                className="group relative flex min-h-[150px] flex-col justify-between overflow-hidden rounded-xl p-4 text-white shadow-sm transition-all duration-200 "
                 style={{ background: paletteBackground(palette) }}
               >
                 {/* light contrast scrim */}
