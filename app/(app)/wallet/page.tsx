@@ -248,13 +248,7 @@ export default async function WalletPage() {
                     buckets={bucketBalances}
                     confirmed={ubConfirmed ?? "0"}
                   />
-                  <Link
-                    href="/wallet/transfer"
-                    className="btn-3d btn-3d--sm"
-                    style={sendBtnStyle}
-                  >
-                    Send
-                  </Link>
+                  
                 </div>
               </div>
 

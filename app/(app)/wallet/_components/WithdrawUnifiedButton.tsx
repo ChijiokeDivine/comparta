@@ -40,7 +40,7 @@ export default function WithdrawUnifiedButton({
           } as React.CSSProperties
         }
       >
-        Withdraw UB
+        Withdraw Unified Balance
       </button>
 
       <WithdrawUnifiedModal

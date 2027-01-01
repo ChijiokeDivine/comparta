@@ -7,22 +7,21 @@ import { useParams } from "next/navigation";
 import {
   Check,
   CheckCircle2,
-  Copy,
   Landmark,
   Loader2,
   Moon,
   ShieldCheck,
+  Sparkles,
   Sun,
   Wallet,
 } from "lucide-react";
 import { formatUSDC } from "@/app/invoices/_components/format";
-import { formatNaira, PAJ_NGN_BANK_NAME } from "@/lib/config/pajChains";
 import { SETTLEMENT_CHAIN_LABEL } from "@/lib/config/clientChains";
 import { useTheme } from "@/app/(app)/_components/theme";
 import PayLinkWalletPanel from "./_components/PayLinkWalletPanel";
 
 type UnavailableReason = "NOT_FOUND" | "PAUSED" | "EXPIRED" | "USED_UP";
-type PayMethod = "wallet" | "transfer";
+type PayMethod = "wallet";
 
 interface PublicPaymentLink {
   id: string;
@@ -55,16 +54,6 @@ interface WalletSession {
   payToAddress: string;
   chain: string;
   amountExpected: string;
-}
-
-interface TransferSession {
-  paymentLinkPaymentId: string;
-  accountNumber: string;
-  accountName: string | null;
-  bankName: string | null;
-  amountNgn: string;
-  amountExpected: string;
-  expiresAt: string | null;
 }
 
 const UNAVAILABLE_MESSAGE: Record<UnavailableReason, string> = {
@@ -173,22 +162,11 @@ export default function PayLinkPage() {
   const [startError, setStartError] = useState<string | null>(null);
 
   const [walletSession, setWalletSession] = useState<WalletSession | null>(null);
-  const [transferSession, setTransferSession] = useState<TransferSession | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [pendingMethod, setPendingMethod] = useState<PayMethod | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [copiedAccount, setCopiedAccount] = useState(false);
-  const accountCopyTimer = useRef<number | null>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [fiatNotice, setFiatNotice] = useState(false);
   const esRef = useRef<EventSource | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (accountCopyTimer.current !== null) {
-        window.clearTimeout(accountCopyTimer.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     fetch(`/api/pay/${params.slug}`, { cache: "no-store" })
@@ -217,44 +195,6 @@ export default function PayLinkPage() {
       // transient — the polling effects keep trying
     }
   }, [params.slug, sessionId]);
-
-  // Bank-transfer path: poll session status until Paj's webhook confirms it
-  useEffect(() => {
-    if (!sessionId || pendingMethod !== "transfer") return;
-
-    let stopped = false;
-
-    async function poll() {
-      if (stopped) return;
-      try {
-        const res = await fetch(`/api/pay/${params.slug}/session/${sessionId}`, {
-          cache: "no-store",
-        });
-        if (!res.ok || stopped) return;
-        const data = await res.json();
-        setSession(data.session);
-        if (TERMINAL.has(data.session.status)) {
-          stopped = true;
-          if (pollRef.current) {
-            clearInterval(pollRef.current);
-            pollRef.current = null;
-          }
-        }
-      } catch {
-        // keep polling
-      }
-    }
-
-    poll();
-    pollRef.current = setInterval(poll, POLL_INTERVAL_MS);
-    return () => {
-      stopped = true;
-      if (pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-    };
-  }, [sessionId, pendingMethod, params.slug]);
 
   // Wallet path: SSE + polling fallback
   useEffect(() => {
@@ -312,14 +252,14 @@ export default function PayLinkPage() {
     setSessionId(null);
     setSession(null);
     setWalletSession(null);
-    setTransferSession(null);
     setPendingMethod(null);
     setStartError(null);
-    setCopiedAccount(false);
+    setFiatNotice(false);
   }
 
   async function handlePayWithWallet() {
     setStartError(null);
+    setFiatNotice(false);
     if (link?.type === "OPEN_AMOUNT" && !openAmount.trim()) {
       setStartError("Enter an amount first.");
       return;
@@ -343,48 +283,6 @@ export default function PayLinkPage() {
       setStartError("Could not start checkout");
     } finally {
       setStarting(null);
-    }
-  }
-
-  async function handlePayWithTransfer() {
-    setStartError(null);
-    if (link?.type === "OPEN_AMOUNT" && !openAmount.trim()) {
-      setStartError("Enter an amount first.");
-      return;
-    }
-    setStarting("transfer");
-    try {
-      const res = await fetch(`/api/pay/${params.slug}/transfer`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: resolveAmount() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStartError(data.error ?? "Could not start checkout");
-        return;
-      }
-      setTransferSession(data.session);
-      setSessionId(data.session.paymentLinkPaymentId);
-      setPendingMethod("transfer");
-    } catch {
-      setStartError("Could not start checkout");
-    } finally {
-      setStarting(null);
-    }
-  }
-
-  async function handleCopyAccount() {
-    if (!transferSession) return;
-    try {
-      await navigator.clipboard.writeText(transferSession.accountNumber);
-      setCopiedAccount(true);
-      if (accountCopyTimer.current !== null) {
-        window.clearTimeout(accountCopyTimer.current);
-      }
-      accountCopyTimer.current = window.setTimeout(() => setCopiedAccount(false), 1800);
-    } catch {
-      // clipboard unavailable — non-critical, no-op
     }
   }
 
@@ -462,11 +360,6 @@ export default function PayLinkPage() {
   const showWalletStep =
     Boolean(walletSession) &&
     pendingMethod === "wallet" &&
-    !isTerminalFailure &&
-    session?.status !== "CONFIRMED";
-  const showFiatStep =
-    Boolean(transferSession) &&
-    pendingMethod === "transfer" &&
     !isTerminalFailure &&
     session?.status !== "CONFIRMED";
 
@@ -602,21 +495,36 @@ export default function PayLinkPage() {
 
               <button
                 type="button"
-                onClick={handlePayWithTransfer}
+                onClick={() => setFiatNotice(true)}
                 disabled={starting !== null}
                 className="group flex items-center gap-2.5 rounded-xl border border-[#E5E9F2] bg-white p-3 text-left transition-colors duration-200 hover:border-[#A0AEC0] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
               >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F2F5FA] text-[#3E4A6B] transition-colors duration-200 group-hover:bg-[#F2F4F8] group-hover:text-[#0B1E3F]">
-                  {starting === "transfer" ? (
-                    <Loader2 size={15} className="animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Landmark size={15} aria-hidden="true" />
-                  )}
+                  <Landmark size={15} aria-hidden="true" />
                 </span>
                 <span className="text-xs font-semibold text-[#0B1E3F] sm:text-[13px]">
                   Pay with fiat
                 </span>
               </button>
+            </div>
+          )}
+
+          {fiatNotice && !sessionId && !session && (
+            <div
+              key="fiat-coming-soon"
+              role="status"
+              aria-live="polite"
+              className="mt-3 flex animate-[payPanelIn_.28s_cubic-bezier(.22,1,.36,1)] items-start gap-3 rounded-xl border border-[#D7E2FB] bg-[#F4F8FF] px-3.5 py-3 motion-reduce:animate-none"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#2A5CE6] shadow-sm ring-1 ring-[#D7E2FB]">
+                <Sparkles size={15} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#0B1E3F]">Coming soon</p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-[#5B6B85]">
+                  Pay with fiat is on its way. In the meantime, you can pay from a wallet.
+                </p>
+              </div>
             </div>
           )}
 
@@ -634,76 +542,6 @@ export default function PayLinkPage() {
                   void refreshSession();
                 }}
               />
-            </div>
-          )}
-
-          {/* Fiat step */}
-          {showFiatStep && transferSession && (
-            <div
-              key="fiat-step"
-              className="animate-[payPanelIn_.28s_cubic-bezier(.22,1,.36,1)] motion-reduce:animate-none"
-            >
-              <div className="flex items-center justify-center gap-2 text-xs text-[#7C8CA6]">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2A5CE6] opacity-60 motion-reduce:hidden" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#2A5CE6]" />
-                </span>
-                Waiting for {formatNaira(transferSession.amountNgn)}
-              </div>
-
-              <dl className="mt-3.5 space-y-2.5 rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] p-3.5 text-[13px]">
-                <div className="flex items-center justify-between gap-4">
-                  <dt className="text-[#7C8CA6]">Bank</dt>
-                  <dd className="font-semibold text-[#0B1E3F]">
-                    {transferSession.bankName || PAJ_NGN_BANK_NAME}
-                  </dd>
-                </div>
-                {transferSession.accountName && (
-                  <div className="flex items-center justify-between gap-4">
-                    <dt className="text-[#7C8CA6]">Name</dt>
-                    <dd className="text-right font-semibold text-[#0B1E3F]">
-                      {transferSession.accountName}
-                    </dd>
-                  </div>
-                )}
-                <div className="flex items-center justify-between gap-4">
-                  <dt className="text-[#7C8CA6]">Account</dt>
-                  <dd className="flex items-center gap-2">
-                    <span className="font-mono font-semibold tabular-nums text-[#0B1E3F]">
-                      {transferSession.accountNumber}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopyAccount}
-                      aria-label={copiedAccount ? "Account number copied" : "Copy account number"}
-                      title={copiedAccount ? "Copied" : "Copy account number"}
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-xl border bg-white transition-all duration-200 active:scale-90 ${
-                        copiedAccount
-                          ? "border-emerald-200 text-emerald-600"
-                          : "border-[#E5E9F2] text-[#3E4A6B] hover:border-[#2A5CE6] hover:text-[#2A5CE6]"
-                      }`}
-                    >
-                      {copiedAccount ? (
-                        <Check size={13} strokeWidth={3} aria-hidden="true" />
-                      ) : (
-                        <Copy size={13} aria-hidden="true" />
-                      )}
-                    </button>
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-4 border-t border-dashed border-[#E5E9F2] pt-2.5">
-                  <dt className="text-[#7C8CA6]">Amount</dt>
-                  <dd className="font-semibold tabular-nums text-[#0B1E3F]">
-                    {formatNaira(transferSession.amountNgn)}
-                  </dd>
-                </div>
-              </dl>
-
-              {transferSession.expiresAt && (
-                <p className="mt-2 text-center text-[11px] text-[#7C8CA6]">
-                  Expires {new Date(transferSession.expiresAt).toLocaleTimeString()}
-                </p>
-              )}
             </div>
           )}
 
