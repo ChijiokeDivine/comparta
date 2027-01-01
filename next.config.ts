@@ -19,6 +19,14 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_NETWORK: appNetwork,
   },
   allowedDevOrigins: ["127.0.0.1"],
+  async redirects() {
+    // The wallet route is singular; users (and old bookmarks) commonly hit
+    // the plural form and get a 404 + broken client bootstrap.
+    return [
+      { source: "/wallets", destination: "/wallet", permanent: false },
+      { source: "/wallets/:path*", destination: "/wallet/:path*", permanent: false },
+    ];
+  },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "flagcdn.com" }],
   },

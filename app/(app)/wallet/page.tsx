@@ -130,10 +130,10 @@ export default async function WalletPage() {
       id: b.id,
       name: b.name,
       type: b.type,
-      balance: toDecimalString(b.balance),
+      balance: toSignedDecimalString(b.balance),
     }));
 
-  const ledgerTotal = toDecimalString(reconciliation.activeLedgerTotal);
+  const ledgerTotal = toSignedDecimalString(reconciliation.activeLedgerTotal);
   const onchainUsdc =
     reconciliation.arcPlain === null ? null : toDecimalString(reconciliation.arcPlain);
   const ubConfirmed =

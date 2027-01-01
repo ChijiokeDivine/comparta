@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import { getBalance } from "@/lib/ledger/engine";
-import { toDecimalString } from "@/lib/circle/amount";
+import { toSignedDecimalString } from "@/lib/circle/amount";
 import { getBucket } from "@/lib/buckets/service";
 import SavingsBucketOverview from "./SavingsBucketOverview";
 import type { Metadata } from "next";
@@ -31,7 +31,7 @@ export default async function SavingsBucketPage({
     <div className="max-w-2xl space-y-6">
       <SavingsBucketOverview
         name={bucket.name}
-        balance={toDecimalString(balance)}
+        balance={toSignedDecimalString(balance)}
       />
     </div>
   );

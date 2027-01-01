@@ -11,7 +11,7 @@ import {
   readAgentWalletState,
 } from "@/lib/agentWallet";
 import { authOptions } from "@/lib/auth/auth";
-import { toDecimalString } from "@/lib/circle/amount";
+import { toSignedDecimalString } from "@/lib/circle/amount";
 import { prisma } from "@/lib/db/prisma";
 import { getBalance } from "@/lib/ledger/engine";
 import AgentWalletForm from "./AgentWalletForm";
@@ -70,7 +70,7 @@ export default async function AgentWalletPage() {
     ledgerAccounts.map(async (a) => ({
       id: a.id,
       name: a.name,
-      balance: toDecimalString(await getBalance(a.id)),
+      balance: toSignedDecimalString(await getBalance(a.id)),
     }))
   );
 

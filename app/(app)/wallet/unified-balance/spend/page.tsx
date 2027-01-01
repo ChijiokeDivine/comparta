@@ -10,7 +10,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
-import { toDecimalString } from "@/lib/circle/amount";
+import { toSignedDecimalString } from "@/lib/circle/amount";
 import { getBalance } from "@/lib/ledger/engine";
 import UnifiedSpendForm from "./UnifiedSpendForm";
 import type { Metadata } from "next";
@@ -33,7 +33,7 @@ export default async function UnifiedBalanceSpendPage() {
     ledgerAccounts.map(async (a) => ({
       id: a.id,
       name: a.name,
-      balance: toDecimalString(await getBalance(a.id)),
+      balance: toSignedDecimalString(await getBalance(a.id)),
     }))
   );
 

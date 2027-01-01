@@ -50,7 +50,7 @@ export async function GET() {
         id: b.id,
         name: b.name,
         type: b.type,
-        balance: toDecimalString(b.balance),
+        balance: toSignedDecimalString(b.balance),
       }));
 
     const fiatVal = await valueUsdcInPreferredCurrency({
@@ -70,9 +70,9 @@ export async function GET() {
       unifiedBalanceUsdc: asStr(reconciliation.unifiedConfirmed),
       unifiedPendingUsdc: asStr(reconciliation.unifiedPending),
       totalControlledUsdc: asStr(reconciliation.totalControlled),
-      ledgerTotalUsdc: toDecimalString(ledgerTotal),
+      ledgerTotalUsdc: toSignedDecimalString(ledgerTotal),
       buckets: bucketBalances,
-      usdc: { amount: toDecimalString(ledgerTotal) },
+      usdc: { amount: toSignedDecimalString(ledgerTotal) },
       fiat,
       reconciliation: {
         status: reconciliation.status,
